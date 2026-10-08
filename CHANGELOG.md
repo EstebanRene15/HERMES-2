@@ -1,5 +1,24 @@
 # CHANGELOG — Hermes
 
+## v1.3.0 — 2026-10-08
+
+### Ronda 4 de Fase 1 — RR fijo 1:3 (ninguna pasa)
+- Pedido de Esteban: estrategias con RR promedio 1:3. Pre-registro (antes de tocar datos) de
+  **H13 `compresion_15m`** (inside bar de 15 min → ruptura, stop en el extremo opuesto, objetivo
+  3R) y **H14 `vwap_pullback`** (continuación tras regreso al VWAP con extensión previa > 2σ,
+  objetivo 3R), ambas sin régimen, 1 combinación, solo con tramo.
+- Piloto en exploración (`output/ronda4_piloto`, 100 variantes): **ninguna pasa el criterio**
+  (expectancy > 0 y Sharpe/trade ≥ 0.10). Mejor celda: vwap_pullback/MNQ +0.053R, Sharpe/trade
+  0.03. Los objetivos de 3R se tocan el 15–26 % de las veces (azar ≈ 25 %). Confirmación 2023→ intacta.
+- Lecciones 29–32 (`state/lessons.md`): el RR es forma de pago, no edge; stops pequeños en MES se
+  barren; RR realizado < nominal; catálogo intradía agotado con la puerta vigente.
+
+### Herramienta
+- `data.py`: `hi_15m_prev`, `lo_15m_prev`, `inside_15m_prev`, `bloque_15m` (bloques de 15 min
+  cerrados, causales); `VERSION_INDICADORES` 6.
+- `hermes reporte --tramo <carpetas...>`: varias corridas con tramo en el reporte (2c, 2d, …).
+- Suite 130 → 138 pruebas (`tests/test_ronda4.py`).
+
 ## v1.2.0 — 2026-10-08
 
 ### Ronda 3 de Fase 1 — cribado de H8/H12 y piloto de H11 (ninguna pasa)

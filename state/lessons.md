@@ -123,3 +123,23 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
 28. **Proceso:** el límite de sesión de la API cortó la voz externa de ingeniería; `/review`
     y `/test-audit` se hicieron en línea (misma cabeza que escribió el código). Menos
     independencia que en v1.1: la próxima auditoría externa del motor sigue pendiente.
+
+## 2026-10-08 — Lecciones de la ronda 4 (RR 1:3)
+
+29. **El RR no es una fuente de edge, es una forma de pago.** Con objetivo 3R y stop 1R, el
+    objetivo se tocó el 15–26 % de las veces en cuatro celdas: lo que predice un paseo aleatorio
+    con "stop primero". Una estrategia 3:1 necesita exactamente el mismo edge direccional que una
+    1:1; solo lo reparte distinto (pocos aciertos grandes). Pedir "RR 1:3" no cambia la pregunta
+    de investigación, que sigue siendo dónde está la dirección.
+30. **Stops estructurales pequeños en MES se barren.** Con stops de 6–8 puntos (inside bar de
+    15 min, mínimo del pullback) MES pierde con t ≈ −3.5 en ambas estructuras; MNQ, con stops
+    proporcionales de 26–36 puntos, queda en ≈ 0. Mismo patrón que H1/H6 (lección 7) y que el
+    costo relativo (lección 1): en MES el ruido de 1 minuto es del tamaño del stop.
+31. **El RR realizado es menor que el nominal.** El 3R se define sobre el cierre de la señal; el
+    motor mide R sobre la entrada real: la mediana del pago en objetivo fue 2.82–2.97R y el
+    riesgo real sube con el gap de apertura. Toda hipótesis con objetivo fijo debe declarar el RR
+    sobre la entrada, no sobre la señal.
+32. **Catálogo agotado para intradía en micros con la puerta vigente.** Tras cuatro rondas
+    (momentum/ruptura ×4, reversión ×3, eventos, microestructura, compresión, VWAP como soporte)
+    nada supera ≈ +0.05R OOS ni Sharpe/trade 0.03 en el mejor caso. La siguiente decisión no es
+    otra hipótesis: es de diseño (multiplicidad, cuenta propia vs. prop, escala temporal).

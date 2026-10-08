@@ -19,9 +19,13 @@ output/*
 !output/graficos/
 !output/ronda3_piloto/
 !output/graficos_ronda3/
+!output/ronda4_piloto/
+!output/graficos_ronda4/
 output/fase1_micro/trades_*.csv
 output/ronda3_piloto/trades_*.csv
 output/ronda3_piloto/*.log
+output/ronda4_piloto/trades_*.csv
+output/ronda4_piloto/*.log
 output/fase1_micro/*.log
 *.dbn
 *.dbn.zst

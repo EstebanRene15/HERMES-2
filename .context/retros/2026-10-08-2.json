@@ -1,0 +1,17 @@
+{
+  "date": "2026-10-08",
+  "window": "ciclo",
+  "ref": "main (sin remoto)",
+  "ciclo": {
+    "nombre": "ronda 4 de Fase 1 (RR fijo 1:3)",
+    "commits": 2,
+    "pruebas": 138,
+    "hipotesis": { "piloto_no_pasa": ["H13 compresion_15m", "H14 vwap_pullback"], "pasan": [] },
+    "variantes": 100,
+    "mejor_celda": { "celda": "vwap_pullback/MNQ", "exp_R": 0.0527, "sharpe_trade": 0.030, "n": 780 },
+    "holdout_2023_intacto": true,
+    "gasto_usd": 0.0,
+    "version": "1.3.0"
+  },
+  "tweetable": "2026-10-08 (ronda 4, RR 1:3): 2 hipótesis pre-registradas, 100 variantes, ninguna pasa el piloto (objetivo 3R tocado 15–26 %, azar 25 %), holdout intacto, gasto US$0, v1.3.0"
+}

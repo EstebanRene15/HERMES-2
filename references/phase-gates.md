@@ -4,8 +4,11 @@ Cada fase tiene un criterio de paso objetivo. No se avanza sin cumplirlo.
 El propósito de las puertas es que la decisión de arriesgar dinero la tome la
 evidencia y no el entusiasmo.
 
-**Fase actual: 1 — tres rondas con datos reales (2026-10-08): NINGUNA hipótesis
-pasa la puerta. H1–H6 NO PASAN (20 celdas, 5.488 variantes); Fase 1b (199 pruebas)
+**Fase actual: 1 — cuatro rondas con datos reales (2026-10-08): NINGUNA hipótesis
+pasa la puerta. Ronda 4 (RR fijo 1:3, pedido por Esteban): H13 y H14 cribadas en piloto
+(100 variantes), confirmación intacta.**
+
+**Detalle de las rondas 1–3:** H1–H6 NO PASAN (20 celdas, 5.488 variantes); Fase 1b (199 pruebas)
 sin candidatas; H7–H9 descartadas por diseño; ronda 3: H8 (eventos CPI/NFP) y H12
 (clímax de volumen) cribadas por diseño tras una lectura fría independiente, H11
 (momentum de cierre, Baltussen et al.) cribada en su piloto pre-registrado sobre
@@ -56,6 +59,10 @@ Hipótesis evaluadas con datos reales (micro, 2019-05 → 2026-10):
     (`output/ronda3_piloto`: MES −0.003R, MNQ +0.005R, Sharpe/trade ≤ 0.01)
 12. Reversión tras clímax de volumen en 15 min (H12) — cribada por diseño (signo ambiguo,
     sin evidencia intradía con costos, 4ª prueba de la familia reversión)
+13. Compresión de 15 min → ruptura con objetivo 3R (H13, RR 1:3 pedido por Esteban) — NO PASA
+    en piloto (`output/ronda4_piloto`: MES −0.16R n 1.090, MNQ −0.02R n 964)
+14. Continuación tras regreso al VWAP con objetivo 3R (H14) — NO PASA en piloto (MES −0.21R
+    n 788; MNQ +0.05R n 780 con Sharpe/trade 0.03 < 0.10)
 
 **Puerta:** expectancy positiva neta de costos en walk-forward out-of-sample,
 con al menos 200 operaciones y p corregido < 0.05, en base y estrés. Reportar

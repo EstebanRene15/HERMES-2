@@ -56,3 +56,16 @@ v1.4 con fills conservadores). Los números citados están en `veredictos.csv`,
   límite es la potencia de la puerta con V = pliegues: un edge del tamaño publicado
   (Sharpe/trade 0.06–0.10) pasaría ≈ 10–20 % de las veces. Es una decisión de diseño de
   Esteban (multiplicidad), no un problema que se arregle con más hipótesis.
+
+### Ronda 4 (2026-10-08): RR fijo 1:3 (H13 compresión de 15 min, H14 continuación en el VWAP)
+
+- Pedido de Esteban: "estrategias donde pueda buscar un rr promedio 1:3". Se declaró antes de
+  correr que el RR no crea edge (punto de equilibrio ≈ 28 % de aciertos con costo 0.1R) y se
+  pre-registraron dos estructuras con stop natural y objetivo 3R, piloto en 2019–2022.
+- Resultado (`output/ronda4_piloto`, 100 variantes): ninguna pasa. El objetivo de 3R se toca el
+  15–26 % de las veces, lo que predice el azar con "stop primero". MES pierde con t ≈ −3.5 en
+  ambas (stops de 6–8 puntos barridos por el ruido); MNQ queda en ≈ 0 (mejor celda:
+  vwap_pullback +0.053R, Sharpe/trade 0.03). RR realizado en objetivo: 2.8–3.0R.
+- Conclusión para Esteban: un RR 1:3 es alcanzable como forma de pago (los objetivos pagan
+  ≈ 2.9R cuando se tocan), pero no hay estructura intradía en micros, en este catálogo, que
+  acierte más del ≈ 28 % necesario. La decisión siguiente es de diseño, no de hipótesis.

@@ -1,8 +1,8 @@
-# REPORTE FASE 1 — Hermes v1.2.0
+# REPORTE FASE 1 — Hermes v1.3.0
 
-**Fecha:** 2026-10-08 18:36 ET (17:36 COL) · **Motor:** v1.4 · **Commit:** `013f8bd7e9` · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
+**Fecha:** 2026-10-08 18:50 ET (17:50 COL) · **Motor:** v1.4 · **Commit:** `013f8bd7e9` · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
 
-Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones) · ronda 3: `output\ronda3_piloto`
+Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones) · tramo: `output\ronda3_piloto` · tramo: `output\ronda4_piloto`
 
 ---
 
@@ -10,7 +10,7 @@ Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver
 
 - **Ninguna celda pasa la puerta de Fase 1.** Ninguna combinación estrategia × contrato × clasificador cumple n_oos ≥ 200, expectancy > 0 neta de costos y p corregido < 0.05 en base **y** estrés. Es un resultado válido y final para estas hipótesis: no se "pasa igual con la mejor".
 - Datos reales: MES 1815 días RTH (2019-05-06 → 2026-10-07, 102 días excluidos); MNQ 1814 días RTH (2019-05-06 → 2026-10-07, 103 días excluidos).
-- Se evaluaron **22 celdas de selección** y **5538 variantes** de backtest in-sample (grilla × pliegues, sumadas sobre todas las celdas; el estrés no cuenta como búsqueda). La corrección del motor (Šidák por celda) es la que manda; la columna p_global es la propuesta NO aplicada de `rules-changed.md`, mostrada solo como referencia.
+- Se evaluaron **26 celdas de selección** y **5638 variantes** de backtest in-sample (grilla × pliegues, sumadas sobre todas las celdas; el estrés no cuenta como búsqueda). La corrección del motor (Šidák por celda) es la que manda; la columna p_global es la propuesta NO aplicada de `rules-changed.md`, mostrada solo como referencia.
 - Mejor expectancy OOS base en micro: opening_range_5m/MNQ/gmm con +0.0051R (n=954, p_corr 1.0000, veredicto NO PASA).
 - Todas las señales de `hermes senal` para celdas que no pasaron salen **NO EJECUTABLES** (tamaño 0).
 
@@ -43,7 +43,7 @@ Puerta: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05 en base
 
 Fuente: `output\fase1_micro\veredictos.csv` · `matriz.csv` tiene la fila completa por escenario.
 
-## 2c. Veredictos — ronda 3 (tramo recortado con --desde/--hasta; ver línea Tramo)
+## 2b. Veredictos — corrida con tramo `ronda3_piloto` (--desde/--hasta; ver línea Tramo)
 
 Puerta: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05 en base (0.5 tick/lado) **y** estrés (1.0 tick/lado). Comisión $1.24 RT/contrato, 4 contratos. Walk-forward IS 120 d / OOS 30 d rodante.
 
@@ -55,6 +55,21 @@ Tramo: MES 2019-05-06 → 2022-12-30 (896 sesiones, primer OOS 2019-10-29); MNQ 
 | momentum_cierre | MNQ | ninguno | 329 | +0.0046 | +18.53 | 1.0000 | 1.0000 | +0.0017 | 1.0000 | -44% | 25 | **NO PASA** |
 
 Fuente: `output\ronda3_piloto\veredictos.csv` · `matriz.csv` tiene la fila completa por escenario.
+
+## 2c. Veredictos — corrida con tramo `ronda4_piloto` (--desde/--hasta; ver línea Tramo)
+
+Puerta: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05 en base (0.5 tick/lado) **y** estrés (1.0 tick/lado). Comisión $1.24 RT/contrato, 4 contratos. Walk-forward IS 120 d / OOS 30 d rodante.
+
+Tramo: MES 2019-05-06 → 2022-12-30 (896 sesiones, primer OOS 2019-10-29); MNQ 2019-05-06 → 2022-12-30 (896 sesiones, primer OOS 2019-10-29). Estrategia pre-registrada en `state/edge-log.md` (piloto en exploración; la confirmación 2023→ solo se corre si el piloto pasa su criterio). H1–H6 no se repiten.
+
+| Estrategia | Contrato | Clasif. | n_oos | exp base (R) | exp base (USD) | p_corr base | p_global V4 base | exp estrés (R) | p_corr estrés | degr. IS→OOS | variantes | Veredicto |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| compresion_15m | MES | ninguno | 1090 | -0.1596 | -18.11 | 1.0000 | 1.0000 | -0.2029 | 1.0000 | -13% | 25 | **NO PASA** |
+| vwap_pullback | MES | ninguno | 788 | -0.2110 | -12.52 | 1.0000 | 1.0000 | -0.2877 | 1.0000 | 15% | 25 | **NO PASA** |
+| compresion_15m | MNQ | ninguno | 964 | -0.0229 | +7.62 | 1.0000 | 1.0000 | -0.0334 | 1.0000 | -5035% | 25 | **NO PASA** |
+| vwap_pullback | MNQ | ninguno | 780 | +0.0527 | +11.85 | 0.9963 | 1.0000 | +0.0356 | 0.9998 | -9% | 25 | **NO PASA** |
+
+Fuente: `output\ronda4_piloto\veredictos.csv` · `matriz.csv` tiene la fila completa por escenario.
 
 ## 3. Calibración del pipeline (Hermes probándose a sí mismo)
 
@@ -139,7 +154,7 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 | rango | -0.060 (1928) | -0.069 (2066) | — | — | -0.050 (485) | -0.035 (456) | -0.010 (1307) | — | — | -0.051 (212) |
 | tendencia | — | — | +0.014 (776) | -0.033 (690) | +0.050 (130) | +0.046 (348) | -0.067 (162) | +0.069 (643) | +0.039 (461) | -0.218 (88) |
 
-### MES — ronda 3
+### MES — ronda3_piloto
 
 **Por hora de entrada**
 
@@ -164,7 +179,7 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 | rango | -0.064 (187) |
 | tendencia | +0.077 (39) |
 
-### MNQ — ronda 3
+### MNQ — ronda3_piloto
 
 **Por hora de entrada**
 
@@ -188,6 +203,64 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 | expansion | +0.133 (73) |
 | rango | -0.048 (213) |
 | tendencia | +0.049 (43) |
+
+### MES — ronda4_piloto
+
+**Por hora de entrada**
+
+| Hora ET | Hora COL | compresion_15m | vwap_pullback |
+|---|---|---|---|
+| 10 | 9 | -0.207 (242) | -0.192 (623) |
+| 11 | 10 | -0.084 (248) | -0.160 (86) |
+| 12 | 11 | -0.130 (235) | -0.323 (43) |
+| 13 | 12 | -0.339 (184) | -0.418 (26) |
+| 14 | 13 | -0.055 (181) | -0.823 (10) |
+
+**Por año**
+
+| Año | compresion_15m | vwap_pullback |
+|---|---|---|
+| 2019 | -0.220 (64) | -0.364 (47) |
+| 2020 | -0.142 (333) | -0.113 (267) |
+| 2021 | -0.158 (376) | -0.359 (241) |
+| 2022 | -0.167 (317) | -0.140 (233) |
+
+**Por régimen (etiqueta del clasificador al entrar)**
+
+| Régimen | compresion_15m (ninguno) | vwap_pullback (ninguno) |
+|---|---|---|
+| expansion | -0.006 (212) | -0.111 (316) |
+| rango | -0.192 (859) | -0.284 (434) |
+| tendencia | -0.404 (19) | -0.210 (38) |
+
+### MNQ — ronda4_piloto
+
+**Por hora de entrada**
+
+| Hora ET | Hora COL | compresion_15m | vwap_pullback |
+|---|---|---|---|
+| 10 | 9 | +0.055 (217) | +0.067 (611) |
+| 11 | 10 | +0.032 (217) | -0.049 (84) |
+| 12 | 11 | -0.114 (219) | +0.076 (50) |
+| 13 | 12 | -0.140 (162) | -0.423 (19) |
+| 14 | 13 | +0.045 (149) | +0.546 (16) |
+
+**Por año**
+
+| Año | compresion_15m | vwap_pullback |
+|---|---|---|
+| 2019 | -0.239 (62) | -0.175 (43) |
+| 2020 | +0.007 (301) | +0.065 (261) |
+| 2021 | -0.093 (325) | +0.149 (251) |
+| 2022 | +0.075 (276) | -0.025 (225) |
+
+**Por régimen (etiqueta del clasificador al entrar)**
+
+| Régimen | compresion_15m (ninguno) | vwap_pullback (ninguno) |
+|---|---|---|
+| expansion | +0.056 (223) | +0.048 (367) |
+| rango | -0.035 (726) | +0.045 (365) |
+| tendencia | -0.597 (15) | +0.148 (48) |
 
 ## 4b. Fase 1b — mapa de anomalías (exploración con holdout)
 
@@ -222,7 +295,7 @@ Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 
 
 ← = combinación firma/tamaño que maximiza la probabilidad de aprobar sin incumplir dentro de la celda. Tabla completa: `prop_sizing.csv`.
 
-**Ronda 3**
+**Ronda3_piloto**
 
 Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 1.000 trayectorias de 60 días hábiles, 1–10 contratos, tres firmas. Métrica de decisión: `aprob_%` (aprueba antes de incumplir) contra `muere_antes_%`. **Solo cuenta como decisión lo que pasó la puerta; el resto es informativo.**
 
@@ -231,6 +304,18 @@ Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 
 | MNQ_ninguno_base_momentum_cierre | solo informativo | topstep_50k_combine ← | sí | 6 | 21.5 | 62.2 | 31 | 222 | -2,066 |
 | MNQ_ninguno_base_momentum_cierre | solo informativo | apex_50k_intraday | NO | 4 | 13.2 | 47.5 | 36 | 313 | -1,759 |
 | MNQ_ninguno_base_momentum_cierre | solo informativo | mffu_50k_rapid_eod | NO | 8 | 9.4 | 61.9 | 34 | 535 | -2,470 |
+
+← = combinación firma/tamaño que maximiza la probabilidad de aprobar sin incumplir dentro de la celda. Tabla completa: `prop_sizing.csv`.
+
+**Ronda4_piloto**
+
+Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 1.000 trayectorias de 60 días hábiles, 1–10 contratos, tres firmas. Métrica de decisión: `aprob_%` (aprueba antes de incumplir) contra `muere_antes_%`. **Solo cuenta como decisión lo que pasó la puerta; el resto es informativo.**
+
+| Celda | Uso | Firma | Verificada | Contratos | Aprueba % | Muere antes % | Días medianos | P&L medio | P&L p10 |
+|---|---|---|---|---|---|---|---|---|---|
+| MNQ_ninguno_base_vwap_pullback | solo informativo | topstep_50k_combine ← | sí | 4 | 25.6 | 66.6 | 27 | 439 | -2,041 |
+| MNQ_ninguno_base_vwap_pullback | solo informativo | apex_50k_intraday | NO | 3 | 14.3 | 73.7 | 35 | 261 | -1,742 |
+| MNQ_ninguno_base_vwap_pullback | solo informativo | mffu_50k_rapid_eod | NO | 4 | 11.7 | 65.2 | 38 | 426 | -2,101 |
 
 ← = combinación firma/tamaño que maximiza la probabilidad de aprobar sin incumplir dentro de la celda. Tabla completa: `prop_sizing.csv`.
 
@@ -313,6 +398,19 @@ v1.4 con fills conservadores). Los números citados están en `veredictos.csv`,
   límite es la potencia de la puerta con V = pliegues: un edge del tamaño publicado
   (Sharpe/trade 0.06–0.10) pasaría ≈ 10–20 % de las veces. Es una decisión de diseño de
   Esteban (multiplicidad), no un problema que se arregle con más hipótesis.
+
+### Ronda 4 (2026-10-08): RR fijo 1:3 (H13 compresión de 15 min, H14 continuación en el VWAP)
+
+- Pedido de Esteban: "estrategias donde pueda buscar un rr promedio 1:3". Se declaró antes de
+  correr que el RR no crea edge (punto de equilibrio ≈ 28 % de aciertos con costo 0.1R) y se
+  pre-registraron dos estructuras con stop natural y objetivo 3R, piloto en 2019–2022.
+- Resultado (`output/ronda4_piloto`, 100 variantes): ninguna pasa. El objetivo de 3R se toca el
+  15–26 % de las veces, lo que predice el azar con "stop primero". MES pierde con t ≈ −3.5 en
+  ambas (stops de 6–8 puntos barridos por el ruido); MNQ queda en ≈ 0 (mejor celda:
+  vwap_pullback +0.053R, Sharpe/trade 0.03). RR realizado en objetivo: 2.8–3.0R.
+- Conclusión para Esteban: un RR 1:3 es alcanzable como forma de pago (los objetivos pagan
+  ≈ 2.9R cuando se tocan), pero no hay estructura intradía en micros, en este catálogo, que
+  acierte más del ≈ 28 % necesario. La decisión siguiente es de diseño, no de hipótesis.
 
 ---
 

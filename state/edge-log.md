@@ -542,3 +542,31 @@ medio 49.2), MNQ 2.24/día (26.5 pts; ATR_d 207). Primer regreso al VWAP tras ex
 - **Lo que NO se hace:** grilla de rr (3 es la hipótesis de Esteban, no un parámetro a
   buscar); afinar buffers tras ver el piloto; correr H1–H6, H11; mirar 2023→ antes del piloto.
 - **Veredicto:** pendiente (piloto).
+
+### RESULTADO Ronda 4 — piloto de H13 y H14 (RR 1:3) en exploración (corrido 2026-10-08)
+
+- **Corrida:** `output/ronda4_piloto` (código en commit `8e5efcc`, árbol limpio; manifiesto con hash
+  de datos). Comando exacto del pre-registro. 16 s. Tramo 2019-05-06 → 2022-12-30 (896 sesiones por
+  contrato; primer OOS 2019-10-29). **La confirmación 2023→ no se tocó.**
+- **Variantes:** 1 combinación × 25 pliegues × 4 celdas = **100** (base). Celdas de selección: 4.
+
+| Celda | n_oos | exp base R | exp USD | win | t | p_1cola | Sharpe/trade | exp estrés R | objetivo tocado | stop | R realizado en objetivo (mediana) | Criterio piloto |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| compresion_15m / MES | 1090 | −0.160 | −18.1 | 28.0 % | −3.41 | 0.9997 | −0.103 | −0.203 | 15.5 % | 69.4 % | 2.93 | **NO PASA** |
+| compresion_15m / MNQ | 964 | −0.023 | +7.6 | 31.6 % | −0.46 | 0.68 | −0.015 | −0.033 | 16.0 % | 64.9 % | 2.97 | **NO PASA** |
+| vwap_pullback / MES | 788 | −0.211 | −12.5 | 24.9 % | −3.56 | 0.9998 | −0.127 | −0.288 | 23.0 % | 74.4 % | 2.82 | **NO PASA** |
+| vwap_pullback / MNQ | 780 | +0.053 | +11.8 | 28.7 % | +0.84 | 0.20 | +0.030 | +0.036 | 25.9 % | 70.6 % | 2.93 | **NO PASA** |
+
+- **Criterio pre-registrado:** expectancy base > 0 **y** Sharpe/trade ≥ 0.10 en algún contrato, por
+  hipótesis. H13: negativa en ambos. H14: MNQ positiva (+0.053R) pero Sharpe/trade 0.030, tres veces
+  por debajo del umbral; MES claramente negativa (t = −3.6). **Ninguna pasa a la etapa 2.**
+- **Lectura:** la tasa a la que se toca el objetivo de 3R (15–26 %) es la que predice un paseo
+  aleatorio con "stop primero" (≤ 25 %): ninguna de las dos estructuras aporta dirección. En MES
+  ambas pierden de forma sistemática (t ≈ −3.5): los stops de 6–8 puntos se barren antes de que el
+  precio recorra 18–25. En MNQ el mismo diseño queda en ≈ 0 ± costos. El RR 1:3 hizo exactamente lo
+  que se declaró antes de correr: cambió la forma del pago (win rate 25–32 %, pagos de ≈ 2.9R), no
+  creó edge. El riesgo medio por trade con 4 contratos fue $118–291.
+- **Supervivencia prop (solo informativo):** vwap_pullback/MNQ aparece en `prop_sizing.csv`
+  (expectancy > 0) sin que nada haya pasado la puerta.
+- **Veredicto:** H13 y H14 **NO PASAN** (cribadas en piloto). Cerradas.
+- **Variantes acumuladas del proyecto:** 5.488 (H1–H6) + 199 (Fase 1b) + 50 (H11) + 100 (H13–H14).

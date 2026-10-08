@@ -7,5 +7,5 @@ conecta a brokers. Las reglas duras viven en CLAUDE.md.
 
 from __future__ import annotations
 
-__version__ = "1.2.0"
+__version__ = "1.3.0"
 MOTOR_VERSION = "1.4"

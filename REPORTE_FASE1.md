@@ -1,6 +1,6 @@
 # REPORTE FASE 1 — Hermes v1.1.0
 
-**Fecha:** 2026-10-08 13:56 ET (12:56 COL) · **Motor:** v1.4 · **Commit:** `b9e540d206` (árbol sucio) · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
+**Fecha:** 2026-10-08 14:27 ET (13:27 COL) · **Motor:** v1.4 · **Commit:** `013f8bd7e9` · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
 
 Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones)
 
@@ -47,12 +47,12 @@ Fuente: `output\fase1_micro\veredictos.csv` · `matriz.csv` tiene la fila comple
 
 | Prueba | Resultado | Lectura |
 |---|---|---|
-| Nulo sin costos (227 corridas) | FPR sin corregir 2.6%; motor 0.0%; V=12 0.4% | exp OOS media -0.038R: la puerta no fabrica edges |
-| Nulo con costos (56 corridas) | exp OOS media -0.122R; falsos positivos 0/56 | sin edge se pierde lo que cuestan los costos |
-| Control positivo drift 0.02 (4 semillas) | exp media -0.038R, n≈709, pasa 0/4 | potencia del pipeline |
-| Control positivo drift 0.04 (4 semillas) | exp media -0.020R, n≈711, pasa 0/4 | potencia del pipeline |
-| Control positivo drift 0.08 (4 semillas) | exp media +0.041R, n≈721, pasa 0/4 | potencia del pipeline |
-| Control positivo drift 0.15 (4 semillas) | exp media +0.195R, n≈735, pasa 2/4 | potencia del pipeline |
+| Nulo sin costos (227 corridas) | FPR sin corregir 0.9%; motor 0.0%; V=12 0.0% | exp OOS media -0.069R: la puerta no fabrica edges |
+| Nulo con costos (55 corridas) | exp OOS media -0.142R; falsos positivos 0/55 | sin edge se pierde lo que cuestan los costos |
+| Control positivo drift 0.02 (4 semillas) | exp media -0.055R, n≈708, pasa 0/4 | potencia del pipeline |
+| Control positivo drift 0.04 (4 semillas) | exp media -0.038R, n≈711, pasa 0/4 | potencia del pipeline |
+| Control positivo drift 0.08 (4 semillas) | exp media +0.028R, n≈721, pasa 0/4 | potencia del pipeline |
+| Control positivo drift 0.15 (4 semillas) | exp media +0.176R, n≈735, pasa 1/4 | potencia del pipeline |
 
 Archivos: `output/calibracion/`. Detalle en `state/edge-log.md` (C1–C5).
 

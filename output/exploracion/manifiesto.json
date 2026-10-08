@@ -2,11 +2,11 @@
   "hermes": "1.1.0",
   "motor": "1.4",
   "comando": "hermes explorar --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --out output/exploracion",
-  "fecha_et": "2026-10-08T13:56:43-04:00",
-  "fecha_col": "2026-10-08T12:56:43-05:00",
+  "fecha_et": "2026-10-08T14:03:03-04:00",
+  "fecha_col": "2026-10-08T13:03:03-05:00",
   "git": {
-    "commit": "b9e540d206eb5379f2a3afabdfc651770284ab86",
-    "sucio": true,
+    "commit": "013f8bd7e904d5140afb1402d2625e057846a1ca",
+    "sucio": false,
     "rama": "main"
   },
   "python": "3.12.15",

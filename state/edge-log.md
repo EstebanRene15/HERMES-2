@@ -282,6 +282,26 @@ lo da `p_corr` del motor.
 
 ---
 
+## 2026-10-08 — Recalibración del pipeline con motor v1.4 (misma batería C1–C5)
+
+Los archivos de `output/calibracion/` se regeneraron con los fills conservadores
+(revisión adversarial: la calibración previa era de v1.3). Mismas semillas.
+
+- **C1' nulo con costos** (20 semillas, 55 corridas válidas): expectancy OOS media
+  −0.19R (vwap), −0.11R (OR), −0.12R (sweep). Falsos positivos 0/55.
+- **C2' nulo sin costos** (80 semillas, 227 corridas): expectancy media **−0.069R**
+  (antes −0.03R): el redondeo adverso y el trade-through añaden ≈ 0.04R de sesgo
+  conservador. FPR sin corregir **0.9 %** (antes 2.6 %); motor 0 %; V=12 0 %;
+  solo grilla 0.4 %.
+- **C4' control positivo** (opening_range, 4 semillas por nivel): drift 0.02/0.04 →
+  −0.06/−0.04R, pasa 0/4; drift 0.08 → +0.03R, 0/4; drift 0.15 → **+0.18R** (antes
+  +0.20R), pasa **1/4** (antes 2/4) con la corrección del motor.
+- **C5' potencia analítica:** sin cambio (no depende del motor).
+- **Lectura:** el motor v1.4 es más conservador de lo que era (sesgo −0.07R en el
+  nulo) y la puerta sigue sin fabricar edges. El precio es potencia: un edge
+  sembrado de +0.18R neto pasa 1 de 4 veces. Refuerza la decisión pendiente de
+  Esteban sobre el conteo de multiplicidad; no la toma.
+
 ## 2026-10-07 — Calibración del pipeline (Hermes probándose a sí mismo)
 
 No son hipótesis de mercado: son pruebas de que la medición funciona.

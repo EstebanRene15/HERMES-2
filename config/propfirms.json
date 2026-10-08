@@ -1,0 +1,89 @@
+{
+  "_meta": {
+    "verificado_el": "2026-09-07",
+    "verificado_por": "investigación web — NO verificado contra help center oficial",
+    "advertencia": "Las fuentes consultadas se CONTRADICEN en varios campos. Todo campo con confianza != 'alta' debe verificarse en el help center oficial de la firma ANTES de comprometer dinero. Ver verificacion-reglas.md",
+    "regla": "Si un campo cambia, actualizar 'verificado_el' y registrar el cambio en state/rules-changed.md"
+  },
+
+  "topstep_50k_combine": {
+    "nombre": "Topstep — Trading Combine 50K",
+    "account_size": 50000,
+    "profit_target": 3000,
+    "max_loss_limit": 2000,
+    "trail_mode": "eod_realtime_breach",
+    "_trail_nota": "El piso se mueve solo al cierre EOD, pero el incumplimiento se monitorea en tiempo real: si el equity (incluido no realizado) toca el piso vigente, la cuenta se liquida. Es un híbrido y es la razón por la que modelarlo mal sale caro.",
+    "lock_at_balance": 52000,
+    "lock_floor_at": 50000,
+    "daily_loss_limit": 1000,
+    "daily_loss_limit_opcional": true,
+    "_dll_nota": "Add-on opcional elegido en el checkout. Tocarlo pausa el día, NO es violación de regla.",
+    "consistency_pct": 0.50,
+    "consistency_base": "profit_target",
+    "consistency_efecto": "sube_target",
+    "_consistency_nota": "Mejor día <= 50% del objetivo. Excederlo NO reprueba: sube el objetivo a mejor_dia/0.50.",
+    "min_winning_days": 0,
+    "costo_mensual": 49,
+    "costo_activacion": 149,
+    "costo_total_1_mes": 198,
+    "confianza": {
+      "max_loss_limit": "media — una fuente dice 2000, otra 2500",
+      "trail_mode": "alta — múltiples fuentes coinciden en EOD con breach en tiempo real",
+      "consistency_pct": "media — 50% en Combine, 40% en XFA según una fuente",
+      "costos": "media — precios promocionales cambian seguido"
+    }
+  },
+
+  "apex_50k_intraday": {
+    "nombre": "Apex Trader Funding — 50K Full Eval (trail intradía)",
+    "account_size": 50000,
+    "profit_target": 3000,
+    "max_loss_limit": 2500,
+    "trail_mode": "intraday_peak",
+    "_trail_nota": "El umbral sigue el pico de equity NO REALIZADO en tiempo real. Ganancia abierta de $1.500 sube el umbral $1.500; si el trade vuelve a breakeven, perdiste $1.500 de colchón sin cerrar nada. Es el modo más estricto.",
+    "lock_at_balance": null,
+    "lock_floor_at": 50100,
+    "_lock_nota": "El trail se detiene cuando el umbral llega a 50.100.",
+    "daily_loss_limit": null,
+    "consistency_pct": null,
+    "consistency_payout_pct": 0.50,
+    "consistency_base": "total_profit",
+    "consistency_efecto": "bloquea_retiro",
+    "_consistency_nota": "CONTRADICCIÓN EN FUENTES: sin regla de consistencia durante la evaluación en el producto actual; 50% en solicitudes de retiro de Performance Account (30% en cuentas legacy). VERIFICAR.",
+    "min_winning_days": 0,
+    "min_trading_days": 7,
+    "costo_mensual": 85,
+    "costo_promocional_tipico": 35,
+    "_costo_nota": "Apex corre promociones frecuentes de 80-85%. El plan intradía cuesta ~$100 menos que el EOD equivalente.",
+    "confianza": {
+      "trail_mode": "alta",
+      "consistency": "BAJA — fuentes en conflicto directo",
+      "min_trading_days": "media"
+    }
+  },
+
+  "mffu_50k_rapid_eod": {
+    "nombre": "MyFundedFutures — Rapid EOD 50K",
+    "account_size": 50000,
+    "profit_target": 3000,
+    "max_loss_limit": 2000,
+    "trail_mode": "eod_balance",
+    "_trail_nota": "Trailing EOD durante evaluación Y etapa fondeada simulada.",
+    "lock_at_balance": null,
+    "lock_floor_at": 50000,
+    "daily_loss_limit": null,
+    "consistency_pct": 0.30,
+    "consistency_base": "total_profit",
+    "consistency_efecto": "bloquea_paso",
+    "_consistency_nota": "Mejor día <= 30% del profit total de evaluación. Con objetivo de $3.000, el mejor día no puede superar $900. Un mejor día de $1.200 exige $4.000 de profit total. NO aplica tras llegar a fondeo simulado.",
+    "min_winning_days": 0,
+    "min_trading_days": 4,
+    "costo_activacion": 0,
+    "_costo_nota": "Sin fee de activación. Producto lanzado agosto 2026 — poco historial.",
+    "confianza": {
+      "trail_mode": "alta — reportado por Finance Magnates",
+      "consistency_pct": "alta — 30% confirmado con ejemplo numérico",
+      "costos": "baja — no verificado"
+    }
+  }
+}

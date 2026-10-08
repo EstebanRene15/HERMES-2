@@ -1,0 +1,42 @@
+{
+  "date": "2026-10-08",
+  "window": "2d",
+  "ref": "main (sin remoto)",
+  "metrics": {
+    "commits": 9,
+    "contributors": 1,
+    "prs_merged": null,
+    "insertions": 55505,
+    "deletions": 21209,
+    "net_loc": 34296,
+    "logical_sloc_added": 53079,
+    "test_loc": 1750,
+    "test_ratio": 0.03,
+    "active_days": 2,
+    "sessions": 4,
+    "deep_sessions": 0,
+    "avg_session_minutes": 13,
+    "loc_per_session_hour": 59500,
+    "feat_pct": null,
+    "fix_pct": 0.0,
+    "peak_hour": 11,
+    "ai_assisted_commits": 4,
+    "nota": "el conteo de LOC está inflado por output/ (CSV de resultados versionados) y por los archivos pre-v1.0 añadidos de golpe; el código del paquete son ~2.700 líneas lógicas"
+  },
+  "authors": {
+    "Esteban Aldana": { "commits": 9, "insertions": 55505, "deletions": 21209, "test_ratio": 0.03, "top_area": "output/" }
+  },
+  "version_range": ["1.0.0", "1.2.0"],
+  "streak_days": 1,
+  "user_streak_days": 1,
+  "test_health": { "total_test_files": 12, "regression_test_commits": 0, "test_files_changed": 13, "pruebas": 130 },
+  "ciclo": {
+    "nombre": "ronda 3 de Fase 1",
+    "hipotesis": { "cribadas_por_diseno": ["H8", "H12"], "piloto_no_pasa": ["H11"], "pasan": [] },
+    "variantes": 50,
+    "holdout_2023_intacto": true,
+    "gasto_usd": 0.0,
+    "vista_previa_es_nq_usd": 41.07
+  },
+  "tweetable": "2026-10-08 (ronda 3): 2 commits de ciclo, +267 líneas de código, 13 pruebas nuevas (130), H8/H12 cribadas, H11 NO PASA en piloto (50 variantes), holdout intacto, gasto US$0, v1.2.0"
+}

@@ -215,3 +215,23 @@ Formato:
 - **Condición:** solo se adopta, si se adopta, ANTES de correr datos reales y
   con aprobación explícita. Adoptarla después de un "casi pasa" está prohibido.
 - **Aprobado por:** pendiente — decisión de Esteban
+
+## 2026-10-08 — Ronda 3: estrategia `momentum_cierre` (H11), tramo `--desde/--hasta` y columna `atr_dia_prev`
+- **Antes:** seis estrategias (H1–H6); `hermes fase1` siempre corría sobre toda la muestra;
+  los indicadores tenían el percentil del ATR diario previo pero no su valor en puntos.
+- **Después:** (1) `momentum_cierre` (familia `ronda3`, sin régimen, grilla de 1
+  combinación: `umbral_atr = 0.5`, `stop_atr = 0.5`; señal 15:30, entrada 15:31, salida
+  `fin_dia`). (2) `hermes fase1 --desde D --hasta H`: recorta las sesiones a
+  `[D − dias_is, H]` después de `preparar`, de modo que el primer OOS del walk-forward
+  empiece exactamente en D; el manifiesto registra `tramo` (`desde`, `hasta`,
+  `oos_desde_efectivo`). (3) `atr_dia_prev` en puntos (media móvil 14 sesiones del rango
+  RTH diario, del día previo); `VERSION_INDICADORES` 4 → 5 (invalida cachés; H1–H6 no
+  cambian). (4) `hermes reporte --confirmacion` para una tercera corrida.
+  Puerta, costos, walk-forward y multiplicidad: **sin cambios**.
+- **Evidencia:** pre-registro de H11 (dos etapas: piloto en exploración, confirmación solo
+  si el piloto pasa) y cribado por diseño de H8/H12 en `state/edge-log.md` (2026-10-08);
+  diseño y revisión de ingeniería en `docs/designs/hipotesis-h8-h11-h12.md`.
+- **Aprobado por:** Hermes bajo el encargo de Esteban (2026-10-08, sesión autónoma);
+  los parámetros fijos son parte de la hipótesis. Esteban puede vetar H11 antes de la
+  corrida de confirmación (frontera con H4 declarada en el pre-registro).
+

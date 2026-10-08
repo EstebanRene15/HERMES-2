@@ -179,8 +179,10 @@ def walk_forward_escenarios(
     if modo_global:
         for ci, p in enumerate(combos):
             bruto_global[ci] = _sim(bars, fn(bars, reg_full, **p))
+    # ronda 3: el índice vacío lleva la tz de las barras (sin ella, una estrategia sin
+    # señales en toda la serie rompía la comparación con los límites del pliegue)
     dia_entrada = {ci: pd.DatetimeIndex(bars.index[b["i"].to_numpy(int)]).normalize()
-                   if len(b) else pd.DatetimeIndex([]) for ci, b in bruto_global.items()}
+                   if len(b) else pd.DatetimeIndex([], tz=bars.index.tz) for ci, b in bruto_global.items()}
 
     nombres = list(escenarios)
     pliegues: dict[str, list[Pliegue]] = {e: [] for e in nombres}

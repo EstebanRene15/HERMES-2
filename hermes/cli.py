@@ -46,6 +46,8 @@ def _p_fase1(sub):
     p.add_argument("--paths", type=int, default=None)
     p.add_argument("--horizonte", type=int, default=None)
     p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--desde", default=None, help="Primer día OOS (las dias_is sesiones previas son IS de calentamiento)")
+    p.add_argument("--hasta", default=None, help="Última sesión incluida")
     p.add_argument("--rapido", action="store_true", help="Omite GMM (para pruebas)")
     p.add_argument("--no-vigente", action="store_true", help="No apuntar output/vigente.json a esta corrida")
     p.add_argument("--sin-cache", action="store_true")
@@ -102,6 +104,7 @@ def _p_reporte(sub):
     p = sub.add_parser("reporte", help="Genera REPORTE_FASE1.md desde output/ (cada número sale de un archivo)")
     p.add_argument("--micro", default=None, help="Carpeta de la corrida micro (default: la vigente)")
     p.add_argument("--largo", default=None, help="Carpeta de la corrida de historia larga (opcional)")
+    p.add_argument("--confirmacion", default=None, help="Carpeta de la corrida sobre el tramo de confirmación (ronda 3, opcional)")
     p.add_argument("--out", default=str(RAIZ / "REPORTE_FASE1.md"))
 
 
@@ -136,7 +139,8 @@ def main(argv: list[str] | None = None) -> int:
             correr({"MES": a.mes, "MNQ": a.mnq}, a.out, c, rapido=a.rapido, estrategias=a.estrategias,
                    contratos=a.contratos, dias_is=a.dias_is, dias_oos=a.dias_oos, paths=a.paths,
                    horizonte=a.horizonte, vigente=not a.no_vigente, usar_cache=not a.sin_cache,
-                   comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]), seed=a.seed)
+                   comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]), seed=a.seed,
+                   desde=a.desde, hasta=a.hasta)
             return 0
         if a.cmd == "explorar":
             from .exploracion import correr as explorar
@@ -172,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             return main_senal(a)
         if a.cmd == "reporte":
             from .reporte import generar
-            generar(a.micro, a.largo, a.out)
+            generar(a.micro, a.largo, a.out, confirmacion=a.confirmacion)
             return 0
     except FileNotFoundError as e:
         print(f"\n  ✗ {e}", file=sys.stderr)

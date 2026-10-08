@@ -342,3 +342,98 @@ Resultados en `output/calibracion/`.
   +0.10R pasa 4% de las veces y uno de +0.20R el 52%. Con V=12 serían 20% y 83%.
 - **Lectura:** la puerta actual es muy segura contra falsos positivos y muy
   propensa a falsos negativos. Ver propuesta en `rules-changed.md` (NO aplicada).
+
+---
+
+## 2026-10-08 — Ronda 3: cribado de H8/H11/H12 y PRE-REGISTRO de H11 (escrito ANTES de tocar datos reales)
+
+**Origen.** Encargo de Esteban (sesión autónoma, gasto cero: no eligió entre comprar
+ES/NQ o no, y la regla dura 2 exige confirmación explícita). Método: `/office-hours` →
+`/plan-eng-review` (diseño completo en `docs/designs/hipotesis-h8-h11-h12.md`) con dos
+lecturas frías independientes (subagentes). Vista previa Databento ES+NQ ohlcv-1m
+2010-06-07 → 2026-10-08: **US$41.07** (no descargado). Lo único que se calculó sobre
+datos reales antes de esta entrada fueron **conteos de frecuencia de condiciones en el
+tramo de exploración (≤ 2022-12-30), sin ningún retorno** (tabla en el diseño).
+
+### H8 — continuación de la reacción a CPI/NFP (candidata obligatoria): CRIBADA POR DISEÑO
+- **Definición evaluada:** en días de CPI/NFP (calendario BLS 2010→2026,
+  `references/eventos_cpi_nfp_2010_2026.json`, 399 fechas, confianza media), signo del
+  movimiento premercado close 08:29 → close 09:29 predice 09:31 → 12:00; stop amplio
+  (max(|reacción|, 0.25 ATR_d)); FOMC excluido por muestra (≈ 8/año).
+- **Por qué no se corre (tres razones independientes, cualquiera basta):**
+  1. *Muestra:* 89 eventos en el tramo de confirmación, 176 en toda la muestra micro,
+     390 desde 2010 (ES/NQ). Con el walk-forward vigente (IS 120 sesiones,
+     `min_trades_is = 30`) hay ≈ 11 eventos por IS → **ningún pliegue válido, n_oos = 0**,
+     ni siquiera con ES/NQ, salvo cambiando reglas del motor para acomodar la hipótesis.
+  2. *Evidencia:* la literatura en futuros de índice (Andersen-Bollerslev-Diebold-Vega
+     2003/2007; Fleming-Remolona 1999) muestra incorporación casi completa del dato en
+     5–10 min; lo que persiste es volatilidad, no deriva direccional a horas. Las primas
+     documentadas (Savor-Wilson 2013; Lucca-Moench 2015) son overnight/premercado,
+     inoperables bajo las reglas prop.
+  3. *Potencia:* sd del tramo 09:31→12:00 ≈ 0.3 ATR_d; una deriva creíble ≤ 0.03 σ_d da
+     ≤ 0.07R bruto → t ≈ 1.4 con n = 400, lejos del t ≈ 2.9 que exige la puerta.
+- **Recomendación registrada:** NO comprar ES/NQ por H8. Si Esteban quiere ES/NQ por
+  otra razón (más muestra para hipótesis diarias), es otra decisión.
+
+### H12 — reversión tras clímax de volumen en bloques de 15 min: CRIBADA POR DISEÑO
+- **Definición evaluada:** al cierre de un bloque de 15 min con volumen ≥ 2.5× la
+  mediana reciente y rango ≥ 1.5 ATR15, cierre en el 25 % extremo → entrada contraria
+  (provisión de liquidez: Campbell-Grossman-Wang 1993; Nagel 2012). Frecuencia medida en
+  exploración ≈ 0.9 bloques/día antes del filtro de cierre.
+- **Por qué no se corre:** (1) la evidencia citada es diaria/cross-sectional en acciones;
+  no hay nada publicado para futuros de índice intradía con costos; (2) en el futuro más
+  líquido del mundo un bloque de 3× volumen y 1.5× rango es casi siempre noticia, y con
+  información pública el modelo predice continuación, no reversión: **signo ambiguo =
+  hipótesis mal planteada**; (3) sería la 4ª prueba de la familia reversión (H1, H3, H6
+  con t −5 a −8; ítem 7 de la exploración con |t| < 3 y magnitud sub-tick); (4) la
+  mediana de 26 bloques está confundida con la curva en U del volumen. Queda como
+  idea solo si alguien la reformula con signo definido y evidencia intradía.
+
+### H11 — `momentum_cierre` (2ª y última prueba de la familia "momentum de cierre")
+- **Hipótesis (falsable):** en días en que |close(15:30) − open(09:30)| ≥ 0.5 × ATR_d
+  (ATR_d = media móvil de 14 sesiones del rango RTH diario, del día previo), el retorno
+  15:31 → 15:59 ET tiene el signo del movimiento del día. Mecanismo: rebalanceo de ETFs
+  apalancados proporcional al retorno del día (Cheng & Madhavan 2009; Shum, Hejazi,
+  Haryanto & Rodier 2016) y demanda de cobertura de dealers (Baltussen, Da, Lammers &
+  Martens, JFE 2021: predictor = retorno open→15:30, ventana 15:30–16:00). Más fuerte en
+  Nasdaq-100 (TQQQ/SQQQ) → MNQ es la celda principal por mecanismo; la puerta se aplica
+  igual a las dos celdas.
+- **Nota de honestidad (frontera con H4):** H4 (`momentum_intradia`, Gao et al. 2018)
+  usó el predictor "primera media hora" sin condición, y ya corrió sobre toda la muestra
+  incluida la confirmación (−0.04R / −0.02R). H11 cambia predictor (retorno acumulado
+  del día), añade condición de magnitud y stop distinto; no es un afinado paramétrico,
+  pero es la segunda extracción de la misma familia y por eso el pre-registro no es
+  ciego para la familia. **Es la última: no habrá H13 de momentum de cierre.** Esteban
+  puede vetarla antes de correr si no acepta la frontera.
+- **Regla exacta:** señal al cierre de la barra 15:30 (minuto exacto; si falta la barra,
+  no hay señal ese día); entrada en la apertura de 15:31; dirección = signo(close 15:30 −
+  open 09:30); stop de desastre = 0.5 × ATR_d desde el cierre de la señal; objetivo lejano
+  (50 × ATR_d, no se toca: la salida es por tiempo); salida `fin_dia` al cierre de 15:59;
+  `max_bars` 60; sin clasificador de régimen; 4 contratos; costos y fills v1.4.
+- **Grilla:** 1 combinación (`umbral_atr = 0.5`, `stop_atr = 0.5`, fijos por este
+  pre-registro). V = pliegues de cada celda. Celdas: 2 (MES, MNQ).
+- **Criterio de rechazo en dos etapas (fijado antes de correr):**
+  - *Etapa 1 — piloto en el tramo de exploración* (2019-05-06 → 2022-12-30, ya "quemado"
+    por la Fase 1b; `hermes fase1 --hasta 2022-12-30`), sin veredicto de puerta. Pasa a
+    la etapa 2 solo si en el OOS base de al menos un contrato: expectancy > 0 **y**
+    `sharpe_trade` (media/sd de R por trade, columna del motor) ≥ 0.10. Si no, H11 queda
+    NO PASA (cribada en piloto) y la confirmación sigue intacta.
+  - *Etapa 2 — confirmación* (`hermes fase1 --desde 2023-01-03`, con las 120 sesiones
+    previas como IS de calentamiento para que el primer OOS empiece exactamente el
+    2023-01-03): puerta de Fase 1 completa, n_oos ≥ 200, expectancy > 0 neta, p_corr
+    (Šidák, V = pliegues) < 0.05, en base (0.5 tick/lado) **y** estrés (1.0).
+- **Muestra esperada:** ≈ 38 % de las sesiones (medido en exploración a las 15:00) →
+  piloto ≈ 300 trades OOS por contrato; confirmación ≈ 350.
+- **Potencia declarada antes de correr:** con ≈ 30 pliegues la puerta exige t ≈ 2.9. Con
+  Sharpe/trade 0.08 (tamaño publicado) y n = 350: P(pasar) ≈ 10 %; con 0.15: ≈ 50 %.
+  **NO PASA es el resultado más probable aunque el efecto exista.** Se corre igual porque
+  es la única hipótesis con evidencia en futuros de índice con costos, n suficiente y
+  costo relativo ≈ 0.01–0.02R.
+- **Comandos (exactos):**
+  `hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --estrategias momentum_cierre --hasta 2022-12-30 --out output/ronda3_piloto --no-vigente`
+  y, solo si el piloto pasa,
+  `hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --estrategias momentum_cierre --desde 2023-01-03 --out output/ronda3_confirmacion --no-vigente`.
+- **Variantes de la sesión (a completar con la corrida):** 1 combo × pliegues por celda.
+- **Lo que NO se hace:** correr H1–H6; mirar el tramo de confirmación antes del piloto;
+  cambiar umbral/stop después de ver el piloto; añadir celdas.
+- **Veredicto:** pendiente (piloto).

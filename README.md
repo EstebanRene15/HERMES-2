@@ -57,6 +57,8 @@ hermes validar datos/mes_1m.parquet datos/mnq_1m.parquet
 # 3. Matriz completa de Fase 1 (≈3 min en micro). Escribe manifiesto y marca la corrida vigente
 hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --out output/fase1_micro
 hermes fase1 --mes datos/es_1m.parquet --mnq datos/nq_1m.parquet --out output/fase1_largo --no-vigente
+# ronda 3: solo con tramo (piloto en exploración; confirmación 2023→ si el piloto pasa)
+hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --estrategias momentum_cierre --hasta 2022-12-30 --out output/ronda3_piloto --no-vigente
 
 # 3b. Fase 1b: mapa de anomalías sobre el tramo de exploración (2023→ intocable) — sin veredictos
 hermes explorar --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --hasta 2022-12-30
@@ -65,7 +67,7 @@ hermes explorar --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --hasta 20
 hermes analizar --exploracion output/exploracion --out output/graficos
 
 # 4. Reporte (cada número sale de output/)
-hermes reporte --micro output/fase1_micro
+hermes reporte --micro output/fase1_micro --confirmacion output/ronda3_confirmacion
 
 # 5. Señales de hoy (NO EJECUTABLE si la celda no pasó la puerta)
 hermes senal --contrato MES --estrategia opening_range --clasif reglas --firma mffu_50k_rapid_eod --balance 50000

@@ -146,7 +146,14 @@ def _calibracion() -> list[str]:
     return ["| Prueba | Resultado | Lectura |", "|---|---|---|"] + L
 
 
-def generar(micro: str | Path | None = None, largo: str | Path | None = None, out: str | Path | None = None) -> Path:
+TITULOS = {"micro": "micro (MES/MNQ reales)", "largo": "historia larga (ES/NQ valorados como MES/MNQ)",
+           "confirmacion": "confirmación (ronda 3: tramo 2023→ con IS de calentamiento)"}
+LETRA = {"micro": "a", "largo": "b", "confirmacion": "c"}
+CORTO = {"micro": "micro", "largo": "historia larga", "confirmacion": "confirmación"}
+
+
+def generar(micro: str | Path | None = None, largo: str | Path | None = None, out: str | Path | None = None,
+            confirmacion: str | Path | None = None) -> Path:
     c = cfg()
     min_n = int(c.puerta["min_n_oos"])
     carpeta_micro = Path(micro) if micro else corrida_vigente()
@@ -155,6 +162,8 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
     corridas = {"micro": _carga(carpeta_micro)}
     if largo and Path(largo).exists() and (Path(largo) / "veredictos.csv").exists():
         corridas["largo"] = _carga(Path(largo))
+    if confirmacion and Path(confirmacion).exists() and (Path(confirmacion) / "veredictos.csv").exists():
+        corridas["confirmacion"] = _carga(Path(confirmacion))
 
     ahora = datetime.now(tz=ZoneInfo("America/New_York"))
     ver_m = corridas["micro"]["ver"]
@@ -170,7 +179,8 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
          f"**Motor:** v{MOTOR_VERSION} · **Commit:** `{(git.get('commit') or 'n/d')[:10]}`"
          f"{' (árbol sucio)' if git.get('sucio') else ''} · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**", "",
          f"Corrida micro: `{carpeta_micro}`" + (f" · historia larga: `{corridas['largo']['carpeta']}`" if "largo" in corridas else
-                                                 " · historia larga ES/NQ: **no corrida** (ver limitaciones)"),
+                                                 " · historia larga ES/NQ: **no corrida** (ver limitaciones)")
+         + (f" · confirmación (ronda 3): `{corridas['confirmacion']['carpeta']}`" if "confirmacion" in corridas else ""),
          "", "---", "", "## 1. Resumen ejecutivo", ""]
     if len(pasan):
         L.append(f"- **{len(pasan)} celda(s) pasan la puerta de Fase 1** (base y estrés): " +
@@ -192,11 +202,16 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
           "- Todas las señales de `hermes senal` para celdas que no pasaron salen **NO EJECUTABLES** (tamaño 0).", ""]
 
     for nombre, d in corridas.items():
-        titulo = "micro (MES/MNQ reales)" if nombre == "micro" else "historia larga (ES/NQ valorados como MES/MNQ)"
-        L += [f"## 2{'a' if nombre == 'micro' else 'b'}. Veredictos — {titulo}", "",
+        titulo = TITULOS[nombre]
+        L += [f"## 2{LETRA[nombre]}. Veredictos — {titulo}", "",
               f"Puerta: n_oos ≥ {min_n}, expectancy > 0 neta de costos, p corregido < {c.puerta['max_p']} en base "
               f"({c.costos['slippage_base']} tick/lado) **y** estrés ({c.costos['slippage_estres']} tick/lado). "
               "Comisión $1.24 RT/contrato, 4 contratos. Walk-forward IS 120 d / OOS 30 d rodante.", ""]
+        if nombre == "confirmacion":
+            tr = {k[6:]: v for k, v in d["resumen"].items() if k.startswith("tramo_")}
+            L += ["Tramo: " + "; ".join(f"{k} {v.get('primera_sesion')} → {v.get('ultima_sesion')} ({v.get('sesiones')} sesiones, "
+                                           f"primer OOS {v.get('oos_desde_efectivo')})" for k, v in tr.items())
+                  + ". Estrategias de la ronda 3 pre-registradas en `state/edge-log.md`; H1–H6 no se repiten.", ""]
         L += _tabla_veredictos(d["ver"], min_n)
         L += ["", f"Fuente: `{d['carpeta'] / 'veredictos.csv'}` · `matriz.csv` tiene la fila completa por escenario.", ""]
 
@@ -209,7 +224,7 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
           "Hora en ET; la columna COL es la hora Colombia modal (ET−1 en verano de EE. UU., igual en invierno).", ""]
     for nombre, d in corridas.items():
         for contrato in d["ver"].contrato.unique():
-            L += [f"### {contrato} — {'micro' if nombre == 'micro' else 'historia larga'}", "", "**Por hora de entrada**", ""]
+            L += [f"### {contrato} — {CORTO[nombre]}", "", "**Por hora de entrada**", ""]
             L += _tabla_cruzada(d["carpeta"], d["ver"], "hora", "Hora ET", contrato, col_extra="hora_col_moda")
             L += ["", "**Por año**", ""]
             L += _tabla_cruzada(d["carpeta"], d["ver"], "anio", "Año", contrato)
@@ -239,7 +254,7 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
 
     L += ["## 5. Supervivencia prop", ""]
     for nombre, d in corridas.items():
-        L += [f"**{'Micro' if nombre == 'micro' else 'Historia larga'}**", ""]
+        L += [f"**{CORTO[nombre].capitalize()}**", ""]
         L += _seccion_prop(d["prop"], d["ver"])
         L.append("")
     L += ["Las reglas en `config/propfirms.json` con confianza ≠ alta están marcadas **NO verificadas** "

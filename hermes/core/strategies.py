@@ -321,6 +321,54 @@ def vwap_target(
     return sorted(señales, key=lambda s: s.idx)
 
 
+# ================================== ronda 3 (pre-registrada 2026-10-08) ==
+# ------------------------------------------- 7. momentum de cierre (H11) --
+def momentum_cierre(
+    bars: pd.DataFrame,
+    regimen: pd.Series = None,
+    regimenes_ok=None,
+    umbral_atr: float = 0.5,
+    stop_atr: float = 0.5,
+    lejos: float = 50.0,
+) -> list[Signal]:
+    """
+    H11 (Baltussen, Da, Lammers y Martens, JFE 2021; Cheng y Madhavan 2009): en
+    días en que |close 15:30 − open 09:30| ≥ umbral_atr × ATR diario previo, el
+    retorno 15:31 → 15:59 tiene el signo del movimiento del día (rebalanceo de
+    ETFs apalancados proporcional al retorno del día y cobertura de dealers).
+
+    Señal al cierre de la barra 15:30 (minuto exacto: si falta la barra no hay
+    señal ese día), entrada en la apertura de 15:31, stop de desastre stop_atr ×
+    ATR_d, objetivo lejano (la salida es por tiempo: fin_dia al cierre de 15:59).
+    Un trade por día. Sin régimen. Grilla de 1 combinación: los parámetros son
+    parte de la hipótesis (state/edge-log.md, 2026-10-08).
+    """
+    b = bars
+    n = len(b)
+    if n == 0:
+        return []
+    c, o = b["close"].to_numpy(float), b["open"].to_numpy(float)
+    atr_d = b["atr_dia_prev"].to_numpy(float)
+    reg = _regimen_array(regimen, n)
+    minutos = _minutos(b.index)
+    dia = _dia_id(b.index)
+
+    # apertura de la sesión = open de la barra 09:30 exacta (NaN si falta)
+    df = pd.DataFrame({"dia": dia, "m": minutos, "o": o})
+    ap = df[df.m == RTH_INICIO_MIN].groupby("dia")["o"].first().reindex(range(dia.max() + 1))
+    ap_bar = ap.to_numpy()[dia]
+    with np.errstate(invalid="ignore"):
+        mov = c - ap_bar
+        ok = ((minutos == 15 * 60 + 30) & ~np.isnan(mov) & ~np.isnan(atr_d) & (atr_d > 0)
+              & (np.abs(mov) >= umbral_atr * atr_d))
+        stop_d = stop_atr * atr_d
+    largo = ok & (mov > 0)
+    corto = ok & (mov < 0)
+    señales = _emitir(_primero_por_dia(largo, dia), +1, c - stop_d, c + lejos * atr_d, "momentum_cierre", reg)
+    señales += _emitir(_primero_por_dia(corto, dia), -1, c + stop_d, c - lejos * atr_d, "momentum_cierre", reg)
+    return sorted(señales, key=lambda s: s.idx)
+
+
 ESTRATEGIAS = {
     "vwap_reversion": vwap_reversion,
     "opening_range": opening_range,
@@ -328,11 +376,12 @@ ESTRATEGIAS = {
     "momentum_intradia": momentum_intradia,
     "opening_range_5m": opening_range_5m,
     "vwap_target": vwap_target,
+    "momentum_cierre": momentum_cierre,
 }
 
 # Estrategias que NO usan el clasificador de régimen: se evalúan una sola vez
 # por contrato (duplicarlas por clasificador sería contar dos veces la misma prueba).
-SIN_REGIMEN = {"momentum_intradia", "vwap_target"}
+SIN_REGIMEN = {"momentum_intradia", "vwap_target", "momentum_cierre"}
 
 # Grillas de parámetros para el walk-forward. Deliberadamente PEQUEÑAS: cada
 # combinación adicional es una prueba más en la corrección por búsqueda
@@ -346,6 +395,7 @@ GRILLAS = {
     "momentum_intradia": {"dummy": [0]},
     "opening_range_5m": {"atr_stop": [1.0, 2.0], "rr": [1.5, 2.0]},
     "vwap_target": {"atr_stop": [1.0, 1.5], "banda_sd": [2.0, 2.5]},
+    "momentum_cierre": {"umbral_atr": [0.5], "stop_atr": [0.5]},
 }
 
 MAX_BARS = {"opening_range_5m": 120}

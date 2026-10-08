@@ -31,7 +31,7 @@ RTH_INICIO = "09:30"
 # v1.4: la barra 16:00 (16:00:00–16:00:59) es posterior al cierre del contado;
 # RTH = 390 barras 09:30–15:59, como en `validar`. Decisión registrada en rules-changed.
 RTH_FIN = "15:59"
-VERSION_INDICADORES = 4   # subir cuando cambie añadir_indicadores (invalida caché)
+VERSION_INDICADORES = 5   # subir cuando cambie añadir_indicadores (invalida caché)
 
 
 # ---------------------------------------------------------------- carga --
@@ -138,6 +138,9 @@ def añadir_indicadores(bars: pd.DataFrame) -> pd.DataFrame:
     atr_dia = rango_dia.rolling(14, min_periods=5).mean()
     pct = atr_dia.expanding(min_periods=20).rank(pct=True).shift(1)
     b["atr_dia_prev_pct"] = b["fecha"].map(pct)
+    # ronda 3 (2026-10-08): el mismo ATR diario en PUNTOS, del día previo (shift 1, causal).
+    # Lo usa momentum_cierre como unidad del umbral y del stop.
+    b["atr_dia_prev"] = b["fecha"].map(atr_dia.shift(1))
 
     # v1.3: ATR de 5 minutos (barras de 5 min agregadas, causal) proyectado a 1 min.
     # El valor en la barra i es el ATR de los bloques de 5 min CERRADOS antes de i.

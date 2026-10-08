@@ -103,16 +103,54 @@ def barrido_prop(trades: pd.DataFrame, base: int, c: Config, calendario=None,
     return pd.DataFrame(filas)
 
 
+# ------------------------------------------------------------ tramos --
+def recortar_tramo(bars: pd.DataFrame, desde: str | None, hasta: str | None,
+                   dias_is: int) -> tuple[pd.DataFrame, dict]:
+    """
+    Recorta `bars` a las sesiones [desde − dias_is, hasta] (en sesiones, no en
+    días de calendario) para que el primer OOS del walk-forward empiece
+    exactamente en `desde`. Si no hay `dias_is` sesiones antes de `desde`, se usa
+    lo que haya y `oos_desde_efectivo` lo delata. Sin `desde` ni `hasta` devuelve
+    los datos intactos. Lanza ValueError si no queda ninguna sesión.
+    """
+    fechas = np.array(sorted(set(pd.DatetimeIndex(bars.index).date)))
+    info = {"desde": desde, "hasta": hasta, "sesiones_antes": int(len(fechas)),
+            "oos_desde_efectivo": None, "sesiones": int(len(fechas))}
+    if desde is None and hasta is None:
+        return bars, info
+    ini, fin = 0, len(fechas)
+    if desde is not None:
+        pos = int(np.searchsorted(fechas, pd.Timestamp(desde).date()))
+        if pos >= len(fechas):
+            raise ValueError(f"--desde {desde} es posterior a la última sesión ({fechas[-1]})")
+        ini = max(0, pos - int(dias_is))
+    if hasta is not None:
+        fin = int(np.searchsorted(fechas, pd.Timestamp(hasta).date(), side="right"))
+    if fin <= ini:
+        raise ValueError(f"el tramo [{desde}, {hasta}] no contiene sesiones")
+    sel = fechas[ini:fin]
+    norm = pd.DatetimeIndex(bars.index).normalize()
+    tz = bars.index.tz
+    keep = (norm >= pd.Timestamp(sel[0], tz=tz)) & (norm <= pd.Timestamp(sel[-1], tz=tz))
+    out = bars[np.asarray(keep)]
+    k = ini + int(dias_is) if desde is not None else int(dias_is)
+    info.update({"sesiones": int(len(sel)), "primera_sesion": str(sel[0]), "ultima_sesion": str(sel[-1]),
+                 "oos_desde_efectivo": str(fechas[k]) if k < fin else None})
+    return out, info
+
+
 # -------------------------------------------------------------- main --
 def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = None,
            rapido: bool = False, estrategias: list[str] | None = None, contratos: int | None = None,
            dias_is: int | None = None, dias_oos: int | None = None, paths: int | None = None,
            horizonte: int | None = None, vigente: bool = True, usar_cache: bool = True,
-           comando: str = "hermes fase1", seed: int | None = None) -> pd.DataFrame:
+           comando: str = "hermes fase1", seed: int | None = None,
+           desde: str | None = None, hasta: str | None = None,
+           min_trades_is: int | None = None) -> pd.DataFrame:
     """
     archivos: {"MES": ruta, "MNQ": ruta}. La clave fija las specs del contrato
     con que se valora (ES/NQ se valoran como MES/MNQ: historia larga).
-    Devuelve la tabla de veredictos.
+    `desde`/`hasta` recortan el tramo (ver recortar_tramo). Devuelve la tabla de veredictos.
     """
     c = c or cfg()
     out = Path(out)
@@ -121,7 +159,21 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
     dias_is = dias_is or int(c.walkforward["dias_is"])
     dias_oos = dias_oos or int(c.walkforward["dias_oos"])
     seed = int(c.walkforward["seed"]) if seed is None else seed
-    estrategias = list(estrategias or c.nombres_estrategias())
+    min_trades_is = int(c.walkforward["min_trades_is"]) if min_trades_is is None else int(min_trades_is)
+    # Las estrategias con `requiere_tramo` (ronda 3) solo corren con --desde/--hasta: sin tramo
+    # se excluyen del default (con aviso) y, pedidas por nombre, se rechazan. Evita quemar el
+    # holdout 2023→ al re-correr la matriz completa.
+    con_tramo = bool(desde or hasta)
+    if estrategias:
+        sin_tramo = [e for e in estrategias if c.estrategias[e].get("requiere_tramo") and not con_tramo]
+        if sin_tramo:
+            raise ValueError(f"{sin_tramo} requieren --desde/--hasta (tramo pre-registrado); no se corren sobre toda la muestra")
+        estrategias = list(estrategias)
+    else:
+        todas = c.nombres_estrategias()
+        estrategias = [e for e in todas if con_tramo or not c.estrategias[e].get("requiere_tramo")]
+        for e in set(todas) - set(estrategias):
+            log.info(f"{e}: excluida del default (requiere --desde/--hasta)")
     specs = contratos_desde_config(c.contratos)
     clasifs = ["reglas"] if rapido else ["reglas", "gmm"]
     cache_dir = c.ruta("cache") if usar_cache else None
@@ -130,7 +182,9 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
     params = {"archivos": {k: str(v) for k, v in archivos.items()}, "contratos": contratos,
               "dias_is": dias_is, "dias_oos": dias_oos, "estrategias": estrategias, "clasificadores": clasifs,
               "slippage": slip, "paths": paths or int(c.prop["paths"]),
-              "horizonte": horizonte or int(c.prop["horizonte_dias"]), "config": c.como_dict()}
+              "horizonte": horizonte or int(c.prop["horizonte_dias"]), "desde": desde, "hasta": hasta,
+              "min_trades_is": min_trades_is,
+              "config": c.como_dict()}
     filas, extra, mem = [], {}, {}
     t0 = time.time()
     exclus_aplicadas = {}
@@ -141,6 +195,10 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
         exclus = D.leer_exclusiones(c.ruta("exclusiones"), path)
         exclus_aplicadas[sym] = exclus
         bars = D.preparar(path, exclus, cache_dir, rth=rth)
+        bars, tramo = recortar_tramo(bars, desde, hasta, dias_is)
+        extra[f"tramo_{sym}"] = tramo
+        if desde or hasta:
+            log.info(f"[{sym}] tramo {tramo}")
         info = {"archivo": str(path), "barras": int(len(bars)), "desde": str(bars.index[0].date()),
                 "hasta": str(bars.index[-1].date()),
                 "dias": int(pd.DatetimeIndex(bars.index).normalize().nunique()),
@@ -166,7 +224,7 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
             for cl in (clasifs if usa_reg else ["ninguno"]):
                 rc = caches[cl if usa_reg else "reglas"]
                 res = walk_forward_escenarios(bars, est, escenarios, contratos=contratos, dias_is=dias_is,
-                                              dias_oos=dias_oos, min_trades_is=int(c.walkforward["min_trades_is"]),
+                                              dias_oos=dias_oos, min_trades_is=min_trades_is,
                                               usar_gmm=(cl == "gmm"), grilla=c.grilla(est), regimen_cache=rc,
                                               max_bars=int(c.estrategias[est]["max_bars"]),
                                               ejecucion=dict(c.raw.get("ejecucion", {})))

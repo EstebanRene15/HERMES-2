@@ -8,7 +8,7 @@ comando. La instalación y el flujo diario están en `README.md`.
 ```
 hermes.core.data        cargar_csv · filtrar_rth · excluir_dias · añadir_indicadores · preparar (caché) · sintetico
 hermes.core.regime      regimen_reglas (causal, serie completa) · RegimeGMM (fit en IS, predict congelado)
-hermes.core.strategies  vwap_reversion · opening_range · liquidity_sweep · momentum_intradia · opening_range_5m · vwap_target
+hermes.core.strategies  vwap_reversion · opening_range · liquidity_sweep · momentum_intradia · opening_range_5m · vwap_target · momentum_cierre (ronda 3, requiere tramo)
 hermes.core.engine      simular_salidas (puntos) · aplicar_costos · backtest · metricas · test_permutacion
 hermes.core.walkforward walk_forward · walk_forward_escenarios · RegimenPorPliegue · fechas_pliegues
 hermes.core.prop_sim    PropRules.from_config · simulate · montecarlo · daily_from_trades · sampler_bloques
@@ -38,6 +38,8 @@ print(res["base"]["metricas"]["expectancy_R"], res["base"]["n_pruebas"])
   caen en la misma barra. Gap más allá del stop → fill en la apertura. Sin overnight.
 - `n_pruebas` = combinaciones × pliegues evaluados; va directo a Šidák (`p_corregido`).
 - Las estrategias en `SIN_REGIMEN` ignoran el clasificador y se evalúan una vez por contrato.
+- `hermes fase1 --desde D --hasta H` recorta a las sesiones `[D − dias_is, H]` (IS de calentamiento) para que el
+  primer OOS empiece en D; las estrategias con `requiere_tramo = true` solo corren así (protege el holdout 2023→).
 - `RegimenPorPliegue` con GMM se comparte entre estrategias y escenarios del mismo
   contrato; su caché Parquet lleva en el nombre el hash de datos, IS/OOS y la semilla.
 - Cambiar grillas, ventanas, puerta o costos = entrada en `state/rules-changed.md`.

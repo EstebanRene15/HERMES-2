@@ -133,3 +133,27 @@ max_bars = 60
 [estrategias.vwap_target.grilla]
 atr_stop = [1.0, 1.5]
 banda_sd = [2.0, 2.5]
+
+# Ronda 3 (2026-10-08). Pre-registrada en state/edge-log.md ANTES de tocar datos.
+# Sin régimen. Grilla de 1 combinación: los parámetros fijos son parte de la
+# hipótesis (no se "afinan" después de ver el piloto).
+
+[estrategias.momentum_cierre]
+familia = "ronda3"
+requiere_regimen = false
+# Solo se evalúa con un tramo explícito (--desde/--hasta): sin tramo, `hermes fase1`
+# la excluye del default y, si se pide por nombre, falla. Protege el holdout 2023→.
+requiere_tramo = true
+max_bars = 60
+[estrategias.momentum_cierre.grilla]
+umbral_atr = [0.5]
+stop_atr = [0.5]
+
+# ---------------------------------------------------------------- tramos
+# Partición fija (rules-changed 2026-10-08): exploración ≤ 2022-12-30; confirmación
+# desde 2023-01-03, intocable salvo para hipótesis pre-registradas que pasen su piloto.
+# `hermes fase1 --desde D` toma las `dias_is` sesiones previas a D como IS de
+# calentamiento para que el primer OOS empiece exactamente en D.
+[confirmacion]
+exploracion_hasta = "2022-12-30"
+desde = "2023-01-03"

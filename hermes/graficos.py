@@ -13,6 +13,7 @@ fijo, divergente azul↔rojo con gris neutro, tinta y rejilla recesivas).
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import matplotlib
@@ -49,38 +50,56 @@ def _guardar(fig, path: Path, nota: str = "") -> Path:
 
 
 # ------------------------------------------------------------ exploración --
+def nota_puerta_de(ver: pd.DataFrame) -> str:
+    n_pasa = int((ver.veredicto == "PASA").sum())
+    return "ninguna celda pasa la puerta" if n_pasa == 0 else f"{n_pasa} celda(s) pasan la puerta"
+
+
 def graficos_exploracion(carpeta: Path, out: Path) -> list[Path]:
     _estilo()
+    carpeta = Path(carpeta)
+    if not carpeta.exists() or not any(carpeta.glob("*.csv")):
+        return []
+    out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     hechos = []
     fuente = f"Fuente: {carpeta.name}/ · tramo de exploración (sin veredictos)"
 
+    resumen = {}
+    if (carpeta / "resumen.json").exists():
+        resumen = json.loads((carpeta / "resumen.json").read_text(encoding="utf-8"))
+    costos = resumen.get("costo_rt_ticks_1_contrato", {})
+    nota_costo = (" · costo RT 1 contrato ≈ " + " / ".join(f"{v:.1f} ticks {k}" for k, v in costos.items())) if costos else ""
+    nota_umbral = (f" · umbral |t| ≥ {resumen['umbral_t']}: {resumen['candidatas']} candidata(s)"
+                   if "umbral_t" in resumen else "")
+
     ll = carpeta / "lead_lag.csv"
     if ll.exists():
         d = pd.read_csv(ll)
+        k0 = float(d.loc[d.k == 0, "corr"].iloc[0]) if (d.k == 0).any() else float("nan")
+        resto = d[d.k != 0]
+        lim = max(0.01, float(np.nanmax(np.abs(resto["corr"]))) * 1.4) if len(resto) else 0.03
         fig, ax = plt.subplots(figsize=(7, 3.6))
         ax.axhline(0, color=EJE, linewidth=1)
         ax.bar(d.k, d["corr"], color=[SERIE[0] if k >= 0 else SERIE[1] for k in d.k], width=0.7)
         for k, v in zip(d.k, d["corr"]):
-            if abs(k) <= 2:
+            if abs(k) <= 2 and k != 0:
                 ax.annotate(f"{v:+.3f}", (k, v), textcoords="offset points", xytext=(0, 4 if v >= 0 else -10),
                             ha="center", fontsize=7, color=TINTA2)
-        ax.set_ylim(-0.03, 0.03)
+        ax.set_ylim(-lim, lim)
         ax.set_xlabel("retardo k (min)  ·  azul: MES adelanta a MNQ  ·  naranja: MNQ adelanta a MES")
         ax.set_ylabel("corr(r_MES_t, r_MNQ_t+k)")
-        ax.set_title("Lead-lag MES ↔ MNQ, retornos de 1 min (k=0 fuera de escala: 0.918)")
+        ax.set_title(f"Lead-lag MES ↔ MNQ, retornos de 1 min (k=0 fuera de escala: {k0:.3f})")
         hechos.append(_guardar(fig, out / "exploracion_lead_lag.png", fuente))
 
+    autos = [(i, sym) for i, sym in enumerate(("MES", "MNQ")) if (carpeta / f"autocorr_{sym}.csv").exists()]
     fig, axes = plt.subplots(1, 2, figsize=(9, 3.6), sharey=False)
-    for i, sym in enumerate(("MES", "MNQ")):
-        p = carpeta / f"autocorr_{sym}.csv"
-        if not p.exists():
-            continue
-        d = pd.read_csv(p)
-        ax = axes[0]
-        ax.plot(d.h, d.rho, marker="o", color=SERIE[i], label=sym)
-        ax = axes[1]
-        ax.plot(d.h, d.continuacion_ticks, marker="o", color=SERIE[i], label=sym)
+    for i, sym in autos:
+        d = pd.read_csv(carpeta / f"autocorr_{sym}.csv")
+        axes[0].plot(d.h, d.rho, marker="o", color=SERIE[i], label=sym)
+        axes[1].plot(d.h, d.continuacion_ticks, marker="o", color=SERIE[i], label=sym)
+    if not autos:
+        plt.close(fig)
     axes[0].axhline(0, color=EJE, linewidth=1)
     axes[0].set_title("Autocorrelación de retornos por horizonte")
     axes[0].set_xlabel("h (min)")
@@ -91,8 +110,8 @@ def graficos_exploracion(carpeta: Path, out: Path) -> list[Path]:
     axes[1].set_xlabel("h (min)")
     axes[1].set_ylabel("ret siguiente × signo del anterior")
     axes[1].legend()
-    hechos.append(_guardar(fig, out / "exploracion_autocorrelacion.png",
-                           fuente + " · costo RT 1 contrato ≈ 2.0 ticks MES / 3.5 ticks MNQ"))
+    if autos:
+        hechos.append(_guardar(fig, out / "exploracion_autocorrelacion.png", fuente + nota_costo))
 
     for sym in ("MES", "MNQ"):
         p = carpeta / f"hora_dow_{sym}.csv"
@@ -101,20 +120,24 @@ def graficos_exploracion(carpeta: Path, out: Path) -> list[Path]:
         d = pd.read_csv(p)
         piv = d.pivot(index="hora_et", columns="dow", values="ret_medio_ticks")
         tpv = d.pivot(index="hora_et", columns="dow", values="t")
-        lim = float(np.nanmax(np.abs(piv.to_numpy())))
+        vals = np.abs(piv.to_numpy(dtype=float))
+        lim = float(np.nanmax(vals)) if np.isfinite(vals).any() and np.nanmax(vals) > 0 else 1.0
         fig, ax = plt.subplots(figsize=(6.2, 3.8))
         im = ax.imshow(piv.to_numpy(), cmap=DIVERGENTE, norm=TwoSlopeNorm(0, -lim, lim), aspect="auto")
         ax.set_xticks(range(piv.shape[1]), ["lun", "mar", "mié", "jue", "vie"][: piv.shape[1]])
-        ax.set_yticks(range(piv.shape[0]), [f"{h:02d}:00" for h in piv.index])
+        # la "hora 9" es solo 09:30–09:59 (media hora); el resto son horas completas
+        ax.set_yticks(range(piv.shape[0]), [("09:30–09:59" if h == 9 else f"{h:02d}:00") for h in piv.index])
         ax.grid(False)
         for r in range(piv.shape[0]):
             for cc in range(piv.shape[1]):
                 v, t = piv.iat[r, cc], tpv.iat[r, cc]
+                if np.isnan(v):
+                    continue
                 ax.text(cc, r, f"{v:+.0f}\n(t {t:.1f})", ha="center", va="center", fontsize=7,
                         color=TINTA if abs(v) < lim * 0.6 else SUPERFICIE)
         fig.colorbar(im, ax=ax, shrink=0.8, label="retorno medio de la hora (ticks)")
         ax.set_title(f"{sym}: retorno medio por hora ET × día de semana")
-        hechos.append(_guardar(fig, out / f"exploracion_hora_dow_{sym}.png", fuente + " · |t| ≥ 3.5 era el umbral; ninguna celda lo cruza"))
+        hechos.append(_guardar(fig, out / f"exploracion_hora_dow_{sym}.png", fuente + nota_umbral))
 
     for sym in ("MES", "MNQ"):
         p = carpeta / f"condicionado_{sym}.csv"
@@ -140,6 +163,9 @@ def graficos_exploracion(carpeta: Path, out: Path) -> list[Path]:
 # ----------------------------------------------------------------- fase 1 --
 def graficos_fase1(carpeta: Path, out: Path) -> list[Path]:
     _estilo()
+    carpeta, out = Path(carpeta), Path(out)
+    if not (carpeta / "veredictos.csv").exists():
+        return []
     out.mkdir(parents=True, exist_ok=True)
     hechos = []
     ver = pd.read_csv(carpeta / "veredictos.csv")
@@ -159,6 +185,7 @@ def graficos_fase1(carpeta: Path, out: Path) -> list[Path]:
     hechos.append(_guardar(fig, out / "fase1_expectancy_celdas.png", f"Fuente: {carpeta.name}/veredictos.csv"))
 
     # curvas de equity OOS (base, reglas/ninguno) por contrato
+    nota_puerta = nota_puerta_de(ver)
     for sym in ver.contrato.unique():
         fig, ax = plt.subplots(figsize=(8, 3.8))
         k = 0
@@ -173,9 +200,9 @@ def graficos_fase1(carpeta: Path, out: Path) -> list[Path]:
                     label=f"{r.estrategia} (n={len(t)})")
             k += 1
         ax.axhline(0, color=EJE, linewidth=1)
-        ax.set_title(f"{sym}: equity OOS acumulada, escenario base, 4 contratos (clasificador por reglas)")
+        ax.set_title(f"{sym}: equity OOS acumulada, escenario base (clasificador por reglas o sin régimen)")
         ax.set_ylabel("P&L neto acumulado (USD)")
         ax.legend(fontsize=7, ncol=2)
         hechos.append(_guardar(fig, out / f"fase1_equity_oos_{sym}.png",
-                               f"Fuente: {carpeta.name}/trades_*.csv · solo OOS, con costos · ninguna celda pasa la puerta"))
+                               f"Fuente: {carpeta.name}/trades_*.csv · solo OOS, con costos · {nota_puerta}"))
     return hechos

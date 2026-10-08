@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from pathlib import Path
 
 import numpy as np
@@ -27,8 +28,10 @@ import pandas as pd
 
 TZ = "America/New_York"
 RTH_INICIO = "09:30"
-RTH_FIN = "16:00"
-VERSION_INDICADORES = 3   # subir cuando cambie añadir_indicadores (invalida caché)
+# v1.4: la barra 16:00 (16:00:00–16:00:59) es posterior al cierre del contado;
+# RTH = 390 barras 09:30–15:59, como en `validar`. Decisión registrada en rules-changed.
+RTH_FIN = "15:59"
+VERSION_INDICADORES = 4   # subir cuando cambie añadir_indicadores (invalida caché)
 
 
 # ---------------------------------------------------------------- carga --
@@ -163,18 +166,19 @@ def hash_archivo(path: Path | str) -> str:
 
 
 def preparar(path: str | Path, exclusiones: list[str] | None = None,
-             cache_dir: Path | str | None = None, usar_cache: bool = True) -> pd.DataFrame:
+             cache_dir: Path | str | None = None, usar_cache: bool = True,
+             rth: tuple[str, str] = (RTH_INICIO, RTH_FIN)) -> pd.DataFrame:
     """
-    cargar → filtrar RTH → excluir días → indicadores, con caché en Parquet.
-    La clave de caché incluye el hash del archivo, las exclusiones y la
-    versión de los indicadores: cambiar cualquiera invalida la caché.
+    cargar → filtrar RTH → indicadores → excluir días, con caché en Parquet.
+    La clave de caché incluye el hash del archivo, las exclusiones, la ventana
+    RTH y la versión de los indicadores: cambiar cualquiera invalida la caché.
     """
     path = Path(path)
     exclusiones = sorted(exclusiones or [])
     cache_dir = Path(cache_dir) if cache_dir else None
     clave = None
     if cache_dir is not None and usar_cache:
-        firma = hashlib.sha256((hash_archivo(path) + json.dumps(exclusiones)
+        firma = hashlib.sha256((hash_archivo(path) + json.dumps(exclusiones) + f"{rth[0]}-{rth[1]}"
                                 + f"v{VERSION_INDICADORES}").encode()).hexdigest()[:16]
         clave = cache_dir / f"ind_{path.stem}_{firma}.parquet"
         if clave.exists():
@@ -182,11 +186,22 @@ def preparar(path: str | Path, exclusiones: list[str] | None = None,
             df.index = pd.DatetimeIndex(df.index).tz_convert(TZ)
             df.insert(5, "fecha", df.index.date)      # mismo orden de columnas que añadir_indicadores
             return df
-    bars = añadir_indicadores(excluir_dias(filtrar_rth(cargar_csv(path)), exclusiones))
+    # v1.4: los indicadores se calculan sobre la serie completa y DESPUÉS se excluyen
+    # los días. Antes, excluir el día D hacía que D+1 heredara los niveles de D−1
+    # (otro contrato tras un roll; media sesión tras un cierre temprano).
+    bars = excluir_dias(añadir_indicadores(filtrar_rth(cargar_csv(path), *rth)), exclusiones)
     if clave is not None:
         cache_dir.mkdir(parents=True, exist_ok=True)
-        bars.drop(columns=["fecha"]).to_parquet(clave)
+        escribir_parquet_atomico(bars.drop(columns=["fecha"]), clave)
     return bars
+
+
+def escribir_parquet_atomico(df: pd.DataFrame, destino: Path, **kw) -> None:
+    """Escribe a un temporal y renombra: otro proceso nunca lee un Parquet a medias."""
+    destino = Path(destino)
+    tmp = destino.with_name(destino.name + f".tmp{os.getpid()}")
+    df.to_parquet(tmp, **kw)
+    os.replace(tmp, destino)
 
 
 def contrato_desde_nombre(path: str | Path, default: str = "MES") -> str:

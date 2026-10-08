@@ -1,6 +1,6 @@
 """
 Hermes — hermes/cli.py
-CLI única:  hermes datos | validar | fase1 | calibrar | senal | reporte
+CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte
 
 Hermes es una herramienta de investigación y apoyo a decisiones. No ejecuta
 órdenes ni se conecta a brokers (regla dura 1). Gastar créditos de Databento
@@ -55,7 +55,10 @@ def _p_explorar(sub):
     p = sub.add_parser("explorar", help="Fase 1b: mapa de anomalías sobre el tramo de exploración (sin veredictos)")
     p.add_argument("--mes", required=True)
     p.add_argument("--mnq", required=True)
-    p.add_argument("--hasta", default="2022-12-30", help="Último día del tramo de exploración (pre-registrado)")
+    from .exploracion import HASTA_EXPLORACION
+    p.add_argument("--hasta", default=HASTA_EXPLORACION, help="Último día del tramo de exploración (pre-registrado)")
+    p.add_argument("--forzar-holdout", action="store_true",
+                   help="Permite --hasta posterior a 2022-12-30 (invade la confirmación; registrar en edge-log)")
     p.add_argument("--out", default=str(RAIZ / "output" / "exploracion"))
 
 
@@ -111,6 +114,13 @@ def main(argv: list[str] | None = None) -> int:
     for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte):
         f(sub)
     a = ap.parse_args(argv)
+    # Windows con stdout redirigido usa cp1252: los símbolos (→, ≥, ✗) romperían el comando al final
+    for flujo in (sys.stdout, sys.stderr):
+        if hasattr(flujo, "reconfigure"):
+            try:
+                flujo.reconfigure(encoding="utf-8", errors="replace")
+            except (ValueError, OSError):
+                pass
     configurar(archivo=Path(a.log) if a.log else None)
     c = cfg()
 
@@ -130,8 +140,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.cmd == "explorar":
             from .exploracion import correr as explorar
-            explorar({"MES": a.mes, "MNQ": a.mnq}, a.out, c, hasta=a.hasta,
-                     comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]))
+            out_x = a.out
+            if a.forzar_holdout and Path(a.out).resolve() == (RAIZ / "output" / "exploracion").resolve():
+                out_x = str(RAIZ / "output" / "exploracion_holdout")   # nunca pisar el mapa pre-registrado
+            try:
+                explorar({"MES": a.mes, "MNQ": a.mnq}, out_x, c, hasta=a.hasta,
+                         comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]),
+                         forzar_holdout=a.forzar_holdout)
+            except ValueError as e:
+                print(f"\n  ✗ {e}", file=sys.stderr)
+                return 4
             return 0
         if a.cmd == "analizar":
             from .fase1 import corrida_vigente

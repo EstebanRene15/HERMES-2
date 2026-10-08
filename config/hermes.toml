@@ -5,12 +5,17 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.0.0"
-motor = "1.3"
+version = "1.1.0"
+motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
 rth_inicio = "09:30"
-rth_fin = "16:00"
+rth_fin = "15:59"        # 390 barras; la barra 16:00 es posterior al cierre del contado
+
+[ejecucion]
+# v1.4 (auditoría 2026-10-08): reglas de fill conservadoras.
+redondeo_tick = true     # stop/objetivo a la grilla de precios, en dirección adversa
+trade_through = true     # el objetivo solo se llena si el precio lo atraviesa
 
 [puerta]
 # Fase 1: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05,

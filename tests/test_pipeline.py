@@ -4,6 +4,7 @@ import os
 import sys
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -84,10 +85,35 @@ def test_fase1_end_to_end_sintetico(tmp_path, monkeypatch):
     pn = tmp_path / "mnq_1m.csv"
     pn.write_bytes(pm.read_bytes())
     monkeypatch.setitem(os.environ, "DATABENTO_API_KEY", "")
+    from hermes import config as C
+    from hermes.fase1 import pasa
+    raw = D.cargar_csv(pm)
+    dias = sorted(set(raw.index.date))
+    ex = tmp_path / "ex.json"
+    ex.write_text(json.dumps({"mes": {"dias": [str(dias[10])]}, "mnq": {"dias": [str(dias[10]), str(dias[11])]}}), encoding="utf-8")
+    monkeypatch.setattr(C.Config, "ruta", lambda self, k: {"exclusiones": ex, "carpeta": tmp_path, "cache": tmp_path / "cache"}[k])
     out = tmp_path / "out"
     ver = correr({"MES": pm, "MNQ": pn}, out, rapido=True, estrategias=["opening_range", "momentum_intradia"],
                  paths=20, horizonte=10, dias_is=40, dias_oos=10, vigente=False, usar_cache=False)
     assert set(ver.veredicto) <= {"PASA", "NO PASA"}
+    c = C.cfg()
+    mat = pd.read_csv(out / "matriz.csv")
+    # la puerta se recalcula fila a fila y el veredicto exige base Y estrés
+    for _, f in mat.iterrows():
+        assert bool(f.puerta) == pasa({"n": f.n_oos, "expectancy_R": f.exp_R, "p_corregido": f.p_corr}, c)
+    for _, v in ver.iterrows():
+        b = mat[(mat.contrato == v.contrato) & (mat.clasif == v.clasif) & (mat.estrategia == v.estrategia)]
+        esperado = "PASA" if (b[b.escenario == "base"].puerta.iloc[0] and b[b.escenario == "estres"].puerta.iloc[0]) else "NO PASA"
+        assert v.veredicto == esperado
+        pg = v[f"p_global_V{len(ver)}_base"]
+        assert (np.isnan(pg) and np.isnan(v.p_corr_base)) or abs(pg - min(1.0, v.p_corr_base * len(ver))) < 1e-12
+    res = json.loads((out / "resumen.json").read_text(encoding="utf-8"))
+    assert res["exclusiones_aplicadas"] == {"MES": [str(dias[10])], "MNQ": [str(dias[10]), str(dias[11])]}
+    assert res["datos_MES"]["dias_excluidos"] == 1 and res["datos_MNQ"]["dias_excluidos"] == 2
+    # fills v1.4 por el camino de producción: stop y objetivo en la grilla de 0.25
+    for f in out.glob("trades_*_base_*.csv"):
+        t = pd.read_csv(f)
+        assert ((t.stop * 4).round() == t.stop * 4).all() and ((t.target * 4).round() == t.target * 4).all(), f.name
     for f in ("matriz.csv", "veredictos.csv", "prop_sizing.csv", "resumen.json", "manifiesto.json", "validaciones.json"):
         assert (out / f).exists(), f
     assert any(c.startswith("p_global_V") for c in ver.columns)

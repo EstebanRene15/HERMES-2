@@ -26,6 +26,7 @@ a su carpeta para que `hermes senal` lea esa validación y no otra.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import time
 from pathlib import Path
@@ -134,11 +135,12 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
     t0 = time.time()
     exclus_aplicadas = {}
 
+    rth = (c.hermes["rth_inicio"], c.hermes["rth_fin"])
     for sym, path in archivos.items():
         path = Path(path)
         exclus = D.leer_exclusiones(c.ruta("exclusiones"), path)
         exclus_aplicadas[sym] = exclus
-        bars = D.preparar(path, exclus, cache_dir)
+        bars = D.preparar(path, exclus, cache_dir, rth=rth)
         info = {"archivo": str(path), "barras": int(len(bars)), "desde": str(bars.index[0].date()),
                 "hasta": str(bars.index[-1].date()),
                 "dias": int(pd.DatetimeIndex(bars.index).normalize().nunique()),
@@ -147,7 +149,13 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
         log.info(f"[{sym}] {info}")
         escenarios = {e: CostModel(specs[sym], s, s) for e, s in slip.items()}
 
-        firma = D.hash_archivo(path)
+        # la clave del caché GMM incluye datos, exclusiones, ventana RTH, versión de indicadores,
+        # versión del clasificador y versión de scikit-learn (mismo índice ≠ mismas etiquetas)
+        import sklearn
+
+        from .core.regime import REGIME_VERSION
+        firma = hashlib.sha256((D.hash_archivo(path) + json.dumps(sorted(exclus)) + f"{rth[0]}-{rth[1]}"
+                                + f"v{D.VERSION_INDICADORES}r{REGIME_VERSION}sk{sklearn.__version__}").encode()).hexdigest()[:16]
         caches = {}
         for cl in clasifs:
             cp = (cache_dir / f"gmm_{path.stem}_{firma}_{dias_is}_{dias_oos}_s{seed}.parquet") if (cache_dir and cl == "gmm") else None
@@ -160,7 +168,8 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
                 res = walk_forward_escenarios(bars, est, escenarios, contratos=contratos, dias_is=dias_is,
                                               dias_oos=dias_oos, min_trades_is=int(c.walkforward["min_trades_is"]),
                                               usar_gmm=(cl == "gmm"), grilla=c.grilla(est), regimen_cache=rc,
-                                              max_bars=int(c.estrategias[est]["max_bars"]))
+                                              max_bars=int(c.estrategias[est]["max_bars"]),
+                                              ejecucion=dict(c.raw.get("ejecucion", {})))
                 for esc, r in res.items():
                     m, tr = r["metricas"], r["trades_oos"]
                     clave = f"{sym}_{cl}_{esc}_{est}"

@@ -96,7 +96,10 @@ def descargar(simbolos: list[str], desde: str, hasta: str | None = None,
         print("  Modo VISTA PREVIA: no se descargó nada.")
         print("  Para descargar (gasta créditos): repetir con --confirmar (y --tope)")
         return 0
-    if tope is not None and total > tope + 1e-9:
+    if tope is None:
+        print("  ✗ ABORTADO: --confirmar exige un --tope autorizado en USD (regla dura 2). No se descargó nada.")
+        return 2
+    if total > tope + 1e-9:
         print(f"  ✗ ABORTADO: costo ${total:,.2f} supera el tope autorizado ${tope:,.2f}. No se descargó nada.")
         return 2
 

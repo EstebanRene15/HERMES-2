@@ -5,6 +5,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -39,9 +40,14 @@ def test_mapa_sintetico_cuenta_pruebas_y_corta(tmp_path, monkeypatch):
                                                             "cache": tmp_path / "cache"}[k])
     fechas = sorted(set(raw.index.date))
     hasta = str(fechas[80])
-    res = X.correr({"MES": pm, "MNQ": pn}, tmp_path / "out", hasta=hasta)
+    # el sintético vive en 2025 (> holdout): sin opt-in explícito se rechaza
+    with pytest.raises(ValueError):
+        X.correr({"MES": pm, "MNQ": pn}, tmp_path / "out", hasta=hasta)
+    res = X.correr({"MES": pm, "MNQ": pn}, tmp_path / "out", hasta=hasta, forzar_holdout=True)
     info = json.loads((tmp_path / "out" / "resumen.json").read_text(encoding="utf-8"))
-    assert info["datos"]["MES"]["hasta"] == hasta            # el tramo de confirmación no se toca
+    assert info["datos"]["MES"]["hasta"] == hasta and info["holdout_forzado"] is True
+    assert X.correr.__defaults__ is not None   # el default sigue siendo el tramo pre-registrado
+    assert X.HASTA_EXPLORACION == "2022-12-30"
     assert set(res.item) == {"1_autocorr", "2_hora_dow", "3_condicionado", "4_gap", "5_primera_ultima", "6_lead_lag", "7_extremos"}
     assert 150 <= len(res) <= 210
     assert set(res.columns) >= {"efecto", "t", "ic_lo", "ic_hi", "operable", "efecto_neto_ticks", "candidata"}

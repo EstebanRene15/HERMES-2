@@ -183,11 +183,13 @@ def _curva(daily: pd.DataFrame, r: PropRules):
         peak_eq = balance + peak_a[i]
         low_eq = balance + low_a[i]
 
-        # 1. límite diario (si existe) — se evalúa contra el peor punto
+        # 1. límite diario (si existe) — se evalúa contra el peor punto. Al tocarlo la
+        #    firma aplana y bloquea el día: el P&L del día queda en −DLL aunque el
+        #    mercado luego se recupere (v1.4; antes se conservaba la recuperación)
         if dll is not None:
-            peor = min(low_a[i], pnl)
+            peor = float(np.nanmin([low_a[i], pnl]))
             if peor <= -dll:
-                pnl = max(pnl, -dll)   # el día se corta ahí
+                pnl = -dll
                 low_eq = balance - dll
 
         # 2. trailing intradía: el piso sube con el pico NO realizado
@@ -235,19 +237,22 @@ def simulate(daily: pd.DataFrame, r: PropRules) -> SimResult:
         intraday_peak  máximo P&L no realizado del día (>= 0)
         intraday_low   mínimo P&L no realizado del día (<= 0)
     """
-    bal, fl, pnl, causa, dia_muerte = _curva(daily.reset_index(drop=True), r)
+    d0 = daily.reset_index(drop=True)
+    bal, fl, pnl, causa, dia_muerte = _curva(d0, r)
     n = len(bal)
     dias = np.arange(1, n + 1)
+    # días operados (las firmas cuentan días con operaciones, no días de calendario)
+    operado = (d0["n_trades"].to_numpy(int)[:n] > 0) if "n_trades" in d0.columns else np.ones(n, bool)
     sobrevivio = causa is None
 
     obj_efectivo = float(r.profit_target or 0)
     dia_aprob, bloqueos, dia_objetivo = None, ["cuenta incumplida"], None
     if sobrevivio and n:
-        dia_aprob, bloqueos, obj_efectivo = _aprobacion(bal, fl, pnl, dias, r)
+        dia_aprob, bloqueos, obj_efectivo = _aprobacion(bal, fl, pnl, dias, r, operado)
     elif n > 1:
         # una evaluación que se aprobó ANTES de incumplir cuenta como aprobada
         if (bal[:-1] > fl[:-1]).all():
-            da, _, oe = _aprobacion(bal[:-1], fl[:-1], pnl[:-1], dias[:-1], r)
+            da, _, oe = _aprobacion(bal[:-1], fl[:-1], pnl[:-1], dias[:-1], r, operado[:-1])
             if da is not None:
                 dia_aprob, bloqueos, obj_efectivo = da, [f"aprobó día {da}; luego incumplió día {dia_muerte}"], oe
         acum = np.cumsum(pnl)
@@ -265,15 +270,17 @@ def simulate(daily: pd.DataFrame, r: PropRules) -> SimResult:
     )
 
 
-def _aprobacion(bal: np.ndarray, fl: np.ndarray, pnls: np.ndarray, dias: np.ndarray, r: PropRules):
+def _aprobacion(bal: np.ndarray, fl: np.ndarray, pnls: np.ndarray, dias: np.ndarray, r: PropRules,
+                operado: np.ndarray | None = None):
     """Primer día en que se cumplen todas las condiciones de aprobación/retiro."""
     obj_efectivo = float(r.profit_target or 0)
     total_c = np.cumsum(pnls)
     mejor_c = np.maximum.accumulate(pnls)
     wins_c = np.cumsum((pnls > 0) & (pnls >= r.min_winning_day_amount))
+    operados_c = np.cumsum(operado if operado is not None else np.ones(len(pnls), bool))
 
     for k in range(len(pnls)):
-        n = k + 1
+        n = int(operados_c[k])
         total = float(total_c[k])
         if total <= 0:
             continue
@@ -323,8 +330,9 @@ def _aprobacion(bal: np.ndarray, fl: np.ndarray, pnls: np.ndarray, dias: np.ndar
                       f"${mejor/r.consistency_pct:,.0f} de profit total")
     if r.profit_target is not None and total < obj_efectivo:
         bl.append(f"objetivo no alcanzado (${total:,.0f} de ${obj_efectivo:,.0f})")
-    if len(pnls) < r.min_trading_days:
-        bl.append(f"días mínimos: {len(pnls)}/{r.min_trading_days}")
+    n_op = int(operados_c[-1]) if len(pnls) else 0
+    if n_op < r.min_trading_days:
+        bl.append(f"días mínimos: {n_op}/{r.min_trading_days}")
     return None, bl, obj_efectivo
 
 
@@ -394,6 +402,7 @@ def daily_from_trades(trades: pd.DataFrame, calendario=None) -> pd.DataFrame:
 def sampler_bloques(diario: pd.DataFrame, base: int, horizonte: int, bloque: int = 5):
     """Bootstrap por bloques de días consecutivos (preserva rachas). Devuelve fab(size, seed)."""
     arr = diario[["pnl", "intraday_peak", "intraday_low"]].to_numpy(float)
+    nt = diario["n_trades"].to_numpy(int) if "n_trades" in diario.columns else np.ones(len(arr), int)
     n = len(arr)
 
     def fab(size: int, seed: int) -> pd.DataFrame:
@@ -402,10 +411,11 @@ def sampler_bloques(diario: pd.DataFrame, base: int, horizonte: int, bloque: int
         while len(idx) < horizonte:
             s = int(rng.integers(0, max(1, n - bloque + 1)))
             idx.extend(range(s, min(n, s + bloque)))
-        x = arr[idx[:horizonte]] * size / base
+        sel = idx[:horizonte]
+        x = arr[sel] * size / base
         return pd.DataFrame({"fecha": pd.RangeIndex(horizonte), "pnl": x[:, 0],
                              "intraday_peak": x[:, 1], "intraday_low": x[:, 2],
-                             "n_trades": 1})
+                             "n_trades": nt[sel]})
     return fab
 
 
@@ -414,6 +424,8 @@ def sizing_optimo(daily_sampler_factory, r: PropRules,
     """
     Barrido de sizing. El óptimo NO es el que maximiza P&L esperado: es el que
     maximiza la probabilidad de aprobar. Suelen ser puntos muy distintos.
+    (Legado: `fase1.barrido_prop` hace lo mismo con bloques de días; se conserva
+    para uso interactivo.)
     """
     rows = []
     for size in sizes:

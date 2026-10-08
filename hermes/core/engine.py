@@ -91,11 +91,26 @@ def _arrays_de_senales(signals) -> dict[str, np.ndarray]:
 
 # ------------------------------------------------------------- backtester --
 def simular_salidas(bars: pd.DataFrame, signals, max_bars: int = 60,
-                    session_end: str | None = None) -> pd.DataFrame:
+                    session_end: str | None = None, tick: float | None = None,
+                    trade_through: bool = False, compat_v12: bool = False) -> pd.DataFrame:
     """
     Recorre las barras y resuelve cada señal en PUNTOS (sin costos).
     Devuelve columnas COLUMNAS_BRUTO; `fav`/`adv` son la excursión favorable y
     adversa en puntos (aproximación OHLC conservadora).
+
+    v1.4 (auditoría 2026-10-08). `backtest` y el walk-forward lo activan por
+    defecto; llamando a esta función directamente hay que pasar `tick` y
+    `trade_through`. `compat_v12=True` reproduce v1.2 exactamente:
+      - `tick`: stop y objetivo se redondean a la grilla de precios en la
+        dirección ADVERSA (stop más lejos de la entrada, objetivo más cerca).
+        Sin esto, un stop en 4321.37 se "llenaba" a 4321.37 cuando el mercado
+        solo opera en 4321.25: ≈0.45 tick/trade de regalo.
+      - `trade_through`: el objetivo se considera lleno solo si el precio lo
+        atraviesa (h > objetivo, no h ≥). Un límite tocado en el extremo de la
+        barra no tiene garantía de fill.
+      - `max_bars` cuenta barras mantenidas (antes permitía max_bars + 1).
+      - Si la barra siguiente a la señal es de otro día, la señal se descarta
+        (nunca se entra en la apertura del día siguiente).
     """
     s = _arrays_de_senales(signals)
     if len(s.get("idx", ())) == 0:
@@ -113,6 +128,10 @@ def simular_salidas(bars: pd.DataFrame, signals, max_bars: int = 60,
     if session_end:
         t = pd.to_datetime(session_end).time()
         fin_min = t.hour * 60 + t.minute
+    if compat_v12:
+        tick, trade_through = None, False
+    extra_bar = 1 if compat_v12 else 0
+    max_bars = max(1, int(max_bars))
 
     filas = []
     ocupado_hasta = -1
@@ -121,15 +140,30 @@ def simular_salidas(bars: pd.DataFrame, signals, max_bars: int = 60,
         i = si + 1
         if i >= n or si <= ocupado_hasta:
             continue
+        if not compat_v12 and dia[i] != dia[si]:
+            continue
         d = int(s["direccion"][k])
         stop, target = float(s["stop"][k]), float(s["target"][k])
+        if tick:
+            # redondeo adverso: el stop se aleja de la entrada, el objetivo se acerca
+            if d > 0:
+                stop, target = np.floor(stop / tick + 1e-9) * tick, np.floor(target / tick + 1e-9) * tick
+            else:
+                stop, target = np.ceil(stop / tick - 1e-9) * tick, np.ceil(target / tick - 1e-9) * tick
         entrada = o[i]
-        if abs(entrada - stop) <= 0:
+        # señal inválida: stop/objetivo no finitos, stop del lado equivocado o entrada ya
+        # más allá del objetivo (un límite por encima del mercado no es la hipótesis)
+        if not (np.isfinite(stop) and np.isfinite(target)):
+            continue
+        if compat_v12:
+            if abs(entrada - stop) <= 0:
+                continue
+        elif (entrada - stop) * d <= 0 or (target - entrada) * d <= 0:
             continue
 
         salida = motivo = None
         j = i
-        limite = min(n - 1, i + max_bars)
+        limite = min(n - 1, i + max_bars - 1 + extra_bar)
         d_i = dia[i]
         while j <= limite:
             if dia[j] != d_i:
@@ -138,12 +172,16 @@ def simular_salidas(bars: pd.DataFrame, signals, max_bars: int = 60,
                 salida, motivo = c[j], "fin_dia"
                 break
             if d > 0:
-                golpe_stop, golpe_tgt = lo[j] <= stop, h[j] >= target
+                golpe_stop = lo[j] <= stop
+                golpe_tgt = (h[j] > target) if trade_through else (h[j] >= target)
             else:
-                golpe_stop, golpe_tgt = h[j] >= stop, lo[j] <= target
+                golpe_stop = h[j] >= stop
+                golpe_tgt = (lo[j] < target) if trade_through else (lo[j] <= target)
             if golpe_stop:                    # conservador: stop primero
-                # si la barra abre más allá del stop (gap), se llena a la apertura
-                if j > i and ((d > 0 and o[j] < stop) or (d < 0 and o[j] > stop)):
+                # si la barra abre más allá del stop (gap), se llena a la apertura. En la
+                # barra de entrada (j == i) eso es la propia entrada: nunca se "gana" con el stop
+                mas_alla = (d > 0 and o[j] < stop) or (d < 0 and o[j] > stop)
+                if mas_alla and (j > i or not compat_v12):
                     salida = o[j]
                 else:
                     salida = stop
@@ -208,12 +246,19 @@ def backtest(
     contratos: int = 1,
     max_bars: int = 60,
     session_end: str | None = None,
+    trade_through: bool = True,
+    compat_v12: bool = False,
 ) -> pd.DataFrame:
     """
     bars: DatetimeIndex tz-aware, columnas open/high/low/close.
     signals: lista de Signal (o arrays). Devuelve DataFrame de operaciones.
+    Por defecto aplica las reglas conservadoras v1.4 (redondeo al tick del
+    contrato de `costs`, trade-through en objetivos). `compat_v12=True`
+    reproduce exactamente v1.2 (lo usa la prueba de regresión).
     """
-    return aplicar_costos(simular_salidas(bars, signals, max_bars, session_end), bars, costs, contratos)
+    bruto = simular_salidas(bars, signals, max_bars, session_end, tick=costs.contract.tick_size,
+                            trade_through=trade_through, compat_v12=compat_v12)
+    return aplicar_costos(bruto, bars, costs, contratos)
 
 
 # --------------------------------------------------------------- métricas --

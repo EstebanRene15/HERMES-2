@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hermes-quant"
-version = "1.0.0"
+version = "1.1.0"
 description = "Hermes — copiloto cuantitativo de investigación para micro futuros CME (no ejecuta órdenes)"
 readme = "README.md"
 requires-python = ">=3.11"

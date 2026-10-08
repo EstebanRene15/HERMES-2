@@ -28,7 +28,8 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
 (0.5 tick/lado) **y** estrés (1.0 tick/lado).
 
 ## Mapa (v1.0)
-- `hermes/` paquete. CLI única: `hermes datos|validar|fase1|calibrar|senal|reporte`
+- `hermes/` paquete. CLI única: `hermes datos|validar|fase1|explorar|analizar|calibrar|senal|reporte`
+  - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
   - `hermes/core/` motor (engine, walkforward, regime, strategies, prop_sim, data, signal)
   - `hermes/datos.py` Databento (vista previa / `--confirmar --tope`) + validación/exclusiones
   - `hermes/fase1.py` matriz completa + prop + manifiesto · `hermes/reporte.py` REPORTE desde output/
@@ -41,6 +42,14 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
 - `references/` reglas de riesgo, hoja de ruta, uso del motor, journal, verificación de firmas
 - `REPORTE_FASE1.md` — reporte vigente (generado por `hermes reporte`; no editar a mano, usar `references/reporte_notas.md`)
 - Scripts raíz (`fase1.py`, `descargar_datos.py`, `senal.py`, ...) son shims de compatibilidad.
+
+## gstack (instalado 2026-10-08 en `~/.claude/skills/gstack`, fuente `~/gstack`)
+Equipo virtual de revisión para este repo. Útiles acá: `/review` (bugs de producción
+antes de cada tag), `/test-audit` (huecos de la suite), `/investigate` (depurar),
+`/retro`, `/document-release`, `/plan-eng-review`. Las skills de navegador (`/qa`,
+`/browse`, `/design-review`) y `/cso` no están activas en esta máquina (sin Chromium
+ni toolchain MSVC) y Hermes no las necesita. Ninguna skill puede saltarse las reglas
+duras: en particular `/ship` no hace push ni compra nada.
 
 ## Convenciones
 - Código y docs en español. Tiempo interno en America/New_York; reportar también

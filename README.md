@@ -11,6 +11,8 @@ hermes-repo/
 │   ├── config.py            #   carga config/hermes.toml (única fuente de parámetros)
 │   ├── datos.py             #   Databento (vista previa / --confirmar --tope) y validación
 │   ├── fase1.py             #   matriz completa + prop + manifiesto + validaciones.json
+│   ├── exploracion.py       #   Fase 1b: mapa de anomalías con holdout (7 ítems pre-registrados)
+│   ├── graficos.py          #   PNG desde output/ (hermes analizar)
 │   ├── senal.py             #   tarjetas de señal con estado de la puerta
 │   ├── reporte.py           #   REPORTE_FASE1.md desde output/
 │   ├── calibracion.py       #   nulo / control positivo / potencia
@@ -56,6 +58,12 @@ hermes validar datos/mes_1m.parquet datos/mnq_1m.parquet
 hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --out output/fase1_micro
 hermes fase1 --mes datos/es_1m.parquet --mnq datos/nq_1m.parquet --out output/fase1_largo --no-vigente
 
+# 3b. Fase 1b: mapa de anomalías sobre el tramo de exploración (2023→ intocable) — sin veredictos
+hermes explorar --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --hasta 2022-12-30
+
+# 3c. Gráficos PNG desde output/ (exploración + corrida vigente)
+hermes analizar --exploracion output/exploracion --out output/graficos
+
 # 4. Reporte (cada número sale de output/)
 hermes reporte --micro output/fase1_micro
 
@@ -90,6 +98,9 @@ hermes calibrar potencia
 
 - Señal al cierre de la barra i, entrada en la apertura de i+1 (sin lookahead; probado).
 - Stop y objetivo en la misma barra ⇒ stop. Gap más allá del stop ⇒ fill en la apertura.
+- Stop y objetivo redondeados a la grilla de ticks en dirección adversa; el objetivo
+  solo se llena si el precio lo atraviesa (motor v1.4, `[ejecucion]` en la config).
+- RTH = 09:30–15:59 ET (390 barras); la barra 16:00 queda fuera.
 - Una posición a la vez; nunca overnight (cierre al último close del día).
 - Costos siempre: $1.24 RT/contrato + slippage por lado. MAE/MFE por trade
   (aproximación OHLC) para el trailing intradía de Apex.

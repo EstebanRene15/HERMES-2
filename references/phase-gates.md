@@ -4,10 +4,13 @@ Cada fase tiene un criterio de paso objetivo. No se avanza sin cumplirlo.
 El propósito de las puertas es que la decisión de arriesgar dinero la tome la
 evidencia y no el entusiasmo.
 
-**Fase actual: 1 — primera ronda completa con datos reales (2026-10-08): NINGUNA
-hipótesis (H1–H6) pasa la puerta. Hermes v1.0 entregado como herramienta de
-investigación. Siguiente paso: nuevas hipótesis pre-registradas o decisión
-metodológica de Esteban (ver REPORTE_FASE1.md §7).**
+**Fase actual: 1 — ronda completa con datos reales (2026-10-08): NINGUNA
+hipótesis (H1–H6) pasa la puerta; Fase 1b (mapa de anomalías con holdout, 199
+pruebas) no produjo candidatas; H7–H9 descartadas por diseño (overnight prohibido
+por las firmas, muestra insuficiente, evidencia débil). Hermes v1.1 entregado como
+herramienta de investigación con motor auditado (v1.4). El tramo de confirmación
+2023→2026 sigue intocable. Siguiente experimento con sentido: H8 (eventos) sobre
+ES/NQ 2010→, que requiere autorización de gasto (~US$41) todavía pendiente.**
 
 ---
 

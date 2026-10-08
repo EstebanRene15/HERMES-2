@@ -132,11 +132,72 @@ Formato:
     evaluación / 4 días / sin DLL / sin activación): confirmado en
     help.myfundedfutures.com/en/articles/16158363 (2026-08-24). Lock del piso en
     +$100 (sim-funded): **$50.000 → $50.100**. Precio $157 único (terciaria, no verificado).
+- **Overnight (añadido el mismo día, tras el cribado de H7):** las tres firmas
+  prohíben mantener posiciones de una sesión a la siguiente (Topstep 15:10 CT,
+  Apex 16:59 ET, MFFU 16:10 ET; MFFU además exige estar plano ±2 min alrededor de
+  cada dato económico). Campos `overnight_permitido` y `cierre_obligatorio_et` en
+  el JSON. Consecuencia: toda hipótesis multi-día queda fuera del alcance del proyecto.
 - **Precios:** NO verificados en ninguna firma (cambian con promociones).
 - **Evidencia:** fuentes listadas campo `fuentes` de cada firma; `PropRules.verificada`
   = todas las reglas (no costos) con confianza alta. Pruebas en `tests/test_prop_rules.py`.
 - **Aprobado por:** Hermes (verificación documental); decisiones con dinero siguen
   requiriendo a Esteban y una re-verificación el día de la compra.
+
+## 2026-10-08 — Motor v1.4: correcciones de la auditoría independiente (fills adversos por trade; efecto agregado mixto)
+- **Origen:** auditoría por agente independiente sobre `hermes/` (lectura + scripts
+  sobre los 14.141 trades OOS de MES). Sin lookahead en motor, indicadores,
+  régimen ni walk-forward. Hallazgos que INFLABAN, ya corregidos:
+  1. **Stop/objetivo fuera de la grilla de ticks** (`c ± k·ATR`) se llenaban al
+     precio exacto; el mercado solo opera en múltiplos de 0.25. Ahora se redondean
+     en dirección adversa (stop más lejos, objetivo más cerca). Magnitud medida:
+     ≈ +0.45 tick/trade (+0.03 a +0.05 R) de regalo en las estrategias con stop ATR.
+  2. **Objetivo "tocado = llenado"**: en el 23 % de las salidas por objetivo el
+     extremo de la barra era exactamente el tick del objetivo. Ahora el objetivo
+     exige trade-through (h > objetivo). `[ejecucion]` en `hermes.toml`.
+  3. **Niveles del día previo contaminados** tras excluir un día: D+1 heredaba
+     `prev_high/low/close` de D−1 (otro contrato tras roll: gap mediano 59.5 pts
+     vs 14.75). Ahora los indicadores se calculan sobre la serie completa y las
+     exclusiones se aplican después. Afectaba a liquidity_sweep y al ítem 4 de la
+     exploración.
+  4. **Límite diario (Topstep):** al tocar −DLL el día queda en −DLL (la firma
+     aplana), antes se conservaba la recuperación posterior.
+  5. **Días mínimos** cuentan días operados, no días de calendario.
+  6. **Calendario OOS** incluye los pliegues sin parámetros válidos (días sin
+     operar) para que el bootstrap prop no sobreestime la densidad de operación.
+  7. **Caché GMM** se descarta si su índice no coincide con el pliegue.
+  8. `max_bars` cuenta barras mantenidas (antes max_bars + 1); una señal en la
+     última barra del día se descarta (no entra en la apertura siguiente).
+- **RTH = 09:30–15:59 (390 barras).** La barra 16:00 es posterior al cierre del
+  contado; `validar` ya usaba 15:59. Decisión explícita.
+- **Exploración:** `atr_pct` pasa a rank expansivo (causal); los deciles ex post
+  del ítem 3 se marcan `operable=False`.
+- **Lo que no se cambió (y por qué):** Šidák con V = combos × pliegues es muy
+  conservador (deflacta); se mantiene porque es la regla vigente y la propuesta
+  alternativa sigue NO aplicada. Multiplicidad entre celdas: solo referencial.
+- **Evidencia:** `tests/test_motor_v14.py` (8 pruebas) + regresión v1.2 intacta
+  vía `compat_v12=True`. La matriz H1–H6 y la exploración se recorrieron con v1.4;
+  ninguna celda cambia de veredicto (20/20 siguen NO PASA).
+- **Efecto medido (corrección tras la revisión gstack):** las reglas de fill son
+  adversas por construcción, pero el paquete incluye cambios no monótonos (RTH
+  15:59, niveles previos sobre la serie completa, calendario OOS, `max_bars`). El
+  efecto agregado por celda es **mixto**: comparando `veredictos.csv` de v1.0.0 con
+  el actual, 7 de 20 celdas mejoran en base y 5 en estrés (p. ej.
+  liquidity_sweep/MNQ/reglas −0.054 → −0.029R; momentum/MES −0.048 → −0.039R) y las
+  demás empeoran (p. ej. liquidity_sweep/MNQ/gmm +0.064 → 0.000R). La afirmación
+  previa "ninguno los mejora" era falsa y se retira.
+- **Aprobado por:** Hermes bajo delegación de Esteban (2026-10-08). Cambios de
+  motor; no cambian hipótesis, grillas ni puerta.
+
+## 2026-10-08 — Partición fija exploración / confirmación (Fase 1b)
+- **Antes:** toda la muestra micro disponible para cualquier análisis.
+- **Después:** exploración = 2019-05-06 → 2022-12-30; confirmación = 2023-01-03 →
+  2026-10-07, **intocable** salvo para hipótesis pre-registradas que salgan de la
+  exploración (o de la literatura) y se evalúen con la puerta de Fase 1. La
+  matriz H1–H6 ya corrida sobre toda la muestra no se repite ni se "afina".
+- **Evidencia:** pre-registro en `state/edge-log.md` (2026-10-08). Evita que la
+  búsqueda de "puntos fuertes" se convierta en búsqueda múltiple no registrada.
+- **Aprobado por:** Hermes bajo delegación de Esteban (2026-10-08: "elige lo más
+  conveniente"); regla de proceso, no de riesgo.
 
 ## 2026-10-07 — PROPUESTA (NO APLICADA): conteo de multiplicidad en la puerta
 - **Hoy:** p corregido = Šidák con V = combinaciones × pliegues (≈180–370 con 5

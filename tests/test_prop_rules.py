@@ -25,10 +25,12 @@ def _d(pnls, peaks=None, lows=None):
 
 def test_config_existe_y_marca_confianza():
     cfgj = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    for k in ("topstep_50k_combine", "apex_50k_intraday", "mffu_50k_rapid_eod"):
+    esperado = {"topstep_50k_combine": True, "apex_50k_intraday": False, "mffu_50k_rapid_eod": False}
+    for k, v in esperado.items():
         assert "confianza" in cfgj[k]
-        r = PropRules.from_config(k)
-        assert isinstance(r.verificada, bool)
+        assert PropRules.from_config(k).verificada is v, k
+        # los campos de costo no cuentan para 'verificada'
+        assert all(str(x).startswith("alta") for kk, x in cfgj[k]["confianza"].items() if not kk.startswith("costo")) is v
 
 
 def test_topstep_limite_diario_corta_el_dia_sin_matar():

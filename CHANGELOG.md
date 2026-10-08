@@ -1,5 +1,46 @@
 # CHANGELOG — Hermes
 
+## v1.1.0 — 2026-10-08
+
+### Fase 1b — mapa de anomalías con holdout
+- `hermes explorar`: 7 ítems pre-registrados (autocorrelación por horizonte, hora × día
+  de semana, retorno condicionado por deciles, gap overnight, primera→última media
+  hora, lead-lag MES↔MNQ, extremos de 2σ) sobre el tramo de exploración 2019-05 →
+  2022-12; el tramo 2023→ queda intocable. Cada efecto con t por clúster de día e
+  IC bootstrap por bloques. **199 pruebas, 0 candidatas** (nada supera el costo de
+  un round-turn).
+- Cribado por diseño de H7 (multi-día: incompatible con reglas prop), H8 (eventos:
+  n insuficiente sin ES/NQ) y H9 (CNN de velas: sin evidencia con costos).
+
+### Gráficos
+- `hermes analizar`: PNG desde output/ (lead-lag, autocorrelación, mapa hora×día,
+  deciles con IC, expectancy por celda base vs estrés, equity OOS por contrato).
+  Paleta validada; ningún número nace en el gráfico.
+
+### Motor v1.4 — correcciones de la auditoría independiente (fills adversos por trade; efecto agregado mixto)
+- Stop y objetivo redondeados a la grilla de ticks en dirección adversa; objetivo con
+  trade-through; `max_bars` exacto; señal en última barra del día descartada.
+- RTH = 09:30–15:59 (390 barras). Indicadores sobre la serie completa y exclusión de
+  días después (niveles previos sin contaminación de roll).
+- Prop: límite diario corta el día en −DLL; días mínimos = días operados; calendario
+  OOS con pliegues inactivos; caché GMM verificada por índice.
+- `compat_v12=True` reproduce v1.2 (la regresión exacta sigue en verde). Efecto por celda
+  mixto (7/20 mejoran en base, el resto empeora); ningún veredicto cambia.
+- Guardia del holdout: `hermes explorar --hasta` posterior a 2022-12-30 se rechaza salvo
+  `--forzar-holdout` (queda en el manifiesto). `--confirmar` exige `--tope`.
+  `Validacion.aprobada` exige corrida archivada con veredicto PASA.
+- Suite: 83 → 110 pruebas tras la auditoría de pruebas (gstack `/test-audit`): puerta,
+  Šidák, fuga IS→OOS, `[ejecucion]` en el walk-forward, sizing, caché por hash, lock
+  EOD, señal con corrida PASA, descarga con tope, validación con defectos, roll
+  nocturno, CLI.
+- Reglas prop: campos `overnight_permitido` / `cierre_obligatorio_et` verificados en
+  los help centers (las tres firmas prohíben overnight).
+
+### Reporte y auditoría
+- `REPORTE_FASE1.md` incluye la sección 4b (Fase 1b).
+- Auditoría independiente del motor (agente): hallazgos en `state/rules-changed.md`
+  (motor v1.4) y lecciones 15–17 en `state/lessons.md`.
+
 ## v1.0.0 — 2026-10-08
 
 Primera versión de producción: herramienta de investigación y apoyo a decisiones,

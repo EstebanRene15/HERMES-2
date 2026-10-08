@@ -6,8 +6,11 @@ state/edge-log.md, 2026-10-08). No produce veredictos: produce hipótesis.
 Reglas del diseño:
   - Solo se usan barras hasta `hasta` (por defecto 2022-12-30). El tramo de
     confirmación (2023 →) no se toca acá.
-  - La lista de pruebas es cerrada (7 ítems, ~194 pruebas) y cada estadístico
-    cuenta como una prueba en `resumen.csv`.
+  - La lista de pruebas es cerrada (7 ítems, 199 pruebas con MES y MNQ) y cada
+    estadístico cuenta como una prueba en `resumen.csv`. Las versiones "operables"
+    de los ítems 1, 3, 6 y 7 valoran la entrada al cierre de la barra de señal
+    (no a la apertura siguiente como el motor): sesgo a favor; sirven para
+    descartar, no para confirmar.
   - Cada efecto se reporta con su t robusto por clúster de día y un IC bootstrap
     por bloques de días. El umbral para "merece pre-registro" es |t| ≥ 3.5 y
     efecto neto ≥ 1 tick por operación equivalente (costo RT base de 1 contrato).
@@ -148,8 +151,9 @@ def item2_hora_dia_semana(m: Mapa, sym: str, b: pd.DataFrame) -> None:
         est = _efecto(gg["ret_ticks"].to_numpy(), gg["dia"].to_numpy())
         # operable solo en valor absoluto (se opera en la dirección del signo medio)
         est_abs = dict(est, efecto=abs(est["efecto"]), t=abs(est["t"]) if not np.isnan(est["t"]) else np.nan)
-        m.registrar("2_hora_dow", sym, f"dow{dow}_h{hora}", est_abs, "ticks", True,
-                    f"signo medio {'+' if est['efecto'] >= 0 else '-'}; retorno cierre−apertura de la hora")
+        # operable=False: la dirección se elige después de ver el signo (igual que los deciles del ítem 3)
+        m.registrar("2_hora_dow", sym, f"dow{dow}_h{hora}", est_abs, "ticks", False,
+                    f"signo medio {'+' if est['efecto'] >= 0 else '-'}; retorno cierre−apertura de la hora; signo ex post")
         filas.append({"dow": dow, "hora_et": hora, "n_dias": est["n"], "ret_medio_ticks": est["efecto"],
                       "t": est["t"], "ic_lo": est["ic_lo"], "ic_hi": est["ic_hi"]})
     m.tablas[f"hora_dow_{sym}"] = pd.DataFrame(filas)
@@ -163,7 +167,8 @@ def item3_condicionado(m: Mapa, sym: str, b: pd.DataFrame) -> None:
     tick = m.tick[sym]
     with np.errstate(invalid="ignore", divide="ignore"):
         dist = (c - b["vwap"].to_numpy(float)) / b["vwap_sd"].to_numpy(float)
-        atr_pct = pd.Series(b["atr"].to_numpy(float) / c).rank(pct=True).to_numpy()
+        # percentil expansivo (causal): cada barra se compara solo con su pasado
+        atr_pct = pd.Series(b["atr"].to_numpy(float) / c).expanding(min_periods=200).rank(pct=True).to_numpy()
     ret15 = np.full(n, np.nan)
     ret15[15:] = c[15:] - c[:-15]
     ret15[np.r_[np.zeros(15, bool), dia[15:] != dia[:-15]]] = np.nan
@@ -176,13 +181,18 @@ def item3_condicionado(m: Mapa, sym: str, b: pd.DataFrame) -> None:
     for nombre, x in variables.items():
         ok = sel & ~np.isnan(x)
         xs, ys, ds = x[ok], fut30[ok] / tick, dia[ok]
+        if len(xs) < 50:
+            continue
         dec = pd.qcut(pd.Series(xs), 10, labels=False, duplicates="drop").to_numpy()
         for q in range(int(np.nanmax(dec)) + 1):
             mk = dec == q
             est = _efecto(ys[mk], ds[mk])
             est_abs = dict(est, efecto=abs(est["efecto"]), t=abs(est["t"]) if not np.isnan(est["t"]) else np.nan)
-            m.registrar("3_condicionado", sym, f"{nombre}_decil{q}", est_abs, "ticks", True,
-                        f"signo {'+' if est['efecto'] >= 0 else '-'}; ret 30 min siguientes; x medio {xs[mk].mean():.3f}")
+            # operable=False: los cortes de decil son ex post (qcut sobre todo el tramo) y el
+            # signo se elige después de ver el resultado; sirve para generar hipótesis, no para operar
+            m.registrar("3_condicionado", sym, f"{nombre}_decil{q}", est_abs, "ticks", False,
+                        f"signo {'+' if est['efecto'] >= 0 else '-'}; ret 30 min siguientes; x medio {xs[mk].mean():.3f}; "
+                        "deciles ex post")
             filas.append({"variable": nombre, "decil": q, "x_medio": float(xs[mk].mean()), "n": est["n"],
                           "ret30_ticks": est["efecto"], "t": est["t"], "ic_lo": est["ic_lo"], "ic_hi": est["ic_hi"]})
     m.tablas[f"condicionado_{sym}"] = pd.DataFrame(filas)
@@ -288,18 +298,26 @@ def item7_extremos(m: Mapa, sym: str, b: pd.DataFrame) -> None:
 
 # ------------------------------------------------------------------ main --
 def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = None,
-           hasta: str = HASTA_EXPLORACION, comando: str = "hermes explorar") -> pd.DataFrame:
+           hasta: str = HASTA_EXPLORACION, comando: str = "hermes explorar",
+           forzar_holdout: bool = False) -> pd.DataFrame:
     c = c or cfg()
+    if pd.Timestamp(hasta) > pd.Timestamp(HASTA_EXPLORACION) and not forzar_holdout:
+        raise ValueError(f"--hasta {hasta} invade el tramo de confirmación (> {HASTA_EXPLORACION}), que es "
+                         "intocable por pre-registro. Si de verdad corresponde, usa --forzar-holdout y "
+                         "regístralo en state/edge-log.md.")
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     m = Mapa(c)
     bars = {}
     info = {}
+    rth = (c.hermes["rth_inicio"], c.hermes["rth_fin"])
     for sym, path in archivos.items():
         exclus = D.leer_exclusiones(c.ruta("exclusiones"), path)
-        b = D.preparar(path, exclus, c.ruta("cache"))
+        b = D.preparar(path, exclus, c.ruta("cache"), rth=rth)
         b = b.loc[: pd.Timestamp(hasta, tz=D.TZ) + pd.Timedelta(days=1)]
+        if len(b) == 0:
+            raise ValueError(f"[{sym}] no hay barras hasta {hasta}")
         bars[sym] = b
         info[sym] = {"barras": int(len(b)), "desde": str(b.index[0].date()), "hasta": str(b.index[-1].date()),
                      "dias": int(pd.DatetimeIndex(b.index).normalize().nunique())}
@@ -322,7 +340,7 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
     res.to_csv(out / "resumen.csv", index=False)
     n_pruebas = len(res)
     cand = res[res.candidata]
-    extra = {"tramo_exploracion_hasta": hasta, "datos": info, "n_pruebas": n_pruebas,
+    extra = {"tramo_exploracion_hasta": hasta, "holdout_forzado": bool(forzar_holdout), "datos": info, "n_pruebas": n_pruebas,
              "umbral_t": T_UMBRAL, "umbral_ticks_neto": TICKS_UMBRAL,
              "costo_rt_ticks_1_contrato": m.costo_ticks, "candidatas": int(len(cand)),
              "duracion_s": round(time.time() - t0, 1)}

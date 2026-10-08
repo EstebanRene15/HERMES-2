@@ -116,11 +116,14 @@ class RegimenPorPliegue:
         self.cache_path.parent.mkdir(parents=True, exist_ok=True)
         df = pd.concat(partes, ignore_index=True)
         df["regimen"] = df["regimen"].astype("category")
-        df.to_parquet(self.cache_path)
+        from .data import escribir_parquet_atomico
+        escribir_parquet_atomico(df, self.cache_path)
 
     def regimen(self, k: int, b_is: pd.DataFrame, b_oo: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
         if not self.usar_gmm:
             return self._reg_full.loc[b_is.index], self._reg_full.loc[b_oo.index]
+        if k in self._mem and not (self._mem[k][0].index.equals(b_is.index) and self._mem[k][1].index.equals(b_oo.index)):
+            del self._mem[k]          # caché de otra partición de datos: reajustar
         if k not in self._mem:
             modelo = RegimeGMM(seed=self.seed).fit(b_is)
             self._mem[k] = (modelo.predict(b_is), modelo.predict(b_oo))
@@ -147,6 +150,7 @@ def walk_forward_escenarios(
     verbose: bool = False,
     regimen_cache: RegimenPorPliegue | None = None,
     max_bars: int | None = None,
+    ejecucion: dict | None = None,
 ) -> dict[str, dict]:
     """
     Walk-forward de una estrategia bajo varios escenarios de costo a la vez.
@@ -163,12 +167,18 @@ def walk_forward_escenarios(
     reg_full = rc.completo() if modo_global else None
     if modo_global and reg_full is None and usa_regimen:
         reg_full = regimen_reglas(bars)
+    # reglas de ejecución v1.4: redondeo al tick del contrato y trade-through en objetivos
+    tick = next(iter(escenarios.values())).contract.tick_size if (ejecucion is None or ejecucion.get("redondeo_tick", True)) else None
+    tt = True if ejecucion is None else bool(ejecucion.get("trade_through", True))
+
+    def _sim(b, sigs):
+        return simular_salidas(b, sigs, max_bars, tick=tick, trade_through=tt)
 
     # señales + recorrido en puntos sobre la serie completa (modo global)
     bruto_global: dict[int, pd.DataFrame] = {}
     if modo_global:
         for ci, p in enumerate(combos):
-            bruto_global[ci] = simular_salidas(bars, fn(bars, reg_full, **p), max_bars)
+            bruto_global[ci] = _sim(bars, fn(bars, reg_full, **p))
     dia_entrada = {ci: pd.DatetimeIndex(bars.index[b["i"].to_numpy(int)]).normalize()
                    if len(b) else pd.DatetimeIndex([]) for ci, b in bruto_global.items()}
 
@@ -195,13 +205,16 @@ def walk_forward_escenarios(
             base_is = base_oo = bars
         else:
             reg_is, reg_oo = rc.regimen(k, b_is, b_oo)
-            bruto_is = {ci: simular_salidas(b_is, fn(b_is, reg_is, **p), max_bars) for ci, p in enumerate(combos)}
+            bruto_is = {ci: _sim(b_is, fn(b_is, reg_is, **p)) for ci, p in enumerate(combos)}
             bruto_oo = {}
             base_is, base_oo = b_is, b_oo
         n_pruebas += len(combos)
 
         for e in nombres:
             costs = escenarios[e]
+            # los días OOS cuentan en el calendario aunque el pliegue no opere
+            # (sin esto el bootstrap prop muestrea solo días "activos")
+            calendario[e].update(dias_oo)
             mejor, mejor_exp, mejor_n = None, -np.inf, 0
             for ci, p in enumerate(combos):
                 tr = aplicar_costos(bruto_is[ci], base_is, costs, contratos)
@@ -213,13 +226,12 @@ def walk_forward_escenarios(
             if mejor is None:
                 continue
             if mejor not in bruto_oo:
-                bruto_oo[mejor] = simular_salidas(b_oo, fn(b_oo, reg_oo, **combos[mejor]), max_bars)
+                bruto_oo[mejor] = _sim(b_oo, fn(b_oo, reg_oo, **combos[mejor]))
             tr_oo = aplicar_costos(bruto_oo[mejor], base_oo, costs, contratos)
             if len(tr_oo):
                 tr_oo = tr_oo.copy()
                 tr_oo["pliegue"] = len(pliegues[e]) + 1
                 trades_oos[e].append(tr_oo)
-            calendario[e].update(dias_oo)
             pliegues[e].append(Pliegue(
                 n=len(pliegues[e]) + 1, is_inicio=f_is0, is_fin=f_is1,
                 oos_inicio=f_oo0, oos_fin=f_oo1, params=combos[mejor],
@@ -265,10 +277,11 @@ def walk_forward(
     verbose: bool = True,
     regimen_cache: RegimenPorPliegue | None = None,
     max_bars: int | None = None,
+    ejecucion: dict | None = None,
 ) -> dict:
     """Walk-forward con un solo escenario de costos. Devuelve trades OOS, pliegues y conteo."""
     return walk_forward_escenarios(bars, estrategia, {"unico": costs}, contratos, dias_is, dias_oos,
-                                   min_trades_is, usar_gmm, grilla, verbose, regimen_cache, max_bars)["unico"]
+                                   min_trades_is, usar_gmm, grilla, verbose, regimen_cache, max_bars, ejecucion)["unico"]
 
 
 def _degradacion(pliegues: list[Pliegue]) -> float:

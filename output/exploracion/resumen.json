@@ -1,14 +1,15 @@
 {
   "tramo_exploracion_hasta": "2022-12-30",
+  "holdout_forzado": false,
   "datos": {
     "MES": {
-      "barras": 350291,
+      "barras": 349395,
       "desde": "2019-05-06",
       "hasta": "2022-12-30",
       "dias": 896
     },
     "MNQ": {
-      "barras": 350269,
+      "barras": 349373,
       "desde": "2019-05-06",
       "hasta": "2022-12-30",
       "dias": 896
@@ -23,5 +24,5 @@
     "MGC": 2.34
   },
   "candidatas": 0,
-  "duracion_s": 8.0
+  "duracion_s": 8.2
 }

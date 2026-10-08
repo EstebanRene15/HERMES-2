@@ -217,6 +217,26 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
             L += _tabla_cruzada(d["carpeta"], d["ver"], "regimen", "Régimen", contrato, clasif_pref=("reglas", "gmm", "ninguno"))
             L.append("")
 
+    expl = RAIZ / "output" / "exploracion"
+    if (expl / "resumen.csv").exists():
+        rx = pd.read_csv(expl / "resumen.csv")
+        ix = json.loads((expl / "resumen.json").read_text(encoding="utf-8"))
+        dias_x = "; ".join(f"{k} {v['dias']} días" for k, v in ix.get("datos", {}).items())
+        costos_x = ", ".join(f"{k} {v:.1f}" for k, v in ix.get("costo_rt_ticks_1_contrato", {}).items())
+        L += ["## 4b. Fase 1b — mapa de anomalías (exploración con holdout)", "",
+              f"Tramo de exploración hasta {ix['tramo_exploracion_hasta']} ({dias_x}); "
+              f"el tramo posterior queda intocable{' (holdout FORZADO en esta corrida)' if ix.get('holdout_forzado') else ''}. "
+              f"**{ix['n_pruebas']} pruebas**, umbral pre-registrado |t| ≥ {ix['umbral_t']} "
+              f"y ≥ {ix['umbral_ticks_neto']} tick neto: **{ix['candidatas']} candidatas**. Pre-registro y lectura en "
+              "`state/edge-log.md`; gráficos en `output/graficos/`.", "",
+              "| Ítem | Contrato | Prueba | n | Efecto | Unidad | t | Neto (ticks) |", "|---|---|---|---|---|---|---|---|"]
+        for _, r in rx.head(10).iterrows():
+            L.append(f"| {r['item']} | {r.contrato} | {r.prueba} | {int(r.n)} | {r.efecto:+.3f} | {r.unidad} | {r.t:+.1f} | "
+                     f"{_num(r.efecto_neto_ticks, '{:+.2f}')} |")
+        L += ["", f"Las 10 pruebas con mayor |t|. Costo de un round-turn de 1 contrato en ticks: {costos_x}. "
+              "La columna *Neto* descuenta ese costo en las pruebas operables. La interpretación está en las notas "
+              "del analista (§8). Fuente: `output/exploracion/resumen.csv`.", ""]
+
     L += ["## 5. Supervivencia prop", ""]
     for nombre, d in corridas.items():
         L += [f"**{'Micro' if nombre == 'micro' else 'Historia larga'}**", ""]

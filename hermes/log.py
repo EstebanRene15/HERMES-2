@@ -38,12 +38,27 @@ class _Formato(logging.Formatter):
         return f"{hora} {record.levelname:<7} {record.name}: {msg}"
 
 
+class _StdoutHandler(logging.StreamHandler):
+    """Escribe siempre en el sys.stdout VIGENTE (pytest y redirecciones lo reemplazan)."""
+
+    def __init__(self):
+        super().__init__(sys.stdout)
+
+    @property
+    def stream(self):
+        return sys.stdout
+
+    @stream.setter
+    def stream(self, valor):
+        pass
+
+
 def configurar(nivel: int = logging.INFO, archivo: Path | None = None) -> logging.Logger:
     """Configura el logger raíz 'hermes' (consola y, opcionalmente, archivo)."""
     log = logging.getLogger("hermes")
     log.setLevel(nivel)
     log.handlers.clear()
-    h = logging.StreamHandler(sys.stdout)
+    h = _StdoutHandler()
     h.setFormatter(_Formato())
     log.addHandler(h)
     if archivo is not None:

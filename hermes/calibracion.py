@@ -41,7 +41,8 @@ def nulo(seeds: list[int], dias: int, out: Path, sin_costos: bool = False, slipp
         bars = D.sintetico(n_dias=dias, seed=1000 + s, prob_dia_tendencia=0.0, reversion=0.0)
         bars = D.añadir_indicadores(D.filtrar_rth(bars))
         for est in ORIGINALES:
-            r = walk_forward(bars, est, costs, contratos=4, verbose=False, grilla=c.grilla(est))
+            r = walk_forward(bars, est, costs, contratos=4, verbose=False, grilla=c.grilla(est),
+                             ejecucion=dict(c.raw.get("ejecucion", {})))
             m = r["metricas"]
             combos = r["n_combos"]
             p1 = m.get("p_1cola", np.nan)
@@ -67,7 +68,7 @@ def positivo(drifts: list[float], n_seeds: int, out: Path) -> pd.DataFrame:
         for s in range(n_seeds):
             b = D.añadir_indicadores(D.filtrar_rth(D.sintetico(n_dias=1300, seed=500 + s, drift_mult=dm, reversion=0.0)))
             r = walk_forward(b, "opening_range", CostModel(mes, 0.5, 0.5), contratos=4, verbose=False,
-                             grilla=c.grilla("opening_range"))
+                             grilla=c.grilla("opening_range"), ejecucion=dict(c.raw.get("ejecucion", {})))
             m = r["metricas"]
             filas.append({"drift_mult": dm, "seed": s, "n": m["n"], "exp_R": m["expectancy_R"],
                           "p_1cola": m["p_1cola"], "p_engine": m["p_corregido"], "var": r["n_pruebas"],

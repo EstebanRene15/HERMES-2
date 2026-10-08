@@ -64,12 +64,14 @@ class Validacion:
 
     @property
     def aprobada(self) -> bool:
-        """Aprobada solo si la corrida vigente dice PASA (base y estrés) y los umbrales se cumplen."""
+        """
+        Aprobada SOLO si hay una corrida archivada (`corrida`) cuyo veredicto es
+        PASA (base y estrés) y los umbrales se cumplen. Sin corrida no hay
+        aprobación, aunque los números sueltos pasen (auditoría de pruebas 2026-10-08).
+        """
         umbrales = (self.n_oos >= self.MIN_N and self.expectancy_R > 0
                     and self.p_corregido < self.MAX_P)
-        if self.veredicto:
-            return self.veredicto == "PASA" and umbrales
-        return umbrales
+        return bool(self.corrida) and self.veredicto == "PASA" and umbrales
 
     def linea(self) -> str:
         if self.aprobada:

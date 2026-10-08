@@ -125,6 +125,37 @@ que quedan por fuera de este catálogo son de escala mayor (15–60 min o diaria
 stops amplios. Ambas necesitan pre-registro y, probablemente, la historia larga
 ES/NQ para tener n suficiente. Gráficos: `hermes analizar` → `output/graficos/`.
 
+### Cribado por diseño de H7–H9 (2026-10-08, sin correr datos; lección 3)
+
+Esteban delegó la decisión. Antes de pre-registrar, cada candidata se cribó por
+viabilidad **con lo que hay** (micro 2019–2026, puerta n_oos ≥ 200, reglas prop):
+
+- **H7 — momentum/reversión multi-día (hold 5 días) condicionado a volatilidad.**
+  Muestra suficiente (≈300 trades OOS con una posición cada 5 días). **Descartada
+  por diseño:** las tres firmas prohíben posiciones overnight, verificado en sus
+  help centers el 2026-10-08 (Topstep: plano antes de 15:10 CT; Apex: antes de
+  16:59 ET; MFFU Rapid: liquidación a las 16:10 ET y el overnight incumple la
+  cuenta; además exige estar plano 2 min antes y después de cada dato). Una estrategia de
+  varios días solo sirve en cuenta propia, que el presupuesto del proyecto
+  (< US$200) excluye. No se corre; si el objetivo cambia a cuenta propia, se
+  pre-registra entonces.
+- **H8 — sesgo direccional en eventos programados (CPI/NFP 08:30 ET, FOMC 14:00).**
+  Intradía, compatible con prop. **Descartada por muestra:** CPI + NFP ≈ 24
+  eventos/año × 7.4 años ≈ 178 en toda la muestra; el OOS del walk-forward cubre
+  ~75% → ≈ 130 < 200. FOMC: ≈ 60 eventos en total. No alcanza la puerta aunque el
+  efecto exista. Con ES/NQ desde 2010 (≈ 400 eventos CPI+NFP) sí sería viable:
+  queda condicionada a esa compra (no autorizada todavía).
+- **H9 — reconocimiento de patrones en gráficos (CNN de velas, Jiang-Kelly-Xiu).**
+  **Descartada en esta ronda:** evidencia publicada en acciones diarias sin costos;
+  en intradía con costos no hay nada replicable; el modelo tiene miles de
+  parámetros efectivos y la corrección por multiplicidad honesta lo deja sin
+  potencia con 1.800 días. Se reconsidera solo con una variante de pocos
+  parámetros (p. ej. 3–5 patrones definidos a mano en 15 min) y pre-registro.
+
+Resultado: **no hay hipótesis nueva que valga la pena correr con los datos actuales.**
+El siguiente experimento con sentido es H8 sobre ES/NQ 2010→, y eso requiere la
+autorización de gasto que sigue pendiente.
+
 ---
 
 ## 2026-10-08 — RESULTADOS Fase 1 con datos reales (micro: MES/MNQ 2019-05-06 → 2026-10-07)
@@ -134,14 +165,17 @@ ES/NQ para tener n suficiente. Gráficos: `hermes analizar` → `output/graficos
 - **Costos:** $1.24 RT/contrato + 0.5 tick/lado (base) / 1.0 (estrés). 4 contratos.
 - **Walk-forward:** IS 120 d / OOS 30 d, 56 pliegues (40–50 en celdas con pocas señales).
 - **Corrida:** `output/fase1_micro` (manifiesto con commit y hash de datos), 20 celdas,
-  **5.488 variantes** de backtest in-sample en base (el estrés no es búsqueda), 102 s.
+  **5.488 variantes** de backtest in-sample en base (el estrés no es búsqueda), 185 s.
+  **Motor v1.4** (fills conservadores tras la auditoría; la corrida v1.3 previa, con
+  números ligeramente menos negativos, quedó en el commit `b9e540d` y no cambiaba
+  ningún veredicto).
 - **Veredicto global: NINGUNA celda pasa la puerta.** Ni H1–H3 ni H4–H6, ni en MES ni
-  en MNQ, ni con reglas ni con GMM. 18 de 20 celdas tienen expectancy OOS negativa
-  en base; las 2 positivas (MNQ/gmm liquidity_sweep +0.064R, p_1cola 0.089; MNQ/gmm
-  opening_range_5m +0.021R, p_1cola 0.28) están lejos de la significancia incluso
-  sin corregir, y la segunda es negativa en USD (R positivo por asimetría de riesgos).
-- **Lectura por familia:** las reversiones (H1, H6) son las peores en MES (−0.21 a
-  −0.23R, t ≈ −5 a −8: pierden de forma sistemática, no por ruido). Las rupturas (H2,
+  en MNQ, ni con reglas ni con GMM. 19 de 20 celdas tienen expectancy OOS ≤ 0 en
+  base; la única positiva (MNQ/gmm opening_range_5m +0.005R, p_1cola 0.45) es ruido
+  puro y negativa en USD. Con v1.3 había dos celdas marginalmente positivas
+  (liquidity_sweep MNQ/gmm +0.064R, p_1cola 0.09): con fills realistas quedó en 0.000R.
+- **Lectura por familia:** las reversiones (H1, H6) son las peores en MES (−0.19 a
+  −0.26R, t ≈ −5 a −8: pierden de forma sistemática, no por ruido). Las rupturas (H2,
   H5) y el momentum (H4) están cerca de cero menos costos en MNQ. Pasar de 1 a 5
   minutos (H5 vs H2) mejora ~0.1R por trade en MES, consistente con C3 (el costo
   relativo era la mitad del problema), pero no alcanza a ser positivo.
@@ -153,26 +187,26 @@ ES/NQ para tener n suficiente. Gráficos: `hermes analizar` → `output/graficos
 
 | Celda (estrategia / contrato / clasif) | n_oos | exp base R | exp base USD | p_1cola | p_corr | p_global_V20 | exp estrés R | p_corr estrés | degr. IS→OOS | variantes (combos×pliegues) | params último pliegue | Veredicto |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| vwap_reversion / MES / reglas | 2449 | -0.2107 | -12.48 | 1.0000 | 1.0000 | 1.0000 | -0.2855 | 1.0000 | -0.56 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
-| vwap_reversion / MES / gmm | 2095 | -0.1763 | -10.92 | 1.0000 | 1.0000 | 1.0000 | -0.2522 | 1.0000 | -1.27 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
-| opening_range / MES / reglas | 1510 | -0.1410 | -13.21 | 0.9998 | 1.0000 | 1.0000 | -0.2113 | 1.0000 | -1.98 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
-| opening_range / MES / gmm | 1647 | -0.1633 | -14.66 | 1.0000 | 1.0000 | 1.0000 | -0.2229 | 1.0000 | -0.95 | 336 (6×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
-| liquidity_sweep / MES / reglas | 628 | -0.1123 | -3.53 | 0.9792 | 1.0000 | 1.0000 | -0.1731 | 1.0000 | -0.47 | 224 (4×50) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
-| liquidity_sweep / MES / gmm | 767 | -0.1693 | -13.19 | 0.9998 | 1.0000 | 1.0000 | -0.2264 | 1.0000 | -0.41 | 224 (4×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
-| momentum_intradia / MES / ninguno | 1669 | -0.0483 | -18.92 | 0.9994 | 1.0000 | 1.0000 | -0.0641 | 1.0000 | -0.01 | 56 (1×56) | `{"dummy": 0}` | **NO PASA** |
-| opening_range_5m / MES / reglas | 1233 | -0.0309 | -3.84 | 0.8370 | 1.0000 | 1.0000 | -0.0535 | 1.0000 | +2.25 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
-| opening_range_5m / MES / gmm | 1111 | -0.0147 | -4.61 | 0.6684 | 1.0000 | 1.0000 | -0.0308 | 1.0000 | +1.61 | 224 (4×56) | `{"atr_stop": 2.0, "rr": 2.0}` | **NO PASA** |
-| vwap_target / MES / ninguno | 1032 | -0.2310 | -12.46 | 1.0000 | 1.0000 | 1.0000 | -0.3182 | 1.0000 | +0.24 | 224 (4×40) | `{"atr_stop": 1.0, "banda_sd": 2.0}` | **NO PASA** |
-| vwap_reversion / MNQ / reglas | 2177 | -0.0625 | -5.15 | 0.9863 | 1.0000 | 1.0000 | -0.0798 | 1.0000 | +3.29 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 2.0, "banda_sd": 2.5}` | **NO PASA** |
-| vwap_reversion / MNQ / gmm | 1784 | -0.0785 | -5.80 | 0.9938 | 1.0000 | 1.0000 | -0.0997 | 1.0000 | +2.72 | 448 (8×56) | `{"atr_stop": 1.0, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
-| opening_range / MNQ / reglas | 1527 | -0.0609 | -15.72 | 0.9480 | 1.0000 | 1.0000 | -0.0660 | 1.0000 | +2.03 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
-| opening_range / MNQ / gmm | 1587 | -0.0461 | -16.85 | 0.8901 | 1.0000 | 1.0000 | -0.0607 | 1.0000 | +2.08 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 3.0}` | **NO PASA** |
-| liquidity_sweep / MNQ / reglas | 587 | -0.0540 | -11.35 | 0.8302 | 1.0000 | 1.0000 | -0.0676 | 1.0000 | +2.01 | 224 (4×48) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
-| liquidity_sweep / MNQ / gmm | 911 | +0.0643 | +17.33 | 0.0893 | 1.0000 | 1.0000 | +0.0533 | 1.0000 | +0.49 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
-| momentum_intradia / MNQ / ninguno | 1676 | -0.0168 | -21.99 | 0.9383 | 1.0000 | 1.0000 | -0.0197 | 1.0000 | +0.07 | 56 (1×56) | `{"dummy": 0}` | **NO PASA** |
-| opening_range_5m / MNQ / reglas | 1261 | -0.0141 | -23.34 | 0.6733 | 1.0000 | 1.0000 | -0.0199 | 1.0000 | +1.11 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
-| opening_range_5m / MNQ / gmm | 1004 | +0.0215 | -14.39 | 0.2832 | 1.0000 | 1.0000 | +0.0079 | 1.0000 | +0.62 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
-| vwap_target / MNQ / ninguno | 449 | -0.0288 | -4.31 | 0.6498 | 1.0000 | 1.0000 | -0.0554 | 1.0000 | -3.61 | 224 (4×28) | `{"atr_stop": 1.0, "banda_sd": 2.5}` | **NO PASA** |
+| vwap_reversion / MES / reglas | 2552 | -0.2182 | -14.19 | 1.0000 | 1.0000 | 1.0000 | -0.2982 | 1.0000 | -0.38 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
+| vwap_reversion / MES / gmm | 2023 | -0.1853 | -12.46 | 1.0000 | 1.0000 | 1.0000 | -0.2580 | 1.0000 | -0.66 | 448 (8×56) | `{"atr_stop": 1.0, "rr": 2.0, "banda_sd": 2.5}` | **NO PASA** |
+| opening_range / MES / reglas | 1511 | -0.1637 | -15.50 | 1.0000 | 1.0000 | 1.0000 | -0.2324 | 1.0000 | -1.11 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| opening_range / MES / gmm | 1641 | -0.1792 | -15.48 | 1.0000 | 1.0000 | 1.0000 | -0.2384 | 1.0000 | -0.62 | 336 (6×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| liquidity_sweep / MES / reglas | 667 | -0.1425 | -6.31 | 0.9962 | 1.0000 | 1.0000 | -0.1997 | 1.0000 | -0.32 | 224 (4×51) | `{"atr_stop": 1.5, "rr": 3.0}` | **NO PASA** |
+| liquidity_sweep / MES / gmm | 780 | -0.2219 | -12.58 | 1.0000 | 1.0000 | 1.0000 | -0.2799 | 1.0000 | -0.44 | 224 (4×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| momentum_intradia / MES / ninguno | 1669 | -0.0386 | -16.15 | 0.9945 | 1.0000 | 1.0000 | -0.0544 | 1.0000 | -0.02 | 56 (1×56) | `{"dummy": 0}` | **NO PASA** |
+| opening_range_5m / MES / reglas | 1235 | -0.0340 | -8.22 | 0.8598 | 1.0000 | 1.0000 | -0.0467 | 1.0000 | +2.45 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| opening_range_5m / MES / gmm | 1077 | -0.0057 | -1.52 | 0.5678 | 1.0000 | 1.0000 | -0.0324 | 1.0000 | +1.20 | 224 (4×56) | `{"atr_stop": 2.0, "rr": 2.0}` | **NO PASA** |
+| vwap_target / MES / ninguno | 997 | -0.2649 | -14.13 | 1.0000 | 1.0000 | 1.0000 | -0.3457 | 1.0000 | -0.18 | 224 (4×37) | `{"atr_stop": 1.0, "banda_sd": 2.0}` | **NO PASA** |
+| vwap_reversion / MNQ / reglas | 1928 | -0.0604 | -7.03 | 0.9761 | 1.0000 | 1.0000 | -0.0835 | 1.0000 | +5.24 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 2.0, "banda_sd": 2.5}` | **NO PASA** |
+| vwap_reversion / MNQ / gmm | 2066 | -0.0688 | -4.53 | 0.9922 | 1.0000 | 1.0000 | -0.0635 | 1.0000 | +2.57 | 448 (8×56) | `{"atr_stop": 1.0, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
+| opening_range / MNQ / reglas | 1529 | -0.0606 | -15.67 | 0.9492 | 1.0000 | 1.0000 | -0.0682 | 1.0000 | +2.17 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| opening_range / MNQ / gmm | 1567 | -0.0649 | -19.18 | 0.9587 | 1.0000 | 1.0000 | -0.0853 | 1.0000 | +3.16 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| liquidity_sweep / MNQ / reglas | 615 | -0.0289 | -11.15 | 0.6994 | 1.0000 | 1.0000 | -0.0466 | 1.0000 | +0.90 | 224 (4×49) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| liquidity_sweep / MNQ / gmm | 804 | -0.0000 | -10.79 | 0.5002 | 1.0000 | 1.0000 | -0.0122 | 1.0000 | +1.43 | 224 (4×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| momentum_intradia / MNQ / ninguno | 1676 | -0.0157 | -18.20 | 0.9287 | 1.0000 | 1.0000 | -0.0186 | 1.0000 | +0.04 | 56 (1×56) | `{"dummy": 0}` | **NO PASA** |
+| opening_range_5m / MNQ / reglas | 1259 | -0.0182 | -25.52 | 0.7224 | 1.0000 | 1.0000 | -0.0260 | 1.0000 | +1.16 | 224 (4×56) | `{"atr_stop": 2.0, "rr": 2.0}` | **NO PASA** |
+| opening_range_5m / MNQ / gmm | 954 | +0.0051 | -25.79 | 0.4467 | 1.0000 | 1.0000 | -0.0008 | 1.0000 | +0.90 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 1.5}` | **NO PASA** |
+| vwap_target / MNQ / ninguno | 362 | -0.1076 | -15.30 | 0.9215 | 1.0000 | 1.0000 | -0.1331 | 1.0000 | +12.76 | 224 (4×28) | `{"atr_stop": 1.5, "banda_sd": 2.5}` | **NO PASA** |
 
 - **Supervivencia prop (solo informativo: ninguna celda pasó):** ver bloque
   "Prop" más abajo y `output/fase1_micro/prop_sizing.csv`.
@@ -187,18 +221,15 @@ tamaño por firma = el que maximiza `aprob_%`:
 
 | Celda | Firma | Contratos | Aprueba % | Muere antes % | P&L medio | P&L p10 |
 |---|---|---|---|---|---|---|
-| MNQ_gmm_base_liquidity_sweep | apex_50k_intraday | 3 | 10.6 | 54.0 | 291 | -1,700 |
-| MNQ_gmm_base_liquidity_sweep | mffu_50k_rapid_eod | 6 | 6.7 | 67.0 | 353 | -2,337 |
-| MNQ_gmm_base_liquidity_sweep | topstep_50k_combine | 8 | 27.4 | 69.1 | 1,017 | -2,194 |
-| MNQ_gmm_base_opening_range_5m | apex_50k_intraday | 4 | 10.7 | 86.0 | -103 | -1,963 |
-| MNQ_gmm_base_opening_range_5m | mffu_50k_rapid_eod | 6 | 11.5 | 77.9 | -256 | -2,488 |
-| MNQ_gmm_base_opening_range_5m | topstep_50k_combine | 10 | 28.2 | 70.8 | 1,987 | -2,150 |
+| MNQ_gmm_base_opening_range_5m | apex_50k_intraday | 4 | 9.4 | 87.9 | -166 | -1,959 |
+| MNQ_gmm_base_opening_range_5m | mffu_50k_rapid_eod | 6 | 8.3 | 81.9 | -594 | -2,733 |
+| MNQ_gmm_base_opening_range_5m | topstep_50k_combine | 8 | 20.5 | 78.0 | 78 | -2,208 |
 
-Lectura: incluso en las dos celdas con R > 0, la probabilidad de aprobar una
-evaluación en 60 días nunca supera el 28% y la de incumplir antes de aprobar está
-entre 54% y 86%. Ninguna combinación firma/tamaño es defendible. Esto NO es una
-recomendación de firma: es la demostración numérica de por qué la puerta de
-capital sigue cerrada.
+Lectura: en la única celda con R > 0 (y P&L medio negativo en USD), la
+probabilidad de aprobar una evaluación en 60 días no supera el 21% y la de
+incumplir antes de aprobar está entre 78% y 88%. Ninguna combinación firma/tamaño
+es defendible. Esto NO es una recomendación de firma: es la demostración numérica
+de por qué la puerta de capital sigue cerrada.
 
 ---
 

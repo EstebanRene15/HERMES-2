@@ -74,7 +74,7 @@ def main_senal(a) -> int:
         if not path.exists() and path.suffix == ".parquet":
             path = path.with_suffix(".csv")
         exclus = D.leer_exclusiones(c.ruta("exclusiones"), path)
-        bars = D.preparar(path, exclus, c.ruta("cache"))
+        bars = D.preparar(path, exclus, c.ruta("cache"), rth=(c.hermes["rth_inicio"], c.hermes["rth_fin"]))
     reg = regimen_reglas(bars)
 
     reglas = PropRules.from_config(a.firma)

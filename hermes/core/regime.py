@@ -27,6 +27,9 @@ from sklearn.mixture import GaussianMixture
 from sklearn.preprocessing import StandardScaler
 
 REGIMENES = ["rango", "tendencia", "expansion"]
+# Subir cuando cambien features(), regimen_reglas() o los hiperparámetros del GMM:
+# invalida los cachés de régimen por pliegue (la clave incluye también la versión de sklearn).
+REGIME_VERSION = 1
 
 
 def features(bars: pd.DataFrame, ventana: int = 30) -> pd.DataFrame:

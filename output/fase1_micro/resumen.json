@@ -1,7 +1,7 @@
 {
   "datos_MES": {
     "archivo": "datos\\mes_1m.parquet",
-    "barras": 709620,
+    "barras": 707805,
     "desde": "2019-05-06",
     "hasta": "2026-10-07",
     "dias": 1815,
@@ -9,7 +9,7 @@
   },
   "datos_MNQ": {
     "archivo": "datos\\mnq_1m.parquet",
-    "barras": 709207,
+    "barras": 707393,
     "desde": "2019-05-06",
     "hasta": "2026-10-07",
     "dias": 1814,
@@ -230,6 +230,6 @@
       "2026-09-17"
     ]
   },
-  "duracion_s": 87.2,
-  "duracion_total_s": 101.7
+  "duracion_s": 172.2,
+  "duracion_total_s": 179.8
 }

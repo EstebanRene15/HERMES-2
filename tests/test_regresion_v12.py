@@ -36,7 +36,7 @@ GRID = {
 def _bars(seed, dias=60):
     raw = D0.sintetico(n_dias=dias, seed=seed)
     b0 = D0.añadir_indicadores(D0.filtrar_rth(raw))
-    b1 = D.añadir_indicadores(D.filtrar_rth(raw))
+    b1 = D.añadir_indicadores(D.filtrar_rth(raw, fin="16:00"))   # v1.2 incluía la barra 16:00
     # las columnas que comparten deben ser idénticas
     for c in ("vwap", "vwap_sd", "atr", "or_high", "or_low", "or_listo", "prev_high", "prev_low"):
         pd.testing.assert_series_equal(b0[c], b1[c], check_names=False)
@@ -67,7 +67,7 @@ def test_trades_identicos(seed, est):
         c0, c1 = E0.CostModel(P0.MES, slip, slip), CostModel(MES, slip, slip)
         for p in GRID[est]:
             t0 = E0.backtest(b0, getattr(S0, est)(b0, reg, **p), c0, 4)
-            t1 = backtest(b1, getattr(S, est)(b1, reg, **p), c1, 4)
+            t1 = backtest(b1, getattr(S, est)(b1, reg, **p), c1, 4, compat_v12=True)
             assert len(t0) == len(t1), (est, p)
             if len(t0) == 0:
                 continue
@@ -82,6 +82,8 @@ def test_prop_simulate_identico():
     rng = np.random.default_rng(0)
     for firma in ("topstep_50k_combine", "apex_50k_intraday", "mffu_50k_rapid_eod"):
         r0, r1 = P0.PropRules.from_config(firma), PropRules.from_config(firma)
+        # v1.4 cambió a propósito el corte del límite diario (ver test_motor_v14): se compara sin DLL
+        r0.daily_loss_limit = r1.daily_loss_limit = None
         for _ in range(40):
             pnl = rng.normal(80, 600, 60)
             d = pd.DataFrame({"pnl": pnl, "intraday_peak": np.clip(pnl, 0, None) + rng.uniform(0, 900, 60),

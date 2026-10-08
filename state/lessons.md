@@ -64,6 +64,29 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
     pasó a 55% de consistencia; Apex bajó el drawdown intradía 50K a $2.000 y quitó
     el mínimo de días; ninguna fuente de afiliados lo tenía bien. Verificar contra el
     help center el día de la compra, no antes.
+15. **Un auditor que no escribió el código encuentra lo que el autor no ve.** La
+    auditoría independiente (agente, lectura + scripts sobre los trades reales)
+    encontró tres sesgos que inflaban ≈0.5 tick/trade: precios de stop/objetivo
+    fuera de la grilla, "toque = fill" en objetivos y niveles previos contaminados
+    tras excluir un día. Ninguno cambió un veredicto, pero habrían hecho pasar más
+    fácil a una estrategia marginal. Regla operativa: auditoría independiente antes
+    de cada tag.
+16. **Excluir un día no es borrarlo.** Los indicadores que miran al día previo deben
+    calcularse sobre la serie completa y excluir después; si no, la exclusión
+    desplaza la contaminación un día.
+17. **Redondear al tick es parte del modelo de costos.** Con stops de ~1 ATR de 1 min
+    (6–10 ticks), medio tick de redondeo es 5–8 % del riesgo por trade.
+18. **"Conservador por construcción" no implica "conservador en agregado".** Afirmé que
+    el motor v1.4 "no mejora ningún resultado"; la revisión midió 7/20 celdas mejor en
+    base. Las reglas de fill sí son adversas, pero el paquete traía cambios no
+    monótonos. Regla: toda afirmación de dirección de un cambio se verifica con
+    `veredictos.csv` antes vs después, y se escribe el número.
+19. **La suite verde no es evidencia de protección.** 8 de 11 mutaciones sobrevivían a
+    83 pruebas en verde (puerta, Šidák, fuga IS→OOS, fills, sizing). Las pruebas que
+    valen afirman el valor exacto o la desigualdad que importa, no que "existe una
+    columna". Mutar el código es la forma barata de saber qué protege la suite.
+20. **La evidencia se firma sobre commit limpio.** Un manifiesto con `sucio: true`
+    no reproduce nada: commit del código → corrida → commit de salidas → tag, en ese orden.
 14. **GMM por pliegue no es un clasificador estable.** Sus etiquetas se reasignan en
     cada ventana de 120 días; sirve como filtro adaptativo, no para comparar
     "régimen tendencia" entre años. Si se quiere análisis por régimen comparable,

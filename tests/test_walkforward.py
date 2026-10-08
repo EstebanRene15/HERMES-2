@@ -24,7 +24,9 @@ BASE, ESTRES = CostModel(MES, 0.5, 0.5), CostModel(MES, 1.0, 1.0)
 
 def test_fechas_pliegues_rodantes():
     pl = fechas_pliegues(BARS, 60, 20)
-    assert len(pl) == (200 - 60) // 20 + ((200 - 60) % 20 == 0) - 0 or len(pl) >= 7
+    fechas = sorted(set(pd.DatetimeIndex(BARS.index).normalize()))
+    assert len(pl) == 7                       # (200 − 60) // 20
+    assert pl[0][1] == fechas[59] and pl[0][2] == fechas[60] and pl[0][3] == fechas[79]
     for is0, is1, oo0, oo1 in pl:
         assert is0 < is1 < oo0 <= oo1
     # OOS consecutivos no se solapan
@@ -54,8 +56,8 @@ def test_estres_nunca_mejor_que_base():
     r = walk_forward_escenarios(BARS, "vwap_reversion", {"base": BASE, "estres": ESTRES}, 4, 60, 20)
     # mismo recorrido de precios: con más slippage el P&L por trade solo puede bajar
     tb, te = r["base"]["trades_oos"], r["estres"]["trades_oos"]
-    if len(tb) and len(te):
-        assert te["pnl"].mean() <= tb["pnl"].mean() + 1e-9
+    assert len(tb) > 0 and len(te) > 0
+    assert te["pnl"].mean() <= tb["pnl"].mean() + 1e-9
 
 
 def test_modo_global_equivale_a_recortar_por_pliegue():
@@ -79,8 +81,8 @@ def test_gmm_cache_compartido_entre_estrategias():
     r1 = walk_forward(BARS, "opening_range", BASE, 4, 60, 20, usar_gmm=True, verbose=False, regimen_cache=rc)
     n_fits = len(rc._mem)
     r2 = walk_forward(BARS, "liquidity_sweep", BASE, 4, 60, 20, usar_gmm=True, verbose=False, regimen_cache=rc)
-    assert len(rc._mem) == n_fits          # no se reajustó
-    assert r1["n_pruebas"] > 0 and r2["n_pruebas"] >= 0
+    assert len(rc._mem) == n_fits == len(fechas_pliegues(BARS, 60, 20))   # un ajuste por pliegue, compartido
+    assert r1["n_pruebas"] == 6 * n_fits and r2["n_pruebas"] == 4 * n_fits
 
 
 def test_gmm_cache_parquet_roundtrip(tmp_path):

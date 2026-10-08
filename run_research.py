@@ -30,11 +30,11 @@ import pandas as pd
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from core import data as D
-from core.engine import CostModel, metricas, resumen
-from core.prop_sim import (CONTRACTS, PropRules, daily_from_trades, simulate)
-from core.regime import desempeño_por_regimen, regimen_reglas, RegimeGMM
-from core.walkforward import tabla_pliegues, walk_forward
+from hermes.core import data as D
+from hermes.core.engine import CostModel, resumen
+from hermes.core.prop_sim import CONTRACTS, PropRules, daily_from_trades, simulate
+from hermes.core.regime import RegimeGMM, desempeño_por_regimen, regimen_reglas
+from hermes.core.walkforward import tabla_pliegues, walk_forward
 
 FIRMAS = ["topstep_50k_combine", "apex_50k_intraday", "mffu_50k_rapid_eod"]
 MIN_TRADES_OOS = 200

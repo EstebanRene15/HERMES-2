@@ -1,0 +1,324 @@
+{
+  "MES_reglas_vwap_reversion": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "vwap_reversion",
+    "n": 2449,
+    "expectancy_R": -0.2106621764024284,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.2855116156913705,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 1.5,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_gmm_vwap_reversion": {
+    "contrato": "MES",
+    "clasif": "gmm",
+    "estrategia": "vwap_reversion",
+    "n": 2095,
+    "expectancy_R": -0.1763205680363248,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.25221989801543016,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 1.5,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_reglas_opening_range": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "opening_range",
+    "n": 1510,
+    "expectancy_R": -0.1410303372629732,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.2112765823312406,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_gmm_opening_range": {
+    "contrato": "MES",
+    "clasif": "gmm",
+    "estrategia": "opening_range",
+    "n": 1647,
+    "expectancy_R": -0.16332665317526573,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.22287070952368485,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_reglas_liquidity_sweep": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "liquidity_sweep",
+    "n": 628,
+    "expectancy_R": -0.112308091493832,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.17308013202480588,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_gmm_liquidity_sweep": {
+    "contrato": "MES",
+    "clasif": "gmm",
+    "estrategia": "liquidity_sweep",
+    "n": 767,
+    "expectancy_R": -0.16926017208559657,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.22636597960875088,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_ninguno_momentum_intradia": {
+    "contrato": "MES",
+    "clasif": "ninguno",
+    "estrategia": "momentum_intradia",
+    "n": 1669,
+    "expectancy_R": -0.048261967194494805,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.06409115276954011,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "dummy": 0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_reglas_opening_range_5m": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "opening_range_5m",
+    "n": 1233,
+    "expectancy_R": -0.03091808636087988,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.05347172801549915,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_gmm_opening_range_5m": {
+    "contrato": "MES",
+    "clasif": "gmm",
+    "estrategia": "opening_range_5m",
+    "n": 1111,
+    "expectancy_R": -0.014661951183682409,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.0307694042685425,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 2.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MES_ninguno_vwap_target": {
+    "contrato": "MES",
+    "clasif": "ninguno",
+    "estrategia": "vwap_target",
+    "n": 1032,
+    "expectancy_R": -0.2309659586222557,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.3182218827106986,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "banda_sd": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_reglas_vwap_reversion": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "vwap_reversion",
+    "n": 2177,
+    "expectancy_R": -0.06253068210263805,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.0798049503990578,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_gmm_vwap_reversion": {
+    "contrato": "MNQ",
+    "clasif": "gmm",
+    "estrategia": "vwap_reversion",
+    "n": 1784,
+    "expectancy_R": -0.07848601831306014,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.09971073559273905,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 1.5,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_reglas_opening_range": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "opening_range",
+    "n": 1527,
+    "expectancy_R": -0.06092022777270455,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.06597556122420387,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_gmm_opening_range": {
+    "contrato": "MNQ",
+    "clasif": "gmm",
+    "estrategia": "opening_range",
+    "n": 1587,
+    "expectancy_R": -0.046085575264708814,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.06072185303611353,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 3.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_reglas_liquidity_sweep": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "liquidity_sweep",
+    "n": 587,
+    "expectancy_R": -0.05400743061586632,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.06759886761992281,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_gmm_liquidity_sweep": {
+    "contrato": "MNQ",
+    "clasif": "gmm",
+    "estrategia": "liquidity_sweep",
+    "n": 911,
+    "expectancy_R": 0.06425210471948646,
+    "p_corregido": 0.999999999207196,
+    "exp_R_estres": 0.0532668451127869,
+    "p_corr_estres": 0.9999999999999848,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_ninguno_momentum_intradia": {
+    "contrato": "MNQ",
+    "clasif": "ninguno",
+    "estrategia": "momentum_intradia",
+    "n": 1676,
+    "expectancy_R": -0.016774946524326328,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.01966762719927628,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "dummy": 0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_reglas_opening_range_5m": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "opening_range_5m",
+    "n": 1261,
+    "expectancy_R": -0.014089174536188099,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.01991692150448726,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_gmm_opening_range_5m": {
+    "contrato": "MNQ",
+    "clasif": "gmm",
+    "estrategia": "opening_range_5m",
+    "n": 1004,
+    "expectancy_R": 0.021492364152369228,
+    "p_corregido": 1.0,
+    "exp_R_estres": 0.007854882780977318,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\fase1_micro"
+  },
+  "MNQ_ninguno_vwap_target": {
+    "contrato": "MNQ",
+    "clasif": "ninguno",
+    "estrategia": "vwap_target",
+    "n": 449,
+    "expectancy_R": -0.028779583858847557,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.05542229907796514,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\fase1_micro"
+  }
+}

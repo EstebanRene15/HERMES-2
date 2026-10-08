@@ -2,8 +2,20 @@
 __pycache__/
 *.pyc
 .env
-datos/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+# datos de mercado fuera del repo; la validación y las exclusiones sí se versionan
+datos/*
+!datos/VALIDACION.md
+!datos/exclusiones.json
+!datos/validacion.json
+# salidas: solo la calibración y los resúmenes de la corrida vigente (sin trades ni logs)
 output/*
 !output/calibracion/
+!output/fase1_micro/
+output/fase1_micro/trades_*.csv
+output/fase1_micro/*.log
 *.dbn
 *.dbn.zst

@@ -52,6 +52,130 @@ Costos: comisión $1.24 RT/contrato + slippage. 4 contratos.
 
 ---
 
+## 2026-10-08 — RESULTADOS Fase 1 con datos reales (micro: MES/MNQ 2019-05-06 → 2026-10-07)
+
+- **Datos:** Databento ohlcv-1m `.v.0`, RTH 09:30–16:00 ET. MES 1.815 días (102
+  excluidos), MNQ 1.814 días (103 excluidos). `datos/VALIDACION.md`.
+- **Costos:** $1.24 RT/contrato + 0.5 tick/lado (base) / 1.0 (estrés). 4 contratos.
+- **Walk-forward:** IS 120 d / OOS 30 d, 56 pliegues (40–50 en celdas con pocas señales).
+- **Corrida:** `output/fase1_micro` (manifiesto con commit y hash de datos), 20 celdas,
+  **5.488 variantes** de backtest in-sample en base (el estrés no es búsqueda), 102 s.
+- **Veredicto global: NINGUNA celda pasa la puerta.** Ni H1–H3 ni H4–H6, ni en MES ni
+  en MNQ, ni con reglas ni con GMM. 18 de 20 celdas tienen expectancy OOS negativa
+  en base; las 2 positivas (MNQ/gmm liquidity_sweep +0.064R, p_1cola 0.089; MNQ/gmm
+  opening_range_5m +0.021R, p_1cola 0.28) están lejos de la significancia incluso
+  sin corregir, y la segunda es negativa en USD (R positivo por asimetría de riesgos).
+- **Lectura por familia:** las reversiones (H1, H6) son las peores en MES (−0.21 a
+  −0.23R, t ≈ −5 a −8: pierden de forma sistemática, no por ruido). Las rupturas (H2,
+  H5) y el momentum (H4) están cerca de cero menos costos en MNQ. Pasar de 1 a 5
+  minutos (H5 vs H2) mejora ~0.1R por trade en MES, consistente con C3 (el costo
+  relativo era la mitad del problema), pero no alcanza a ser positivo.
+- **Degradación IS→OOS:** en la mayoría de celdas > 1 (el OOS es peor que cero con
+  IS positivo): el grid search ajusta ruido. Valores negativos aparecen cuando el IS
+  también es negativo.
+- **p_global_V20** (propuesta no aplicada) = 1.0 en todas: la decisión de
+  multiplicidad no cambia nada en esta corrida.
+
+| Celda (estrategia / contrato / clasif) | n_oos | exp base R | exp base USD | p_1cola | p_corr | p_global_V20 | exp estrés R | p_corr estrés | degr. IS→OOS | variantes (combos×pliegues) | params último pliegue | Veredicto |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| vwap_reversion / MES / reglas | 2449 | -0.2107 | -12.48 | 1.0000 | 1.0000 | 1.0000 | -0.2855 | 1.0000 | -0.56 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
+| vwap_reversion / MES / gmm | 2095 | -0.1763 | -10.92 | 1.0000 | 1.0000 | 1.0000 | -0.2522 | 1.0000 | -1.27 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
+| opening_range / MES / reglas | 1510 | -0.1410 | -13.21 | 0.9998 | 1.0000 | 1.0000 | -0.2113 | 1.0000 | -1.98 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| opening_range / MES / gmm | 1647 | -0.1633 | -14.66 | 1.0000 | 1.0000 | 1.0000 | -0.2229 | 1.0000 | -0.95 | 336 (6×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| liquidity_sweep / MES / reglas | 628 | -0.1123 | -3.53 | 0.9792 | 1.0000 | 1.0000 | -0.1731 | 1.0000 | -0.47 | 224 (4×50) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| liquidity_sweep / MES / gmm | 767 | -0.1693 | -13.19 | 0.9998 | 1.0000 | 1.0000 | -0.2264 | 1.0000 | -0.41 | 224 (4×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| momentum_intradia / MES / ninguno | 1669 | -0.0483 | -18.92 | 0.9994 | 1.0000 | 1.0000 | -0.0641 | 1.0000 | -0.01 | 56 (1×56) | `{"dummy": 0}` | **NO PASA** |
+| opening_range_5m / MES / reglas | 1233 | -0.0309 | -3.84 | 0.8370 | 1.0000 | 1.0000 | -0.0535 | 1.0000 | +2.25 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| opening_range_5m / MES / gmm | 1111 | -0.0147 | -4.61 | 0.6684 | 1.0000 | 1.0000 | -0.0308 | 1.0000 | +1.61 | 224 (4×56) | `{"atr_stop": 2.0, "rr": 2.0}` | **NO PASA** |
+| vwap_target / MES / ninguno | 1032 | -0.2310 | -12.46 | 1.0000 | 1.0000 | 1.0000 | -0.3182 | 1.0000 | +0.24 | 224 (4×40) | `{"atr_stop": 1.0, "banda_sd": 2.0}` | **NO PASA** |
+| vwap_reversion / MNQ / reglas | 2177 | -0.0625 | -5.15 | 0.9863 | 1.0000 | 1.0000 | -0.0798 | 1.0000 | +3.29 | 448 (8×56) | `{"atr_stop": 1.5, "rr": 2.0, "banda_sd": 2.5}` | **NO PASA** |
+| vwap_reversion / MNQ / gmm | 1784 | -0.0785 | -5.80 | 0.9938 | 1.0000 | 1.0000 | -0.0997 | 1.0000 | +2.72 | 448 (8×56) | `{"atr_stop": 1.0, "rr": 1.5, "banda_sd": 2.5}` | **NO PASA** |
+| opening_range / MNQ / reglas | 1527 | -0.0609 | -15.72 | 0.9480 | 1.0000 | 1.0000 | -0.0660 | 1.0000 | +2.03 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 2.0}` | **NO PASA** |
+| opening_range / MNQ / gmm | 1587 | -0.0461 | -16.85 | 0.8901 | 1.0000 | 1.0000 | -0.0607 | 1.0000 | +2.08 | 336 (6×56) | `{"atr_stop": 1.5, "rr": 3.0}` | **NO PASA** |
+| liquidity_sweep / MNQ / reglas | 587 | -0.0540 | -11.35 | 0.8302 | 1.0000 | 1.0000 | -0.0676 | 1.0000 | +2.01 | 224 (4×48) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| liquidity_sweep / MNQ / gmm | 911 | +0.0643 | +17.33 | 0.0893 | 1.0000 | 1.0000 | +0.0533 | 1.0000 | +0.49 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| momentum_intradia / MNQ / ninguno | 1676 | -0.0168 | -21.99 | 0.9383 | 1.0000 | 1.0000 | -0.0197 | 1.0000 | +0.07 | 56 (1×56) | `{"dummy": 0}` | **NO PASA** |
+| opening_range_5m / MNQ / reglas | 1261 | -0.0141 | -23.34 | 0.6733 | 1.0000 | 1.0000 | -0.0199 | 1.0000 | +1.11 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| opening_range_5m / MNQ / gmm | 1004 | +0.0215 | -14.39 | 0.2832 | 1.0000 | 1.0000 | +0.0079 | 1.0000 | +0.62 | 224 (4×56) | `{"atr_stop": 1.0, "rr": 2.0}` | **NO PASA** |
+| vwap_target / MNQ / ninguno | 449 | -0.0288 | -4.31 | 0.6498 | 1.0000 | 1.0000 | -0.0554 | 1.0000 | -3.61 | 224 (4×28) | `{"atr_stop": 1.0, "banda_sd": 2.5}` | **NO PASA** |
+
+- **Supervivencia prop (solo informativo: ninguna celda pasó):** ver bloque
+  "Prop" más abajo y `output/fase1_micro/prop_sizing.csv`.
+- **Historia larga ES/NQ:** NO corrida (datos no descargados, fuera del tope de gasto).
+- **Veredicto H1–H6:** NO PASA. Las seis hipótesis quedan cerradas tal como se
+  formularon. Re-probarlas con otra grilla sería búsqueda múltiple no registrada.
+
+### Supervivencia prop (SOLO INFORMATIVO — ninguna celda pasó la puerta)
+Bootstrap por bloques de 5 días del P&L diario OOS base (con días sin operar), 1.000
+trayectorias de 60 días, 1–10 contratos, reglas verificadas el 2026-10-08. Mejor
+tamaño por firma = el que maximiza `aprob_%`:
+
+| Celda | Firma | Contratos | Aprueba % | Muere antes % | P&L medio | P&L p10 |
+|---|---|---|---|---|---|---|
+| MNQ_gmm_base_liquidity_sweep | apex_50k_intraday | 3 | 10.6 | 54.0 | 291 | -1,700 |
+| MNQ_gmm_base_liquidity_sweep | mffu_50k_rapid_eod | 6 | 6.7 | 67.0 | 353 | -2,337 |
+| MNQ_gmm_base_liquidity_sweep | topstep_50k_combine | 8 | 27.4 | 69.1 | 1,017 | -2,194 |
+| MNQ_gmm_base_opening_range_5m | apex_50k_intraday | 4 | 10.7 | 86.0 | -103 | -1,963 |
+| MNQ_gmm_base_opening_range_5m | mffu_50k_rapid_eod | 6 | 11.5 | 77.9 | -256 | -2,488 |
+| MNQ_gmm_base_opening_range_5m | topstep_50k_combine | 10 | 28.2 | 70.8 | 1,987 | -2,150 |
+
+Lectura: incluso en las dos celdas con R > 0, la probabilidad de aprobar una
+evaluación en 60 días nunca supera el 28% y la de incumplir antes de aprobar está
+entre 54% y 86%. Ninguna combinación firma/tamaño es defendible. Esto NO es una
+recomendación de firma: es la demostración numérica de por qué la puerta de
+capital sigue cerrada.
+
+---
+
+## 2026-10-08 — PRE-REGISTRO hipótesis de reemplazo H4–H6 (escrito ANTES de la corrida de la matriz)
+
+Origen: sección 7 del REPORTE_FASE1 del 2026-10-07 (diseñadas antes de ver datos
+reales). Mismo criterio de rechazo que H1–H3: NO PASA si en el OOS concatenado
+(IS 120 d / OOS 30 d) falla cualquiera de n_oos ≥ 200, expectancy > 0 neta,
+p corregido del motor < 0.05, en base (0.5 tick/lado) **y** estrés (1.0). Costos
+$1.24 RT + slippage, 4 contratos. Implementación en `hermes/core/strategies.py`,
+grillas en `config/hermes.toml`. **Límite: estas 3 y ninguna más en esta sesión.**
+
+### H4 — momentum_intradia (primera → última media hora)
+- **Hipótesis:** el signo del retorno 09:30–10:00 ET (cierre de la barra 09:59 −
+  apertura de 09:30) predice el signo del retorno 15:30–16:00 (Gao, Han, Li y
+  Zhou, JFE 2018). Señal al cierre de 15:30, entrada en la apertura de 15:31,
+  salida al cierre del día. Stop de desastre = 1 × rango de apertura (or_high −
+  or_low); objetivo a 50 rangos (nunca se toca: la salida es por tiempo).
+- **Parámetros libres:** cero (grilla de 1 combinación). V = pliegues.
+- **No usa clasificador de régimen:** una celda por contrato (no 2).
+- **Riesgo conocido:** un trade por día → n_oos ≈ 1.600 en micro; la R se define
+  por el rango de apertura, así que R-múltiplos pequeños por diseño.
+- **Nota de proceso:** antes de escribir esta entrada se corrió un smoke test del
+  pipeline (`output/smoke`, `--rapido`, 50 paths) que incluyó H4 y H2 sobre datos
+  reales. La hipótesis, el stop y la ausencia de grilla estaban ya fijados en el
+  reporte y en `config/hermes.toml`; no se modificó nada después de verlo. Se
+  registra como falla de orden, no de contenido.
+
+### H5 — opening_range_5m (OR en bloques de 5 min, stops amplios)
+- **Hipótesis:** la misma de H2 (continuación de la primera ruptura del rango de
+  30 min entre 10:00 y 11:30 ET en tendencia/expansión), pero decidida al cierre
+  de cada bloque de 5 minutos y con stop = atr_stop × ATR de 5 min (14 bloques,
+  solo bloques cerrados). Costo por R ~2–3× menor que H2.
+- **Grilla:** atr_stop {1.0, 2.0} × rr {1.5, 2.0} = 4. Buffer 0.1 × ATR_5m fijo.
+  max_bars 120 (2 h) fijo. Primera ruptura por lado y día.
+- **Se evalúa con reglas y GMM** (usa el clasificador): 2 celdas por contrato.
+
+### H6 — vwap_target (reversión con objetivo = VWAP, día de rango por info previa)
+- **Hipótesis:** en días cuyo ATR diario previo está bajo el percentil 40 de su
+  historia (rank expansivo, causal), el cierre que vuelve dentro de la banda ±kσ
+  del VWAP tras cerrar fuera revierte hasta el VWAP. Objetivo = VWAP al momento de
+  la señal (no rr fijo). Ventana 09:30–12:00 ET.
+- **Grilla:** atr_stop {1.0, 1.5} × banda {2.0, 2.5} = 4. Regla fija sin grilla:
+  |VWAP − entrada| ≥ 0.5 × stop (si no, no hay trade).
+- **No usa clasificador de régimen:** una celda por contrato.
+
+Celdas de selección totales en micro con H1–H6: 12 (H1–H3) + 4 (H5) + 2 (H4) +
+2 (H6) = 20. La columna `p_global_V20` del reporte usa ese número; el veredicto
+lo da `p_corr` del motor.
+
+---
+
 ## 2026-10-07 — Calibración del pipeline (Hermes probándose a sí mismo)
 
 No son hipótesis de mercado: son pruebas de que la medición funciona.

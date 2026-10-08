@@ -1,0 +1,130 @@
+# Hermes — configuración única.
+#
+# Todo parámetro que antes vivía como constante en los scripts está acá.
+# Cambiar puerta, costos, grillas o ventanas = cambio de reglas: entrada
+# fechada en state/rules-changed.md con evidencia (regla dura 7).
+
+[hermes]
+version = "1.0.0"
+motor = "1.3"
+tz = "America/New_York"
+tz_reporte = "America/Bogota"
+rth_inicio = "09:30"
+rth_fin = "16:00"
+
+[puerta]
+# Fase 1: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05,
+# en base Y estrés. El p que manda es el del motor (Šidák grilla × pliegues).
+min_n_oos = 200
+max_p = 0.05
+exigir_estres = true
+
+[costos]
+slippage_base = 0.5      # ticks por lado
+slippage_estres = 1.0
+
+[contratos.MES]
+point_value = 5.0
+tick_size = 0.25
+round_turn_cost = 1.24
+
+[contratos.MNQ]
+point_value = 2.0
+tick_size = 0.25
+round_turn_cost = 1.24
+
+[contratos.MGC]
+point_value = 10.0
+tick_size = 0.10
+round_turn_cost = 1.34
+
+[walkforward]
+dias_is = 120
+dias_oos = 30
+min_trades_is = 30
+contratos = 4
+max_bars = 60
+seed = 0
+
+[regimen]
+ventana = 30
+gmm_componentes = 3
+gmm_n_init = 5
+min_barras_percentil = 200
+
+[prop]
+firmas = ["topstep_50k_combine", "apex_50k_intraday", "mffu_50k_rapid_eod"]
+paths = 1000
+horizonte_dias = 60
+bloque_dias = 5
+min_trades = 100
+tamanos = [1, 2, 3, 4, 6, 8, 10]
+
+[datos]
+carpeta = "datos"
+cache = "datos/cache"
+exclusiones = "datos/exclusiones.json"
+# Un día RTH con menos barras que esto es cierre temprano (feriado): se excluye.
+min_barras_rth = 300
+
+[databento]
+dataset = "GLBX.MDP3"
+schema = "ohlcv-1m"
+
+# ---------------------------------------------------------------- estrategias
+# Las grillas son hipótesis pre-registradas (state/edge-log.md). Deliberadamente
+# pequeñas: cada combinación es una prueba más en la corrección por búsqueda
+# múltiple. `requiere_regimen = false` → la estrategia no usa el clasificador y
+# se evalúa una sola vez por contrato (no se duplica la celda por clasificador).
+
+[estrategias.vwap_reversion]
+familia = "original"
+requiere_regimen = true
+max_bars = 60
+[estrategias.vwap_reversion.grilla]
+atr_stop = [1.0, 1.5]
+rr = [1.5, 2.0]
+banda_sd = [2.0, 2.5]
+
+[estrategias.opening_range]
+familia = "original"
+requiere_regimen = true
+max_bars = 60
+[estrategias.opening_range.grilla]
+atr_stop = [1.0, 1.5]
+rr = [1.5, 2.0, 3.0]
+
+[estrategias.liquidity_sweep]
+familia = "original"
+requiere_regimen = true
+max_bars = 60
+[estrategias.liquidity_sweep.grilla]
+atr_stop = [1.0, 1.5]
+rr = [2.0, 3.0]
+
+# Hipótesis de reemplazo (sección 7 del REPORTE_FASE1 anterior). Pre-registradas
+# en state/edge-log.md ANTES de correrlas.
+
+[estrategias.momentum_intradia]
+familia = "reemplazo"
+requiere_regimen = false
+max_bars = 60
+[estrategias.momentum_intradia.grilla]
+# Cero parámetros libres. Una sola combinación.
+dummy = [0]
+
+[estrategias.opening_range_5m]
+familia = "reemplazo"
+requiere_regimen = true
+max_bars = 120
+[estrategias.opening_range_5m.grilla]
+atr_stop = [1.0, 2.0]
+rr = [1.5, 2.0]
+
+[estrategias.vwap_target]
+familia = "reemplazo"
+requiere_regimen = false
+max_bars = 60
+[estrategias.vwap_target.grilla]
+atr_stop = [1.0, 1.5]
+banda_sd = [2.0, 2.5]

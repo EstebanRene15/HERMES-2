@@ -21,15 +21,13 @@ from __future__ import annotations
 import hashlib
 import json
 import math
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
-from typing import Optional
 
-import numpy as np
 import pandas as pd
 
 from .engine import Signal
-from .prop_sim import Contract, PropRules, CONTRACTS
+from .prop_sim import CONTRACTS, Contract, PropRules
 
 
 def _envolver(txt: str, ancho: int, sangria: int = 11) -> list[str]:
@@ -61,27 +59,37 @@ class Validacion:
     fecha: str = ""
     MIN_N: int = 200
     MAX_P: float = 0.05
+    veredicto: str = ""        # "PASA" / "NO PASA" según fase1 (base Y estrés); "" = sin corrida
+    corrida: str = ""          # carpeta de output de donde salió la validación
 
     @property
     def aprobada(self) -> bool:
-        return (self.n_oos >= self.MIN_N and self.expectancy_R > 0
-                and self.p_corregido < self.MAX_P)
+        """Aprobada solo si la corrida vigente dice PASA (base y estrés) y los umbrales se cumplen."""
+        umbrales = (self.n_oos >= self.MIN_N and self.expectancy_R > 0
+                    and self.p_corregido < self.MAX_P)
+        if self.veredicto:
+            return self.veredicto == "PASA" and umbrales
+        return umbrales
 
     def linea(self) -> str:
         if self.aprobada:
-            return (f"✓ VALIDADA  ·  n={self.n_oos}  exp={self.expectancy_R:+.3f}R  "
+            return (f"✓ PUERTA PASA  ·  n={self.n_oos}  exp={self.expectancy_R:+.3f}R  "
                     f"p={self.p_corregido:.4f}")
         faltas = []
+        if not self.corrida:
+            faltas.append("sin corrida vigente")
         if self.n_oos < self.MIN_N:
             faltas.append(f"n={self.n_oos} (mín {self.MIN_N})")
         if self.expectancy_R <= 0:
             faltas.append(f"exp={self.expectancy_R:+.3f}R")
         if self.p_corregido >= self.MAX_P:
             faltas.append(f"p={self.p_corregido:.4f} (máx {self.MAX_P})")
-        return "⚠ NO VALIDADA  ·  " + "  ·  ".join(faltas)
+        if self.veredicto == "NO PASA" and not faltas:
+            faltas.append("no pasa en estrés")
+        return "✗ PUERTA NO PASA  ·  " + "  ·  ".join(faltas)
 
     @classmethod
-    def desde_metricas(cls, setup: str, m: dict) -> "Validacion":
+    def desde_metricas(cls, setup: str, m: dict) -> Validacion:
         return cls(setup=setup, n_oos=int(m.get("n", 0)),
                    expectancy_R=float(m.get("expectancy_R", 0.0)),
                    p_corregido=float(m.get("p_corregido", 1.0)),
@@ -93,7 +101,7 @@ class Validacion:
 class EstadoCuenta:
     reglas: PropRules
     balance: float
-    piso: Optional[float] = None          # None → se toma el piso inicial
+    piso: float | None = None          # None → se toma el piso inicial
     pnl_dia: float = 0.0
     operaciones_dia: int = 0
     max_operaciones_dia: int = 4
@@ -108,7 +116,7 @@ class EstadoCuenta:
         return max(0.0, self.balance - self.piso)
 
     @property
-    def diario_restante(self) -> Optional[float]:
+    def diario_restante(self) -> float | None:
         if self.reglas.daily_loss_limit is None:
             return None
         return max(0.0, self.reglas.daily_loss_limit + min(0.0, self.pnl_dia))
@@ -279,9 +287,13 @@ def generar_senal(
     avisos, ejecutable, bloqueo = [], True, ""
 
     if not validacion.aprobada:
-        avisos.append("Setup sin validar. Esta señal es para registro y práctica, "
-                      "no autoriza capital.")
-    if n == 0:
+        # Sin puerta superada no hay capital: tamaño 0 y NO EJECUTABLE. La
+        # tarjeta se emite igual, para registro y práctica.
+        n, riesgo_usd, objetivo_usd = 0, 0.0, 0.0
+        limitante = "puerta de Fase 1 no superada"
+        ejecutable, bloqueo = False, "la estrategia NO pasó la puerta de Fase 1 (base y estrés)"
+        avisos.append("Señal solo para registro y práctica. No autoriza capital.")
+    if n == 0 and ejecutable:
         ejecutable, bloqueo = False, f"tamaño 0 — {limitante} insuficiente"
     if cuenta.operaciones_dia >= cuenta.max_operaciones_dia:
         ejecutable, bloqueo = False, (f"tope de operaciones del día alcanzado "

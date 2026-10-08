@@ -34,3 +34,37 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
 6. **Proceso:** el pipeline de datos depende de una acción humana (API key y
    aprobación de gasto). Es correcto por regla, pero conviene descargar una sola
    vez la historia más larga posible para no volver a pasar por la puerta de gasto.
+
+## 2026-10-08 — Lecciones de la primera ronda con datos reales (v1.0)
+
+7. **Las reversiones en 1 minuto pierden de forma sistemática en MES, no por ruido.**
+   vwap_reversion y vwap_target dan t ≈ −5 a −8 con n > 1.000 (−0.18 a −0.23R).
+   Una entrada "al volver dentro de la banda" en 1 minuto compra justo cuando el
+   movimiento continúa. Si se vuelve a probar reversión, debe ser con otra
+   definición de extensión (p. ej. en 5–15 min) y pre-registrada como hipótesis nueva.
+8. **El costo relativo explica ~0.1R, no todo.** opening_range_5m mejora a
+   opening_range en ~0.1R por trade (MES: −0.14 → −0.03R) como predecía C3, pero
+   sigue sin ser positiva. Bajar el costo es necesario, no suficiente.
+9. **MNQ es menos malo que MES para todas las familias**, pero "menos malo" no es
+   edge: las dos únicas celdas con R > 0 tienen p_1cola 0.09 y 0.28 sin corregir.
+   No se eligen celdas por mirar la tabla: eso es búsqueda múltiple no registrada.
+10. **Orden de registro.** El smoke test del pipeline corrió H4 sobre datos reales
+    antes de escribir la entrada de pre-registro (la hipótesis ya estaba fijada en
+    el reporte y la config). Falla de orden, no de contenido; la regla operativa
+    nueva es: escribir la entrada en edge-log ANTES de cualquier comando que toque
+    datos reales, incluidos los smoke tests. Para probar el pipeline se usa sintético.
+11. **El gasto se decide con la vista previa en la mano.** El total de 4 contratos
+    (US$60) superaba el tope; con MES+MNQ (US$19) alcanzó para la pregunta
+    principal. La historia larga sigue pendiente y es una decisión de dinero aparte.
+12. **Vectorizar sin cambiar la hipótesis exige una prueba de regresión literal.**
+    Copiar el motor viejo a `tests/referencia_v12/` y exigir igualdad exacta de
+    señales, trades y simulador prop fue lo que permitió ir de 17 min a 100 s sin
+    discutir si los números "parecen" iguales.
+13. **Las reglas prop cambian y las fuentes terciarias mienten por omisión.** Topstep
+    pasó a 55% de consistencia; Apex bajó el drawdown intradía 50K a $2.000 y quitó
+    el mínimo de días; ninguna fuente de afiliados lo tenía bien. Verificar contra el
+    help center el día de la compra, no antes.
+14. **GMM por pliegue no es un clasificador estable.** Sus etiquetas se reasignan en
+    cada ventana de 120 días; sirve como filtro adaptativo, no para comparar
+    "régimen tendencia" entre años. Si se quiere análisis por régimen comparable,
+    usar el de reglas.

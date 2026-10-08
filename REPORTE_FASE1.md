@@ -1,143 +1,167 @@
-# REPORTE FASE 1 — Hermes
+# REPORTE FASE 1 — Hermes v1.0.0
 
-**Fecha:** 2026-10-07 · **Estado: INCOMPLETO. Falta la investigación con datos reales.**
-**Autonomía:** nivel 1 · **Motor:** v1.2 (9/9 pruebas pasan)
+**Fecha:** 2026-10-08 12:05 ET (11:05 COL) · **Motor:** v1.3 · **Commit:** `93ff7f33fd` (árbol sucio) · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
+
+Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones)
 
 ---
 
 ## 1. Resumen ejecutivo
 
-- **No existe todavía un veredicto de Fase 1 sobre MES/MNQ reales.** Los datos
-  vienen de Databento, y descargarlos requiere tu API key y tu aprobación del
-  gasto (regla dura 2). Este entorno tampoco tiene salida de red hacia Databento.
-  No se tocó ni un crédito.
-- Lo que sí quedó hecho y verificado:
-  1. Motor auditado. Se corrigieron **9 defectos** que inflaban o distorsionaban
-     resultados: overnight, gaps, p de una cola, régimen, valoración de MNQ, salida
-     por max_bars, P&L no realizado para trailing, conteo de aprobaciones prop y
-     compresión del tiempo en el bootstrap prop (no contaba los días sin operar).
-  2. **Calibración:** en 227 mercados nulos (sin edge y sin costos) la puerta dio
-     0 falsos positivos. En mercados con edge sembrado de ~+0.2R neto lo detecta
-     la mitad de las veces.
-  3. Pipeline completo de un solo comando (`fase1.py`): 3 estrategias × 2 contratos
-     × 2 clasificadores × base/estrés + supervivencia prop. Se probó de punta a
-     punta con 5 años sintéticos y tarda unos 17 minutos.
-  4. Las tres hipótesis quedaron **pre-registradas** en `state/edge-log.md`, con
-     el criterio de rechazo escrito antes de ver datos.
-- **Hallazgo principal, independiente de los datos:** con stops de 1–1.5 ATR en 1
-  minuto, los costos consumen **0.07–0.16R por trade**. Además, la corrección de
-  multiplicidad actual (grilla × pliegues, V≈180–370) exige t≈3.6. Un edge real
-  de +0.10R neto pasaría la puerta solo ~4% de las veces, incluso con 700 trades.
-  Lo más probable es que las tres familias, tal como están, **no pasen**. Eso no
-  quiere decir que el mercado no tenga edge: la combinación de costo relativo y
-  potencia estadística juega en contra.
+- **Ninguna celda pasa la puerta de Fase 1.** Ninguna combinación estrategia × contrato × clasificador cumple n_oos ≥ 200, expectancy > 0 neta de costos y p corregido < 0.05 en base **y** estrés. Es un resultado válido y final para estas hipótesis: no se "pasa igual con la mejor".
+- Datos reales: MES 1815 días RTH (2019-05-06 → 2026-10-07, 102 días excluidos); MNQ 1814 días RTH (2019-05-06 → 2026-10-07, 103 días excluidos).
+- Se evaluaron **20 celdas de selección** y **5488 variantes** de backtest in-sample (grilla × pliegues, sumadas sobre todas las celdas; el estrés no cuenta como búsqueda). La corrección del motor (Šidák por celda) es la que manda; la columna p_global es la propuesta NO aplicada de `rules-changed.md`, mostrada solo como referencia.
+- Mejor expectancy OOS base en micro: liquidity_sweep/MNQ/gmm con +0.0643R (n=911, p_corr 1.0000, veredicto NO PASA).
+- Todas las señales de `hermes senal` para celdas que no pasaron salen **NO EJECUTABLES** (tamaño 0).
 
-## 2. Tabla de veredictos por estrategia / contrato / escenario
+## 2a. Veredictos — micro (MES/MNQ reales)
 
-| Estrategia | Contrato | Clasificador | Base (0.5 tick) | Estrés (1.0 tick) | Veredicto |
-|---|---|---|---|---|---|
-| vwap_reversion | MES | reglas / GMM | pendiente | pendiente | **pendiente de datos** |
-| opening_range | MES | reglas / GMM | pendiente | pendiente | **pendiente de datos** |
-| liquidity_sweep | MES | reglas / GMM | pendiente | pendiente | **pendiente de datos** |
-| vwap_reversion | MNQ | reglas / GMM | pendiente | pendiente | **pendiente de datos** |
-| opening_range | MNQ | reglas / GMM | pendiente | pendiente | **pendiente de datos** |
-| liquidity_sweep | MNQ | reglas / GMM | pendiente | pendiente | **pendiente de datos** |
+Puerta: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05 en base (0.5 tick/lado) **y** estrés (1.0 tick/lado). Comisión $1.24 RT/contrato, 4 contratos. Walk-forward IS 120 d / OOS 30 d rodante.
 
-Cuando lleguen los datos, la tabla sale de `output/fase1/veredictos.csv`. PASA
-exige la puerta en base **y** en estrés.
+| Estrategia | Contrato | Clasif. | n_oos | exp base (R) | exp base (USD) | p_corr base | p_global V20 base | exp estrés (R) | p_corr estrés | degr. IS→OOS | variantes | Veredicto |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| vwap_reversion | MES | reglas | 2449 | -0.2107 | -12.48 | 1.0000 | 1.0000 | -0.2855 | 1.0000 | -56% | 448 | **NO PASA** |
+| vwap_reversion | MES | gmm | 2095 | -0.1763 | -10.92 | 1.0000 | 1.0000 | -0.2522 | 1.0000 | -127% | 448 | **NO PASA** |
+| opening_range | MES | reglas | 1510 | -0.1410 | -13.21 | 1.0000 | 1.0000 | -0.2113 | 1.0000 | -198% | 336 | **NO PASA** |
+| opening_range | MES | gmm | 1647 | -0.1633 | -14.66 | 1.0000 | 1.0000 | -0.2229 | 1.0000 | -95% | 336 | **NO PASA** |
+| liquidity_sweep | MES | reglas | 628 | -0.1123 | -3.53 | 1.0000 | 1.0000 | -0.1731 | 1.0000 | -47% | 224 | **NO PASA** |
+| liquidity_sweep | MES | gmm | 767 | -0.1693 | -13.19 | 1.0000 | 1.0000 | -0.2264 | 1.0000 | -41% | 224 | **NO PASA** |
+| momentum_intradia | MES | ninguno | 1669 | -0.0483 | -18.92 | 1.0000 | 1.0000 | -0.0641 | 1.0000 | -1% | 56 | **NO PASA** |
+| opening_range_5m | MES | reglas | 1233 | -0.0309 | -3.84 | 1.0000 | 1.0000 | -0.0535 | 1.0000 | 225% | 224 | **NO PASA** |
+| opening_range_5m | MES | gmm | 1111 | -0.0147 | -4.61 | 1.0000 | 1.0000 | -0.0308 | 1.0000 | 161% | 224 | **NO PASA** |
+| vwap_target | MES | ninguno | 1032 | -0.2310 | -12.46 | 1.0000 | 1.0000 | -0.3182 | 1.0000 | 24% | 224 | **NO PASA** |
+| vwap_reversion | MNQ | reglas | 2177 | -0.0625 | -5.15 | 1.0000 | 1.0000 | -0.0798 | 1.0000 | 329% | 448 | **NO PASA** |
+| vwap_reversion | MNQ | gmm | 1784 | -0.0785 | -5.80 | 1.0000 | 1.0000 | -0.0997 | 1.0000 | 272% | 448 | **NO PASA** |
+| opening_range | MNQ | reglas | 1527 | -0.0609 | -15.72 | 1.0000 | 1.0000 | -0.0660 | 1.0000 | 203% | 336 | **NO PASA** |
+| opening_range | MNQ | gmm | 1587 | -0.0461 | -16.85 | 1.0000 | 1.0000 | -0.0607 | 1.0000 | 208% | 336 | **NO PASA** |
+| liquidity_sweep | MNQ | reglas | 587 | -0.0540 | -11.35 | 1.0000 | 1.0000 | -0.0676 | 1.0000 | 201% | 224 | **NO PASA** |
+| liquidity_sweep | MNQ | gmm | 911 | +0.0643 | +17.33 | 1.0000 | 1.0000 | +0.0533 | 1.0000 | 49% | 224 | **NO PASA** |
+| momentum_intradia | MNQ | ninguno | 1676 | -0.0168 | -21.99 | 1.0000 | 1.0000 | -0.0197 | 1.0000 | 7% | 56 | **NO PASA** |
+| opening_range_5m | MNQ | reglas | 1261 | -0.0141 | -23.34 | 1.0000 | 1.0000 | -0.0199 | 1.0000 | 111% | 224 | **NO PASA** |
+| opening_range_5m | MNQ | gmm | 1004 | +0.0215 | -14.39 | 1.0000 | 1.0000 | +0.0079 | 1.0000 | 62% | 224 | **NO PASA** |
+| vwap_target | MNQ | ninguno | 449 | -0.0288 | -4.31 | 1.0000 | 1.0000 | -0.0554 | 1.0000 | -361% | 224 | **NO PASA** |
 
-## 3. Calibración del pipeline (lo único medido hasta ahora)
+Fuente: `output\fase1_micro\veredictos.csv` · `matriz.csv` tiene la fila completa por escenario.
+
+## 3. Calibración del pipeline (Hermes probándose a sí mismo)
 
 | Prueba | Resultado | Lectura |
 |---|---|---|
-| Nulo con costos (60 corridas) | exp OOS −0.10 a −0.17R; 0 falsos positivos | sin edge se pierde lo que cuestan los costos |
-| Nulo sin costos (227 corridas) | FPR sin corregir 2.6%; motor 0%; V=12 0.4% (IC95% ≤2%) | la puerta no fabrica edges; el motor sesga ~−0.03R en contra (conservador) |
-| Costo implícito por trade | OR 0.07R · vwap 0.14R · sweep 0.16R | edge bruto < ~0.15R no sobrevive |
-| Control positivo, edge +0.20R neto, n≈735 | pasa 2/4 (motor) · 3/4 (V=12) | detecta, con potencia limitada |
-| Potencia analítica, n=700 | +0.10R: 4% · +0.20R: 52% (motor) / 20% · 83% (V=12) | la puerta actual sacrifica potencia |
-| Auditoría de lookahead | señales idénticas con y sin futuro | sin fuga de información |
+| Nulo sin costos (227 corridas) | FPR sin corregir 2.6%; motor 0.0%; V=12 0.4% | exp OOS media -0.038R: la puerta no fabrica edges |
+| Nulo con costos (56 corridas) | exp OOS media -0.122R; falsos positivos 0/56 | sin edge se pierde lo que cuestan los costos |
+| Control positivo drift 0.02 (4 semillas) | exp media -0.038R, n≈709, pasa 0/4 | potencia del pipeline |
+| Control positivo drift 0.04 (4 semillas) | exp media -0.020R, n≈711, pasa 0/4 | potencia del pipeline |
+| Control positivo drift 0.08 (4 semillas) | exp media +0.041R, n≈721, pasa 0/4 | potencia del pipeline |
+| Control positivo drift 0.15 (4 semillas) | exp media +0.195R, n≈735, pasa 2/4 | potencia del pipeline |
 
-Archivos: `output/calibracion/` (local). Scripts: `calibracion.py`,
-`control_positivo.py`, `potencia.py`.
+Archivos: `output/calibracion/`. Detalle en `state/edge-log.md` (C1–C5).
 
-## 4. Análisis por régimen y hora
+## 4. Análisis por régimen, hora y año (escenario base, OOS)
 
-Pendiente de datos reales. `fase1.py` genera `regimen_*.csv`, `hora_*.csv` (ET y
-hora Colombia) y `anio_*.csv` para cada celda en el escenario base.
+Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen aparecen una sola vez. Hora en ET; la columna COL es la hora Colombia modal (ET−1 en verano de EE. UU., igual en invierno).
 
-Dato de calibración que importa para interpretar: en sintético, **liquidity_sweep
-produce ~10–70 trades OOS en 5 años con el clasificador por reglas** (y ~230–290
-con GMM, que etiqueta más barras como rango). Es probable que no llegue a 200 con
-reglas aunque el efecto exista.
+### MES — micro
+
+**Por hora de entrada**
+
+| Hora ET | hora_col_moda | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
+|---|---|---|---|---|---|---|---|
+| 9 | 8 | -0.212 (901) | — | -0.147 (221) | — | — | -0.221 (342) |
+| 10 | 9 | -0.186 (965) | -0.126 (1292) | -0.144 (252) | — | -0.042 (1004) | -0.161 (427) |
+| 11 | 10 | -0.257 (574) | -0.230 (218) | -0.043 (150) | — | +0.020 (229) | -0.400 (257) |
+| 12 | 11 | +0.244 (9) | — | +0.907 (5) | — | — | +1.434 (6) |
+| 15 | 14 | — | — | — | -0.048 (1669) | — | — |
+
+**Por año**
+
+| Año | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
+|---|---|---|---|---|---|---|
+| 2019 | -0.537 (57) | -0.329 (32) | +0.166 (17) | +0.017 (39) | -0.457 (22) | -0.341 (123) |
+| 2020 | -0.227 (260) | -0.132 (219) | -0.214 (51) | -0.069 (241) | -0.008 (183) | -0.174 (39) |
+| 2021 | -0.268 (421) | -0.121 (204) | -0.165 (116) | -0.041 (246) | -0.022 (165) | -0.297 (310) |
+| 2022 | -0.008 (139) | -0.157 (252) | +0.410 (35) | -0.060 (246) | -0.030 (209) | — |
+| 2023 | -0.304 (581) | -0.154 (212) | -0.151 (113) | +0.019 (241) | -0.046 (171) | -0.190 (313) |
+| 2024 | -0.132 (507) | -0.236 (209) | -0.037 (110) | -0.069 (245) | -0.032 (171) | -0.175 (231) |
+| 2025 | -0.066 (271) | -0.053 (223) | -0.132 (105) | -0.059 (240) | -0.048 (182) | +0.128 (16) |
+| 2026 | -0.237 (213) | -0.097 (159) | -0.280 (81) | -0.077 (171) | +0.041 (130) | — |
+
+**Por régimen (etiqueta del clasificador al entrar)**
+
+| Régimen | vwap_reversion | vwap_reversion | opening_range | opening_range | liquidity_sweep | liquidity_sweep | momentum_intradia | opening_range_5m | opening_range_5m | vwap_target |
+|---|---|---|---|---|---|---|---|---|---|---|
+| expansion | — | — | -0.176 (802) | -0.176 (802) | — | — | +0.011 (229) | -0.052 (502) | -0.052 (502) | -0.142 (106) |
+| rango | -0.176 (2095) | -0.176 (2095) | — | — | -0.140 (446) | -0.140 (446) | -0.053 (1286) | — | — | -0.242 (690) |
+| tendencia | — | — | -0.152 (845) | -0.152 (845) | -0.210 (321) | -0.210 (321) | -0.093 (154) | +0.016 (609) | +0.016 (609) | -0.239 (236) |
+
+### MNQ — micro
+
+**Por hora de entrada**
+
+| Hora ET | hora_col_moda | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
+|---|---|---|---|---|---|---|---|
+| 9 | 8 | -0.050 (854) | — | +0.007 (206) | — | — | -0.051 (181) |
+| 10 | 9 | -0.088 (786) | -0.066 (1323) | -0.018 (232) | — | -0.014 (1035) | -0.106 (179) |
+| 11 | 10 | -0.037 (514) | -0.028 (204) | -0.176 (143) | — | -0.016 (226) | +0.165 (85) |
+| 12 | 11 | -0.223 (23) | — | -0.614 (6) | — | — | +0.304 (4) |
+| 15 | 14 | — | — | — | -0.017 (1676) | — | — |
+
+**Por año**
+
+| Año | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
+|---|---|---|---|---|---|---|
+| 2019 | -0.419 (116) | -0.212 (29) | +0.125 (19) | +0.084 (40) | -0.362 (24) | -0.095 (126) |
+| 2020 | -0.020 (213) | -0.153 (232) | +0.017 (52) | +0.009 (240) | -0.142 (198) | -0.527 (8) |
+| 2021 | -0.065 (383) | -0.047 (212) | -0.026 (99) | -0.054 (247) | +0.096 (179) | -0.315 (46) |
+| 2022 | -0.151 (145) | +0.026 (250) | +0.251 (13) | -0.004 (246) | +0.044 (219) | — |
+| 2023 | -0.107 (386) | -0.115 (215) | -0.176 (113) | -0.033 (243) | +0.018 (169) | +0.043 (159) |
+| 2024 | +0.021 (580) | +0.074 (213) | -0.010 (121) | -0.014 (246) | +0.041 (175) | -0.026 (95) |
+| 2025 | +0.069 (195) | -0.088 (212) | -0.117 (96) | +0.001 (241) | -0.050 (162) | +0.893 (15) |
+| 2026 | -0.132 (159) | -0.125 (164) | -0.045 (74) | -0.046 (173) | -0.072 (135) | — |
+
+**Por régimen (etiqueta del clasificador al entrar)**
+
+| Régimen | vwap_reversion | vwap_reversion | opening_range | opening_range | liquidity_sweep | liquidity_sweep | momentum_intradia | opening_range_5m | opening_range_5m | vwap_target |
+|---|---|---|---|---|---|---|---|---|---|---|
+| expansion | — | — | -0.112 (272) | -0.112 (272) | — | — | -0.018 (206) | -0.045 (149) | -0.045 (149) | -0.108 (72) |
+| rango | -0.078 (1784) | -0.078 (1784) | — | — | +0.029 (298) | +0.029 (298) | -0.011 (1308) | — | — | +0.021 (274) |
+| tendencia | — | — | -0.032 (1315) | -0.032 (1315) | +0.081 (613) | +0.081 (613) | -0.066 (162) | +0.033 (855) | +0.033 (855) | -0.106 (103) |
 
 ## 5. Supervivencia prop
 
-Pendiente de datos reales. El simulador quedó corregido en tres puntos:
-1. Ahora incluye el P&L no realizado dentro de cada trade. Es lo que de verdad
-   mata cuentas Apex por trailing intradía.
-2. Una evaluación aprobada antes de incumplir cuenta como aprobada.
-3. El bootstrap incluye los días sin operar. Antes, una estrategia que opera 1 de
-   cada 5 días "vivía" 5 veces más rápido en el simulador.
+**Micro**
 
-Métrica de decisión: `aprob_%` contra `muere_antes_%` por firma y por tamaño
-(1–10 contratos), 1000 trayectorias de 60 días hábiles, bootstrap por bloques de
-5 días. Solo se simula con ≥100 trades OOS.
+Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 1.000 trayectorias de 60 días hábiles, 1–10 contratos, tres firmas. Métrica de decisión: `aprob_%` (aprueba antes de incumplir) contra `muere_antes_%`. **Solo cuenta como decisión lo que pasó la puerta; el resto es informativo.**
 
-Recordatorio: las reglas en `config/propfirms.json` tienen campos con confianza
-media o baja. Hay que verificarlas en el help center antes de cualquier decisión
-con dinero.
+| Celda | Uso | Firma | Verificada | Contratos | Aprueba % | Muere antes % | Días medianos | P&L medio | P&L p10 |
+|---|---|---|---|---|---|---|---|---|---|
+| MNQ_gmm_base_liquidity_sweep | solo informativo | topstep_50k_combine ← | sí | 8 | 27.4 | 69.1 | 21 | 1,017 | -2,194 |
+| MNQ_gmm_base_liquidity_sweep | solo informativo | apex_50k_intraday | NO | 3 | 10.6 | 54.0 | 40 | 291 | -1,700 |
+| MNQ_gmm_base_liquidity_sweep | solo informativo | mffu_50k_rapid_eod | NO | 6 | 6.7 | 67.0 | 41 | 353 | -2,337 |
+| MNQ_gmm_base_opening_range_5m | solo informativo | topstep_50k_combine ← | sí | 10 | 28.2 | 70.8 | 13 | 1,987 | -2,150 |
+| MNQ_gmm_base_opening_range_5m | solo informativo | apex_50k_intraday | NO | 4 | 10.7 | 86.0 | 28 | -103 | -1,963 |
+| MNQ_gmm_base_opening_range_5m | solo informativo | mffu_50k_rapid_eod | NO | 6 | 11.5 | 77.9 | 30 | -256 | -2,488 |
+
+← = combinación firma/tamaño que maximiza la probabilidad de aprobar sin incumplir dentro de la celda. Tabla completa: `prop_sizing.csv`.
+
+Las reglas en `config/propfirms.json` con confianza ≠ alta están marcadas **NO verificadas** (columna *Verificada*). Antes de cualquier decisión con dinero hay que confirmarlas en el help center oficial (`references/verificacion-reglas.md`).
 
 ## 6. Limitaciones
 
-- Sin datos reales no hay veredicto. Todo lo de la sección 3 es sobre datos
-  sintéticos: valida la medición, no el mercado.
-- El nulo sintético no tiene colas gordas ni clustering de volatilidad, así que la
-  FPR en datos reales puede ser algo mayor.
-- Con barras de 1 minuto, el orden stop/objetivo dentro de una barra es
-  desconocido (se asume stop) y el MAE/MFE es una aproximación OHLC.
-- La serie continua por volumen no está ajustada por roll: afecta los niveles del
-  día previo en los días de roll (`validar` los lista).
-- Comisión fija de $1.24 RT por contrato; la de cada firma puede ser distinta.
-- Los cambios de motor v1.1/v1.2 están pendientes de tu aprobación
-  (`state/rules-changed.md`).
+- Barras de 1 minuto: el orden stop/objetivo dentro de la barra es desconocido (se asume stop) y MAE/MFE es aproximación OHLC. Sesgo conservador (~−0.03R medido en C2).
+- Serie continua por volumen sin ajuste de roll; se excluye el primer día RTH de cada contrato (`datos/VALIDACION.md`).
+- Slippage fijo por tick; en apertura y noticias el real puede ser mayor que el escenario de estrés.
+- Comisión fija $1.24 RT/contrato; la de cada firma puede diferir.
+- La muestra micro empieza en mayo de 2019 (MES/MNQ). ES/NQ desde 2010 NO se descargaron: el costo total (US$60.18) superaba el tope autorizado de US$25; se descargó solo MES+MNQ (US$19.12).
+- El clasificador GMM se ajusta por pliegue (120 días): sus etiquetas no son comparables entre pliegues.
+- Multiplicidad: p_corr castiga grilla × pliegues; con 5–7 años son V≈200–500 por celda y exige t≈3.6–3.8. Un edge real pequeño (+0.1R) rara vez pasa esta puerta (C5). Es una decisión de diseño pendiente de Esteban, no se cambia después de ver resultados.
 
 ## 7. Recomendación de siguiente paso
 
-**Paso inmediato (requiere tu decisión de dinero):**
-
-1. Abre una cuenta en Databento. Las cuentas nuevas reciben US$125 en créditos
-   gratuitos, que vencen a los 6 meses.
-2. Corre la vista previa (no gasta nada):
-   `python descargar_datos.py databento --simbolos ES NQ MES MNQ --desde 2010-06-07`
-3. Pégame el costo. Barras de 1 minuto de cuatro contratos son ~1 GB o menos;
-   debería caber dentro de los créditos, pero el número exacto lo da la
-   vista previa.
-4. Si apruebas: `--confirmar`, y luego `python fase1.py --mes datos/mes_1m.csv --mnq datos/mnq_1m.csv`.
-   Recomiendo correrlo **también** con ES/NQ desde 2010, para triplicar la muestra.
-
-**Decisión metodológica, antes de ver datos (solo tú puedes tomarla):**
-¿Mantener V = grilla × pliegues o pasar a V = 12 celdas? La evidencia está en
-`rules-changed.md`. Si no decides, se queda la actual (la más estricta). Lo que
-no se puede es cambiarla después de ver un "casi pasa".
-
-**Si ninguna familia pasa, las 3 hipótesis siguientes mejor fundamentadas**
-(diseñadas para atacar el problema de costo relativo y potencia):
-
-1. **Momentum intradía de la primera media hora → última media hora.** El retorno
-   de 09:30–10:00 ET predice el de 15:30–16:00. Está documentado en la literatura
-   para el S&P 500 (Gao, Han, Li y Zhou, *JFE* 2018). Es un trade por día con un
-   movimiento grande frente al costo, sin grilla (cero parámetros libres:
-   multiplicidad mínima). Con ES desde 2010 son ~4.000 días.
-2. **opening_range en barras de 5 minutos con stops más amplios (≥1 ATR de 5 min).**
-   Es la misma hipótesis económica, pero con costo/R ~2–3 veces menor. Hay que
-   pre-registrarla como hipótesis nueva, no como "variante" de la que falló.
-3. **Reversión al VWAP con objetivo = VWAP**, como dice la hipótesis original, en
-   lugar de rr fijo (hoy el código usa rr × stop). Solo en días de rango
-   clasificados con información del día previo (ATR diario bajo percentil 40),
-   para no depender del clasificador intradía.
+1. **No comprar ninguna evaluación.** La puerta de capital (`references/risk-rules.md`) no se cumple.
+2. Decisión metodológica pendiente de Esteban (antes de nuevas corridas): mantener V = grilla × pliegues o pasar a V = celdas (propuesta en `state/rules-changed.md`). La columna p_global muestra qué habría cambiado; adoptarla ahora, después de ver resultados, está prohibido por diseño.
+3. Hipótesis nuevas solo con argumento de edge bruto ≥ 0.25R o costo relativo menor (barras de 5–15 min, menos trades, stops más amplios). Pre-registrar en `state/edge-log.md` antes de correr.
+4. Si se quiere más muestra: historia larga ES/NQ (US$41) requiere nueva autorización de gasto.
 
 ---
 
-*Este reporte se reescribe completo cuando `fase1.py` corra sobre datos reales.
-Se habla en expectancy, distribuciones y probabilidad de supervivencia; no hay
-proyección de retornos.*
+*Generado por `hermes reporte`. Cada número sale de un archivo en `output/`. Se habla en expectancy, distribuciones y probabilidad de supervivencia; no hay proyección de retornos.*

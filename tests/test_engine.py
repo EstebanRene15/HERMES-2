@@ -1,11 +1,14 @@
 """Pruebas mínimas del motor (v1.1). Correr: python -m pytest -q tests  o  python tests/test_engine.py"""
 import sys
 from pathlib import Path
+
 import numpy as np
 import pandas as pd
+
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from core.engine import CostModel, Signal, backtest, metricas
-from core.prop_sim import MES
+from hermes.core.engine import CostModel, Signal, backtest, metricas
+from hermes.core.prop_sim import MES
+
 
 def _bars(rows, start="2025-03-03 15:55"):
     idx = pd.date_range(start, periods=len(rows), freq="1min", tz="America/New_York")
@@ -30,7 +33,6 @@ def test_gap_mas_alla_del_stop_llena_en_apertura():
     assert t.iloc[0]["salida"] == 98
 
 def test_no_hay_overnight():
-    rows = [(100,100,100,100)]*5 + [(105,105,105,105)]*3   # 15:55..16:02 cruza? usar dos días
     idx = list(pd.date_range("2025-03-03 15:57", periods=4, freq="1min", tz="America/New_York")) + \
           list(pd.date_range("2025-03-04 09:30", periods=4, freq="1min", tz="America/New_York"))
     b = pd.DataFrame([(100,100.1,99.9,100)]*4 + [(110,110,110,110)]*4,
@@ -45,7 +47,7 @@ def test_p_una_cola_con_media_negativa():
     assert m["p_1cola"] > 0.5
 
 def test_mae_mfe_y_diario():
-    from core.prop_sim import daily_from_trades
+    from hermes.core.prop_sim import daily_from_trades
     b = _bars([(100,100,100,100),(100,101.5,99.5,101),(101,102.2,100.8,102)])
     t = backtest(b, [Signal(0, 1, 99, 102, "x")], C, 1)
     assert t.iloc[0]["motivo"] == "target"
@@ -56,9 +58,9 @@ def test_mae_mfe_y_diario():
 
 def test_sin_lookahead_en_senales():
     """Las señales hasta la barra k no cambian si se borra el futuro."""
-    from core import data as D
-    from core.regime import regimen_reglas
-    from core.strategies import ESTRATEGIAS
+    from hermes.core import data as D
+    from hermes.core.regime import regimen_reglas
+    from hermes.core.strategies import ESTRATEGIAS
     full = D.añadir_indicadores(D.filtrar_rth(D.sintetico(n_dias=40, seed=3)))
     k = len(full) - 2000
     cort = D.añadir_indicadores(D.filtrar_rth(D.sintetico(n_dias=40, seed=3).iloc[:k]))
@@ -70,7 +72,7 @@ def test_sin_lookahead_en_senales():
         assert a == b, nombre
 
 def test_prop_aprobar_antes_de_morir_cuenta():
-    from core.prop_sim import PropRules, simulate
+    from hermes.core.prop_sim import PropRules, simulate
     r = PropRules.from_config("mffu_50k_rapid_eod")
     dias = [900, 800, 700, 650, -3000, -3000]          # aprueba día 4 con consistencia ok? 900/3050<0.5
     d = pd.DataFrame({"pnl": dias, "intraday_peak": [max(0, x) for x in dias],
@@ -79,7 +81,7 @@ def test_prop_aprobar_antes_de_morir_cuenta():
     assert not res.sobrevivio and res.dia_aprobacion == 4
 
 def test_apex_trailing_intradia_mata_con_ganancia_devuelta():
-    from core.prop_sim import PropRules, simulate
+    from hermes.core.prop_sim import PropRules, simulate
     r = PropRules.from_config("apex_50k_intraday")
     # sube 2400 no realizado y cierra el día en -200: el piso sube a 49.900 y el valle lo toca
     d = pd.DataFrame({"pnl": [-200.0], "intraday_peak": [2400.0], "intraday_low": [-200.0]})
@@ -90,4 +92,5 @@ def test_apex_trailing_intradia_mata_con_ganancia_devuelta():
 if __name__ == "__main__":
     for k, f in list(globals().items()):
         if k.startswith("test_"):
-            f(); print("ok", k)
+            f()
+            print("ok", k)

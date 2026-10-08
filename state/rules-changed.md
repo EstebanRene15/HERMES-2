@@ -57,6 +57,87 @@ Formato:
   `test_apex_trailing_intradia_mata_con_ganancia_devuelta` (9/9 pasan).
 - **Aprobado por:** pendiente de Esteban (cambio de motor)
 
+## 2026-10-08 — Decisión previa a resultados: la propuesta de multiplicidad NO se aplica
+- **Antes/Después:** sin cambio. La puerta sigue usando el p corregido del motor
+  (Šidák, V = combinaciones × pliegues por celda).
+- **Evidencia:** instrucción explícita de Esteban (2026-10-08) antes de correr
+  datos reales. El reporte muestra además `p_global_V{celdas}` (Bonferroni × celdas
+  de selección) solo como referencia; el veredicto lo da `p_corr`.
+- **Aprobado por:** Esteban
+
+## 2026-10-08 — Gasto autorizado y ejecutado: datos Databento
+- **Qué:** descarga ohlcv-1m, serie continua `.v.0`, MES y MNQ, 2010-06-07 → 2026-10-08
+  (Databento recorta a 2019-05-05, inicio de los micros). Costo US$19.12.
+- **Evidencia:** vista previa completa (MES+MNQ+ES+NQ) daba US$60.18 > tope de US$25.
+  Esteban autorizó en el chat "solo MES + MNQ ($19.11)". ES/NQ (historia larga) NO
+  se descargaron. Registro en `state/gastos.md`.
+- **Aprobado por:** Esteban
+
+## 2026-10-08 — Exclusión de días en los datos reales (datos/VALIDACION.md)
+- **Antes:** sin regla.
+- **Después:** se excluyen (1) días RTH con < 300 barras (cierres tempranos de
+  feriado, 65 por archivo), (2) el primer día RTH tras cada roll de la serie
+  continua (30 por archivo), (3) días marcados *degraded* por Databento (11).
+  Total: MES 102 días, MNQ 103 días de 1.917 (≈5%). Los huecos intradía NO se
+  excluyen (minutos sin operaciones o halts reales de marzo 2020).
+- **Evidencia:** `hermes validar` → `datos/VALIDACION.md`, `datos/exclusiones.json`.
+  Las exclusiones quedan en el manifiesto de cada corrida.
+- **Aprobado por:** Hermes (decisión de calidad de datos, registrada); Esteban puede revertirla.
+
+## 2026-10-08 — Motor v1.3: rendimiento y reproducibilidad, sin cambiar hipótesis ni puerta
+- **Antes:** señales por bucle en Python, backtest repetido por escenario de costo,
+  GMM reajustado por cada estrategia y escenario (6× por pliegue). Matriz de 5 años
+  sintéticos: ~17 min.
+- **Después:** (a) señales vectorizadas con numpy, **idénticas** a v1.2 (prueba de
+  regresión `tests/test_regresion_v12.py` contra copia literal del motor v1.2);
+  (b) el recorrido de precios se simula una vez en puntos y los costos se aplican
+  después (base y estrés comparten recorrido); (c) con clasificador por reglas o
+  sin régimen, las señales se calculan una vez sobre la serie completa y se
+  recortan por pliegue (diferencia respecto a v1.2: las primeras ≤5 barras del
+  primer día de cada ventana ahora ven las barras del día previo, como en el resto
+  de días; efecto de borde, ≤1 trade por pliegue, verificado en
+  `test_modo_global_equivale_a_recortar_por_pliegue`); (d) GMM ajustado una vez
+  por pliegue y compartido entre estrategias y escenarios, con caché Parquet;
+  (e) simulador prop sobre arrays (idéntico, probado); (f) manifiesto por corrida
+  (commit, hash de datos, parámetros, semillas, versiones); (g) configuración
+  única `config/hermes.toml`; (h) paquete `hermes` con CLI.
+  Matriz micro completa (20 celdas × 2 escenarios + prop): **192 s**.
+- **Evidencia:** 67 pruebas en verde (`verificar.ps1`), incluida la regresión exacta
+  v1.2→v1.3 en señales, trades, MAE/MFE y simulador prop.
+- **Aprobado por:** pendiente de Esteban (cambio de motor; no cambia reglas ni puerta)
+
+## 2026-10-08 — Estrategias de reemplazo H4–H6 y sus parámetros fijos
+- **Después:** `momentum_intradia` (sin grilla; stop = 1 rango de apertura),
+  `opening_range_5m` (grilla 4; buffer 0.1·ATR_5m, max_bars 120),
+  `vwap_target` (grilla 4; día de rango = ATR diario previo ≤ p40; |VWAP−entrada| ≥ 0.5·stop).
+  Las estrategias sin régimen se evalúan una vez por contrato (no por clasificador).
+- **Evidencia:** pre-registro en `state/edge-log.md` (2026-10-08) con criterio de
+  rechazo idéntico al de H1–H3. Los parámetros fijos son parte de la hipótesis.
+- **Aprobado por:** Esteban (PASO 5 del encargo)
+
+## 2026-10-08 — Reglas prop verificadas contra help centers oficiales (config/propfirms.json)
+- **Antes → Después (cambios con efecto en el simulador):**
+  - Topstep 50K: consistencia **50% → 55%** del objetivo (nuevo objetivo = mejor día / 0.55).
+    Fuente: help.topstep.com/en/articles/8284208. MLL $2.000 EOD con breach en vivo
+    incluyendo no realizado y lock en balance inicial: confirmado (8284204). DLL $1.000
+    opcional, pausa, no violación: confirmado (10490293, actualizado 2026-06-30).
+  - Apex 50K intradía: max loss **$2.500 → $2.000** (el $2.500 era legacy);
+    días mínimos en evaluación **7 → 0**; consistencia en evaluación: ninguna
+    (confirmado "Not Applied"); lock del umbral en evaluación **$50.100 → $53.000**
+    (Rithmic/WealthCharts; en Tradovate no se detiene; en la PA sí es $50.100).
+    Consistencia de retiro en PA: 50% (legacy 30%). Fuente:
+    apextraderfunding.com/help-center (páginas directas devolvieron 403; se usó el
+    contenido indexado del dominio oficial → confianza "alta" en reglas, "media" en lock).
+  - MFFU Rapid EOD 50K: sin cambios en reglas ($3.000 / $2.000 EOD / 30% solo en
+    evaluación / 4 días / sin DLL / sin activación): confirmado en
+    help.myfundedfutures.com/en/articles/16158363 (2026-08-24). Lock del piso en
+    +$100 (sim-funded): **$50.000 → $50.100**. Precio $157 único (terciaria, no verificado).
+- **Precios:** NO verificados en ninguna firma (cambian con promociones).
+- **Evidencia:** fuentes listadas campo `fuentes` de cada firma; `PropRules.verificada`
+  = todas las reglas (no costos) con confianza alta. Pruebas en `tests/test_prop_rules.py`.
+- **Aprobado por:** Hermes (verificación documental); decisiones con dinero siguen
+  requiriendo a Esteban y una re-verificación el día de la compra.
+
 ## 2026-10-07 — PROPUESTA (NO APLICADA): conteo de multiplicidad en la puerta
 - **Hoy:** p corregido = Šidák con V = combinaciones × pliegues (≈180–370 con 5
   años). Es lo que manda, y se mantiene para todos los veredictos de Fase 1.

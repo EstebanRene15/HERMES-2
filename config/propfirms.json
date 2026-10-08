@@ -1,9 +1,10 @@
 {
   "_meta": {
-    "verificado_el": "2026-09-07",
-    "verificado_por": "investigación web — NO verificado contra help center oficial",
-    "advertencia": "Las fuentes consultadas se CONTRADICEN en varios campos. Todo campo con confianza != 'alta' debe verificarse en el help center oficial de la firma ANTES de comprometer dinero. Ver verificacion-reglas.md",
-    "regla": "Si un campo cambia, actualizar 'verificado_el' y registrar el cambio en state/rules-changed.md"
+    "verificado_el": "2026-10-08",
+    "verificado_por": "Hermes, contra help centers oficiales (help.topstep.com, help.myfundedfutures.com, apextraderfunding.com/help-center vía resultados de búsqueda restringidos al dominio oficial: la página directa devolvió 403)",
+    "advertencia": "Todo campo con confianza != 'alta' debe confirmarse en el help center ANTES de comprometer dinero. Los precios cambian con promociones y NO están verificados. Ver references/verificacion-reglas.md y state/rules-changed.md (2026-10-08).",
+    "regla": "Si un campo cambia, actualizar 'verificado_el', la fuente y registrar el cambio en state/rules-changed.md",
+    "campos_que_cuentan_para_verificada": "todos los de 'confianza' salvo los que empiezan por 'costo'"
   },
 
   "topstep_50k_combine": {
@@ -12,53 +13,78 @@
     "profit_target": 3000,
     "max_loss_limit": 2000,
     "trail_mode": "eod_realtime_breach",
-    "_trail_nota": "El piso se mueve solo al cierre EOD, pero el incumplimiento se monitorea en tiempo real: si el equity (incluido no realizado) toca el piso vigente, la cuenta se liquida. Es un híbrido y es la razón por la que modelarlo mal sale caro.",
+    "_trail_nota": "El MLL ($48.000 inicial) sube con el balance de CIERRE y nunca baja; se monitorea en tiempo real incluyendo P&L no realizado: tocarlo intradía liquida. Se congela al llegar al balance inicial ($50.000).",
     "lock_at_balance": 52000,
     "lock_floor_at": 50000,
     "daily_loss_limit": 1000,
     "daily_loss_limit_opcional": true,
-    "_dll_nota": "Add-on opcional elegido en el checkout. Tocarlo pausa el día, NO es violación de regla.",
-    "consistency_pct": 0.50,
+    "_dll_nota": "Opcional en el Combine, se elige en el checkout y no se cambia después. Tocarlo cierra el día (pausa forzada), NO es violación.",
+    "consistency_pct": 0.55,
     "consistency_base": "profit_target",
     "consistency_efecto": "sube_target",
-    "_consistency_nota": "Mejor día <= 50% del objetivo. Excederlo NO reprueba: sube el objetivo a mejor_dia/0.50.",
+    "_consistency_nota": "Mejor día ≤ 55% del objetivo (línea dura, sin redondeo). Excederlo NO reprueba: nuevo objetivo = mejor_dia / 0.55 (ej. mejor día $1.800 → objetivo $3.273). Express Funded usa 40% sobre beneficio neto (otra etapa).",
     "min_winning_days": 0,
+    "min_trading_days": 0,
+    "max_minis": 5,
+    "max_micros": 50,
     "costo_mensual": 49,
     "costo_activacion": 149,
     "costo_total_1_mes": 198,
+    "fuentes": [
+      "https://help.topstep.com/en/articles/8284197 (Trading Combine Parameters)",
+      "https://help.topstep.com/en/articles/8284204-what-is-the-maximum-loss-limit",
+      "https://help.topstep.com/en/articles/10490293-daily-loss-limit-in-the-trading-combine-and-express-funded-account (actualizado 2026-06-30)",
+      "https://help.topstep.com/en/articles/8284208-consistency-at-topstep"
+    ],
     "confianza": {
-      "max_loss_limit": "media — una fuente dice 2000, otra 2500",
-      "trail_mode": "alta — múltiples fuentes coinciden en EOD con breach en tiempo real",
-      "consistency_pct": "media — 50% en Combine, 40% en XFA según una fuente",
-      "costos": "media — precios promocionales cambian seguido"
+      "profit_target": "alta — help center (parámetros 50K)",
+      "max_loss_limit": "alta — help center: $2.000, $48.000 inicial",
+      "trail_mode": "alta — help center: EOD con breach en tiempo real incluyendo no realizado",
+      "lock": "alta — help center: se congela al balance inicial",
+      "daily_loss_limit": "alta — help center: $1.000, opcional, pausa, no violación",
+      "consistency_pct": "alta — help center: 55% del objetivo, sube el objetivo",
+      "costos": "media — no verificado (precio en checkout; promociones frecuentes)"
     }
   },
 
   "apex_50k_intraday": {
-    "nombre": "Apex Trader Funding — 50K Full Eval (trail intradía)",
+    "nombre": "Apex Trader Funding — 50K Evaluación con trailing intradía",
     "account_size": 50000,
     "profit_target": 3000,
-    "max_loss_limit": 2500,
+    "max_loss_limit": 2000,
     "trail_mode": "intraday_peak",
-    "_trail_nota": "El umbral sigue el pico de equity NO REALIZADO en tiempo real. Ganancia abierta de $1.500 sube el umbral $1.500; si el trade vuelve a breakeven, perdiste $1.500 de colchón sin cerrar nada. Es el modo más estricto.",
+    "_trail_nota": "El umbral ($48.000 inicial) sigue el PICO de balance incluyendo ganancia NO realizada y nunca baja; tocarlo liquida y reprueba (se juzga al toque, no al fill). Ganancia abierta de $1.500 que se devuelve = $1.500 de colchón perdidos sin cerrar nada.",
     "lock_at_balance": null,
-    "lock_floor_at": 50100,
-    "_lock_nota": "El trail se detiene cuando el umbral llega a 50.100.",
+    "lock_floor_at": 53000,
+    "_lock_nota": "En evaluación (Rithmic/WealthCharts) el umbral deja de subir en $53.000 (cuando el pico llega a $55.000); en Tradovate no se detiene. Para aprobar da igual: el objetivo es $53.000. En la cuenta PA el umbral se congela en $50.100 (pico $52.100).",
     "daily_loss_limit": null,
     "consistency_pct": null,
     "consistency_payout_pct": 0.50,
     "consistency_base": "total_profit",
     "consistency_efecto": "bloquea_retiro",
-    "_consistency_nota": "CONTRADICCIÓN EN FUENTES: sin regla de consistencia durante la evaluación en el producto actual; 50% en solicitudes de retiro de Performance Account (30% en cuentas legacy). VERIFICAR.",
+    "_consistency_nota": "Sin regla de consistencia en la evaluación (producto actual). En la PA: ningún día ≥ 50% del beneficio desde el último retiro aprobado (las cuentas legacy, compradas antes de 2026-03-01, usan 30%). Primer retiro: 5 días con ≥ $200 cada uno (50K intradía).",
     "min_winning_days": 0,
-    "min_trading_days": 7,
+    "min_trading_days": 0,
+    "_dias_nota": "Sin mínimo de días en la evaluación actual (legacy exigía 7). En la PA: 5 días ≥ $200 para el primer retiro.",
+    "max_minis": 6,
+    "max_micros": 60,
     "costo_mensual": 85,
     "costo_promocional_tipico": 35,
-    "_costo_nota": "Apex corre promociones frecuentes de 80-85%. El plan intradía cuesta ~$100 menos que el EOD equivalente.",
+    "_costo_nota": "Apex corre promociones frecuentes de 80–85%. No verificado.",
+    "fuentes": [
+      "https://apextraderfunding.com/help-center/evaluation-accounts-ea/intraday-trailing-drawdown-evaluations/",
+      "https://apextraderfunding.com/help-center/intraday-trailing-drawdown-accounts/intraday-trailing-drawdown-explained/",
+      "https://apextraderfunding.com/help-center/intraday-trailing-drawdown-accounts/intraday-trailing-drawdown-payouts/",
+      "https://apextraderfunding.com/help-center/evaluation-accounts-ea/legacy-evaluation-rules/ (legacy: $2.500, 7 días, 30%)"
+    ],
     "confianza": {
-      "trail_mode": "alta",
-      "consistency": "BAJA — fuentes en conflicto directo",
-      "min_trading_days": "media"
+      "profit_target": "alta — help center",
+      "max_loss_limit": "alta — help center: $2.000 producto actual ($2.500 era legacy)",
+      "trail_mode": "alta — help center: pico incluyendo no realizado, nunca baja",
+      "lock": "media — $53.000 en Rithmic/WealthCharts; en Tradovate no se detiene (irrelevante para aprobar)",
+      "consistency": "alta — help center: 'Not Applied' en evaluación; 50% en PA para retiros",
+      "min_trading_days": "alta — help center: sin mínimo en evaluación",
+      "costos": "baja — no verificado"
     }
   },
 
@@ -68,22 +94,36 @@
     "profit_target": 3000,
     "max_loss_limit": 2000,
     "trail_mode": "eod_balance",
-    "_trail_nota": "Trailing EOD durante evaluación Y etapa fondeada simulada.",
+    "_trail_nota": "Trailing EOD durante evaluación y etapa sim-funded. Piso y evaluación al cierre.",
     "lock_at_balance": null,
-    "lock_floor_at": 50000,
+    "lock_floor_at": 50100,
+    "_lock_nota": "El artículo describe el lock en +$100 para la etapa sim-funded ('once your trailing Max Loss reaches $100, it locks there'); para la evaluación no lo explicita. Se modela igual (conservador: el piso no sube más allá).",
     "daily_loss_limit": null,
     "consistency_pct": 0.30,
     "consistency_base": "total_profit",
     "consistency_efecto": "bloquea_paso",
-    "_consistency_nota": "Mejor día <= 30% del profit total de evaluación. Con objetivo de $3.000, el mejor día no puede superar $900. Un mejor día de $1.200 exige $4.000 de profit total. NO aplica tras llegar a fondeo simulado.",
+    "_consistency_nota": "30% solo en evaluación: con objetivo de $3.000 el mejor día no puede superar $900; un mejor día de $1.200 exige $4.000 de beneficio total. NO aplica en sim-funded. La base (beneficio total) sale de los ejemplos, el artículo no la enuncia.",
     "min_winning_days": 0,
     "min_trading_days": 4,
+    "max_minis": 3,
+    "max_micros": 30,
+    "payout_buffer_funded": 2100,
     "costo_activacion": 0,
-    "_costo_nota": "Sin fee de activación. Producto lanzado agosto 2026 — poco historial.",
+    "costo_unico": 157,
+    "_costo_nota": "Pago único de $157 con 365 días de acceso y reset $157 (fuentes terciarias, ago-2026). Sin fee de activación (help center). Producto lanzado agosto 2026: poco historial.",
+    "fuentes": [
+      "https://help.myfundedfutures.com/en/articles/16158363-rapid-eod-50k-a-comprehensive-look (2026-08-24)",
+      "https://www.eltraderfinanciado.com/en/news/myfundedfutures/my-funded-futures-launches-rapid-eod-50k-august-2026 (precio, terciaria)"
+    ],
     "confianza": {
-      "trail_mode": "alta — reportado por Finance Magnates",
-      "consistency_pct": "alta — 30% confirmado con ejemplo numérico",
-      "costos": "baja — no verificado"
+      "profit_target": "alta — help center",
+      "max_loss_limit": "alta — help center: $2.000 EOD",
+      "trail_mode": "alta — help center: EOD en evaluación y sim-funded",
+      "lock": "media — lock +$100 descrito para sim-funded",
+      "consistency_pct": "alta — help center: 30%, solo evaluación",
+      "consistency_base": "media — inferida de los ejemplos",
+      "min_trading_days": "alta — help center: 4",
+      "costos": "media — $157 único según fuentes terciarias; activación $0 según help center"
     }
   }
 }

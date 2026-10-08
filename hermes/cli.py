@@ -1,0 +1,133 @@
+"""
+Hermes — hermes/cli.py
+CLI única:  hermes datos | validar | fase1 | calibrar | senal | reporte
+
+Hermes es una herramienta de investigación y apoyo a decisiones. No ejecuta
+órdenes ni se conecta a brokers (regla dura 1). Gastar créditos de Databento
+cuenta como compra y requiere --confirmar con un --tope autorizado (regla 2).
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+from . import __version__
+from .config import RAIZ, cfg
+from .log import configurar
+
+
+def _p_datos(sub):
+    p = sub.add_parser("datos", help="Vista previa de costo (gratis) o descarga de Databento (--confirmar)")
+    p.add_argument("--simbolos", nargs="+", default=["MES", "MNQ"])
+    p.add_argument("--desde", default="2010-06-07")
+    p.add_argument("--hasta", default=None)
+    p.add_argument("--confirmar", action="store_true", help="Descarga real. Gasta créditos. Requiere autorización.")
+    p.add_argument("--tope", type=float, default=None, help="Tope de gasto autorizado (USD). Aborta si se supera.")
+
+
+def _p_validar(sub):
+    p = sub.add_parser("validar", help="Valida archivos de barras y escribe datos/VALIDACION.md + exclusiones.json")
+    p.add_argument("archivos", nargs="+")
+    p.add_argument("--sin-escribir", action="store_true")
+    p.add_argument("--sin-databento", action="store_true", help="No consultar días degradados (no requiere key)")
+
+
+def _p_fase1(sub):
+    p = sub.add_parser("fase1", help="Matriz completa de Fase 1 (contratos × clasificadores × escenarios × estrategias)")
+    p.add_argument("--mes", required=True, help="Archivo valorado con specs de MES (mes_1m o es_1m)")
+    p.add_argument("--mnq", required=True, help="Archivo valorado con specs de MNQ (mnq_1m o nq_1m)")
+    p.add_argument("--out", default=str(RAIZ / "output" / "fase1"))
+    p.add_argument("--estrategias", nargs="+", default=None, help="Subconjunto (default: todas las de la config)")
+    p.add_argument("--contratos", type=int, default=None)
+    p.add_argument("--dias-is", type=int, default=None)
+    p.add_argument("--dias-oos", type=int, default=None)
+    p.add_argument("--paths", type=int, default=None)
+    p.add_argument("--horizonte", type=int, default=None)
+    p.add_argument("--seed", type=int, default=None)
+    p.add_argument("--rapido", action="store_true", help="Omite GMM (para pruebas)")
+    p.add_argument("--no-vigente", action="store_true", help="No apuntar output/vigente.json a esta corrida")
+    p.add_argument("--sin-cache", action="store_true")
+
+
+def _p_calibrar(sub):
+    p = sub.add_parser("calibrar", help="Pruebas del pipeline: nulo, control positivo, potencia")
+    p.add_argument("modo", choices=["nulo", "positivo", "potencia"])
+    p.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2])
+    p.add_argument("--dias", type=int, default=1300)
+    p.add_argument("--sin-costos", action="store_true")
+    p.add_argument("--drift", default="0.08,0.15", help="positivo: drift_mult separados por coma")
+    p.add_argument("--out", default=None)
+
+
+def _p_senal(sub):
+    p = sub.add_parser("senal", help="Señales operativas con sizing y estado de la puerta (NO ejecuta nada)")
+    p.add_argument("--csv", help="Archivo de barras (default: datos/<contrato>_1m.parquet)")
+    p.add_argument("--sintetico", action="store_true")
+    p.add_argument("--dias", type=int, default=60)
+    p.add_argument("--estrategia", default="opening_range")
+    p.add_argument("--contrato", default="MES")
+    p.add_argument("--clasif", default="reglas", choices=["reglas", "gmm", "ninguno"])
+    p.add_argument("--firma", default="apex_50k_intraday")
+    p.add_argument("--balance", type=float, default=50000)
+    p.add_argument("--piso", type=float, default=None)
+    p.add_argument("--pnl-dia", type=float, default=0.0)
+    p.add_argument("--ops-dia", type=int, default=0)
+    p.add_argument("--riesgo-max", type=float, default=150.0)
+    p.add_argument("--ultimas", type=int, default=1)
+    p.add_argument("--corrida", default=None, help="Carpeta de output con validaciones.json (default: la vigente)")
+    p.add_argument("--json", action="store_true")
+
+
+def _p_reporte(sub):
+    p = sub.add_parser("reporte", help="Genera REPORTE_FASE1.md desde output/ (cada número sale de un archivo)")
+    p.add_argument("--micro", default=None, help="Carpeta de la corrida micro (default: la vigente)")
+    p.add_argument("--largo", default=None, help="Carpeta de la corrida de historia larga (opcional)")
+    p.add_argument("--out", default=str(RAIZ / "REPORTE_FASE1.md"))
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(prog="hermes", description=__doc__,
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--version", action="version", version=f"hermes {__version__}")
+    ap.add_argument("--log", default=None, help="Archivo de log adicional")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    for f in (_p_datos, _p_validar, _p_fase1, _p_calibrar, _p_senal, _p_reporte):
+        f(sub)
+    a = ap.parse_args(argv)
+    configurar(archivo=Path(a.log) if a.log else None)
+    c = cfg()
+
+    try:
+        if a.cmd == "datos":
+            from .datos import descargar
+            return descargar(a.simbolos, a.desde, a.hasta, confirmar=a.confirmar, tope=a.tope)
+        if a.cmd == "validar":
+            from .datos import cmd_validar
+            return cmd_validar(a.archivos, escribir=not a.sin_escribir, consultar_databento=not a.sin_databento)
+        if a.cmd == "fase1":
+            from .fase1 import correr
+            correr({"MES": a.mes, "MNQ": a.mnq}, a.out, c, rapido=a.rapido, estrategias=a.estrategias,
+                   contratos=a.contratos, dias_is=a.dias_is, dias_oos=a.dias_oos, paths=a.paths,
+                   horizonte=a.horizonte, vigente=not a.no_vigente, usar_cache=not a.sin_cache,
+                   comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]), seed=a.seed)
+            return 0
+        if a.cmd == "calibrar":
+            from .calibracion import main_calibrar
+            return main_calibrar(a)
+        if a.cmd == "senal":
+            from .senal import main_senal
+            return main_senal(a)
+        if a.cmd == "reporte":
+            from .reporte import generar
+            generar(a.micro, a.largo, a.out)
+            return 0
+    except FileNotFoundError as e:
+        print(f"\n  ✗ {e}", file=sys.stderr)
+        return 3
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

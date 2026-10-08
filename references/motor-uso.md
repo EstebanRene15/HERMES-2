@@ -1,107 +1,61 @@
-# Hermes — sistema de investigación cuantitativa
+# Uso del motor — Hermes v1.0 (motor v1.3)
 
-Motor de backtesting, clasificación de régimen y simulación de reglas de prop
-firms para scalping en micro futuros CME.
+Referencia corta para usar el paquete desde Python o entender qué hace cada
+comando. La instalación y el flujo diario están en `README.md`.
+
+## Capas
 
 ```
-hermes/
-├── run_research.py          # pipeline completo de Fase 1
-├── verificacion-reglas.md   # protocolo de verificación + matriz de decisión
-├── config/propfirms.json    # reglas fechadas, con nivel de confianza por campo
-└── core/
-    ├── data.py              # carga, indicadores de sesión, generador sintético
-    ├── engine.py            # backtester, modelo de costos, métricas
-    ├── regime.py            # clasificador de régimen (reglas y GMM)
-    ├── strategies.py        # las tres familias de Fase 1
-    ├── walkforward.py       # walk-forward con corrección por búsqueda múltiple
-    └── prop_sim.py          # simulador de reglas prop
+hermes.core.data        cargar_csv · filtrar_rth · excluir_dias · añadir_indicadores · preparar (caché) · sintetico
+hermes.core.regime      regimen_reglas (causal, serie completa) · RegimeGMM (fit en IS, predict congelado)
+hermes.core.strategies  vwap_reversion · opening_range · liquidity_sweep · momentum_intradia · opening_range_5m · vwap_target
+hermes.core.engine      simular_salidas (puntos) · aplicar_costos · backtest · metricas · test_permutacion
+hermes.core.walkforward walk_forward · walk_forward_escenarios · RegimenPorPliegue · fechas_pliegues
+hermes.core.prop_sim    PropRules.from_config · simulate · montecarlo · daily_from_trades · sampler_bloques
+hermes.core.signal      Validacion · EstadoCuenta · PresupuestoRiesgo · escanear · SenalOperativa.tarjeta
 ```
 
-## Instalación
+## Ejemplo mínimo
 
-```bash
-pip install numpy pandas scipy scikit-learn
+```python
+from hermes.config import cfg
+from hermes.core import data as D
+from hermes.core.engine import CostModel
+from hermes.core.prop_sim import contratos_desde_config
+from hermes.core.walkforward import walk_forward_escenarios
+
+c = cfg()
+bars = D.preparar("datos/mes_1m.parquet", D.leer_exclusiones(c.ruta("exclusiones"), "datos/mes_1m.parquet"), c.ruta("cache"))
+mes = contratos_desde_config(c.contratos)["MES"]
+res = walk_forward_escenarios(bars, "opening_range", {"base": CostModel(mes, 0.5, 0.5), "estres": CostModel(mes, 1.0, 1.0)},
+                              contratos=4, dias_is=120, dias_oos=30, grilla=c.grilla("opening_range"))
+print(res["base"]["metricas"]["expectancy_R"], res["base"]["n_pruebas"])
 ```
 
-## Uso
+## Convenciones que no se negocian
 
-```bash
-# Verificar que el motor corre (datos sintéticos, NO valida estrategias)
-python run_research.py --sintetico --dias 400 --demo-prop
+- Señal al cierre de i, entrada en apertura de i+1. Stop primero si stop y objetivo
+  caen en la misma barra. Gap más allá del stop → fill en la apertura. Sin overnight.
+- `n_pruebas` = combinaciones × pliegues evaluados; va directo a Šidák (`p_corregido`).
+- Las estrategias en `SIN_REGIMEN` ignoran el clasificador y se evalúan una vez por contrato.
+- `RegimenPorPliegue` con GMM se comparte entre estrategias y escenarios del mismo
+  contrato; su caché Parquet lleva en el nombre el hash de datos, IS/OOS y la semilla.
+- Cambiar grillas, ventanas, puerta o costos = entrada en `state/rules-changed.md`.
 
-# Investigación real
-python run_research.py --csv datos/mes_1m.csv --contratos 4
+## Salidas de `hermes fase1`
 
-# Con clasificador GMM de régimen
-python run_research.py --csv datos/mes_1m.csv --gmm --contratos 4
-```
+| Archivo | Contenido |
+|---|---|
+| `matriz.csv` | una fila por contrato × clasif × escenario × estrategia (n, exp R/USD, PF, t, p_1cola, p_corr, variantes, degradación, params del último pliegue, puerta) |
+| `veredictos.csv` | por celda de selección: base + estrés, `p_global_V{n}`, PASA / NO PASA |
+| `prop_sizing.csv` | bootstrap prop por firma y tamaño para celdas con exp OOS > 0 (`uso` = decision / solo informativo) |
+| `trades_*.csv`, `pliegues_*.csv` | trades OOS y parámetros elegidos por pliegue |
+| `regimen_*.csv`, `hora_*.csv`, `anio_*.csv` | análisis del escenario base |
+| `validaciones.json` | lo que lee `hermes senal` |
+| `resumen.json`, `manifiesto.json` | totales, exclusiones, duración; commit, hash de datos, semillas |
 
-Opciones: `--contrato MES|MNQ|MGC`, `--slippage` (ticks por lado),
-`--dias-is` / `--dias-oos` (ventanas de walk-forward), `--seed`.
+## Calibración
 
-## Obtener datos reales
-
-El contenedor donde se construyó esto no tiene salida a proveedores de datos de
-mercado, así que este paso corre en tu máquina. Opciones, de mejor a peor para
-este uso:
-
-1. **Databento** — datos CME de calidad institucional, incluidos ticks. De pago,
-   pero suele haber créditos de prueba. Es la opción correcta si el proyecto va
-   en serio.
-2. **NinjaTrader** — licencia gratuita con simulador y descarga de datos
-   históricos intradía. Suficiente para empezar sin gastar.
-3. **Tradovate** — exportar desde una cuenta demo.
-4. **Interactive Brokers** — API con histórico de 1 minuto, requiere cuenta.
-
-El CSV necesita columnas `datetime, open, high, low, close, volume`. `cargar_csv`
-detecta variantes comunes del nombre de la columna de tiempo y convierte a
-America/New_York.
-
-**Cuánto histórico:** las estrategias de baja frecuencia como opening_range dan
-alrededor de una operación cada dos o tres días. Para llegar a 200 operaciones
-out-of-sample necesitas varios años de datos, no varios meses. Presupuestar de
-entrada 3 a 5 años de 1 minuto.
-
-## Cómo leer los resultados
-
-**Solo cuenta el out-of-sample.** La expectancy in-sample está contaminada por
-la selección de parámetros; aparece en el log únicamente para poder medir la
-degradación.
-
-**El p-valor corregido es el que manda.** Si se probaron 36 variantes, un
-p=0.0006 sin corregir se convierte en 0.0199 corregido. Con grillas más grandes
-la corrección castiga más, y por eso las grillas en `strategies.py` son
-deliberadamente pequeñas.
-
-**Degradación IS→OOS.** Algo de degradación es normal y sana. Degradación
-negativa grande (el OOS peor que cero cuando el IS era positivo) significa que
-el grid search estuvo ajustando ruido.
-
-**Puerta de Fase 1:** n_oos ≥ 200, expectancy > 0, p corregido < 0.05. El script
-la evalúa solo y dice PASA o NO PASA. Que ninguna estrategia pase es un
-resultado válido, no un fallo del sistema.
-
-## Supuestos del backtester
-
-Están documentados en `engine.py` y conviene tenerlos presentes al interpretar:
-
-- Señal al cierre de la barra i, entrada en la apertura de i+1. Sin esto hay
-  lookahead.
-- Si una barra toca stop y objetivo, se asume stop. Sin datos de tick no hay
-  forma de saber el orden real; el supuesto conservador es el correcto.
-- Una posición a la vez.
-- Costos siempre incluidos: comisión round-turn más slippage configurable a la
-  entrada y a la salida.
-
-El slippage por defecto es medio tick por lado. Para MES en horario líquido es
-razonable; en apertura o en noticias es optimista. Correr con `--slippage 1.0`
-como escenario de estrés — si la estrategia solo funciona con slippage bajo,
-no funciona.
-
-## Advertencia sobre datos sintéticos
-
-El generador de `data.py` produce estructura de sesión realista, pero no tiene
-microestructura real. Cualquier edge que aparezca corriendo `--sintetico` es
-artefacto del generador: el generador crea días de tendencia con drift, y una
-estrategia de ruptura naturalmente captura ese drift. Sirve para verificar que
-el motor calcula bien. Nada más.
+`hermes calibrar nulo|positivo|potencia` reproduce C1–C5 de `state/edge-log.md`.
+En sintético cualquier edge es artefacto del generador: solo sirve para medir la
+medición.

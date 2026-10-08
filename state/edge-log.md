@@ -437,3 +437,34 @@ tramo de exploración (≤ 2022-12-30), sin ningún retorno** (tabla en el dise�
 - **Lo que NO se hace:** correr H1–H6; mirar el tramo de confirmación antes del piloto;
   cambiar umbral/stop después de ver el piloto; añadir celdas.
 - **Veredicto:** pendiente (piloto).
+
+### RESULTADO Ronda 3 — etapa 1 (piloto de H11 en exploración, corrido 2026-10-08)
+
+- **Corrida:** `output/ronda3_piloto` (código en commit `57c6b49`, árbol limpio; hash de
+  datos y exclusiones en `manifiesto.json`). Comando exacto del pre-registro
+  (`--estrategias momentum_cierre --hasta 2022-12-30 --no-vigente`). 15 s.
+- **Tramo:** 2019-05-06 → 2022-12-30, 896 sesiones por contrato; primer OOS 2019-10-29.
+  **La confirmación 2023→ no se tocó.**
+- **Variantes:** 1 combinación × 25 pliegues × 2 celdas = **50** (base; el estrés no es
+  búsqueda). Total de variantes de la sesión: 50. Celdas de selección: 2.
+
+| Celda | n_oos | exp base R | exp base USD | t | p_1cola | p_corr | Sharpe/trade | exp estrés R | p_corr estrés | degr. IS→OOS | salidas | Criterio piloto |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| momentum_cierre / MES | 315 | −0.0031 | +6.48 | −0.10 | 0.54 | 1.000 | −0.006 | −0.0154 | 1.000 | +0.04 | fin_dia 297, stop 18 | **NO PASA** |
+| momentum_cierre / MNQ | 329 | +0.0046 | +18.53 | +0.19 | 0.42 | 1.000 | +0.011 | +0.0017 | 1.000 | −0.44 | fin_dia 320, stop 9 | **NO PASA** |
+
+- **Criterio pre-registrado:** expectancy base > 0 **y** Sharpe/trade ≥ 0.10 en al menos
+  un contrato. MNQ cumple el signo (+0.0046R) pero su Sharpe/trade es 0.011, diez veces
+  por debajo del umbral; MES es negativa. **H11 queda cribada en el piloto; la etapa 2
+  (confirmación) NO se corre.**
+- **Lectura:** con stops de 0.5 ATR_d casi todo sale por tiempo (94–97 %), así que el
+  resultado es el retorno crudo de la última media hora condicionado al movimiento del
+  día: win rate 48–49 %, expectancy ≈ 0 ± 0.01R (≈ +$6 a +$19 por trade sobre un riesgo
+  de $517–873). El efecto de Baltussen et al., si existe en 2019–2022 en micros, es
+  menor que 0.01 σ del trade: indistinguible de cero con n ≈ 320 y muy lejos del
+  Sharpe/trade ≈ 0.15 que exigiría la puerta. El costo no fue el problema (≈ 0.01–0.02R).
+- **Supervivencia prop (solo informativo; nada pasó):** `prop_sizing.csv`: mejor caso
+  Topstep 50K con 6 MNQ, 21.5 % de aprobar y 62 % de incumplir antes.
+- **Veredicto:** **NO PASA** (cribada en piloto). H11 cerrada: era la segunda y última
+  prueba de la familia "momentum de cierre" (H4 fue la primera). No habrá H13 de esa familia.
+- **Variantes acumuladas del proyecto:** 5.488 (H1–H6) + 199 pruebas (Fase 1b) + 50 (H11).

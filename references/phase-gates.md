@@ -4,13 +4,15 @@ Cada fase tiene un criterio de paso objetivo. No se avanza sin cumplirlo.
 El propósito de las puertas es que la decisión de arriesgar dinero la tome la
 evidencia y no el entusiasmo.
 
-**Fase actual: 1 — ronda completa con datos reales (2026-10-08): NINGUNA
-hipótesis (H1–H6) pasa la puerta; Fase 1b (mapa de anomalías con holdout, 199
-pruebas) no produjo candidatas; H7–H9 descartadas por diseño (overnight prohibido
-por las firmas, muestra insuficiente, evidencia débil). Hermes v1.1 entregado como
-herramienta de investigación con motor auditado (v1.4). El tramo de confirmación
-2023→2026 sigue intocable. Siguiente experimento con sentido: H8 (eventos) sobre
-ES/NQ 2010→, que requiere autorización de gasto (~US$41) todavía pendiente.**
+**Fase actual: 1 — tres rondas con datos reales (2026-10-08): NINGUNA hipótesis
+pasa la puerta. H1–H6 NO PASAN (20 celdas, 5.488 variantes); Fase 1b (199 pruebas)
+sin candidatas; H7–H9 descartadas por diseño; ronda 3: H8 (eventos CPI/NFP) y H12
+(clímax de volumen) cribadas por diseño tras una lectura fría independiente, H11
+(momentum de cierre, Baltussen et al.) cribada en su piloto pre-registrado sobre
+2019–2022 (Sharpe/trade 0.01 vs. 0.10 exigido; 50 variantes). El tramo de
+confirmación 2023→2026 sigue intocable. Recomendación vigente: NO comprar ES/NQ por
+H8. Hermes v1.2 entregado (motor v1.4 + tramos `--desde/--hasta` + guard del holdout).
+Siguiente paso propuesto (sin correr): ver sección "Qué sigue" al final.**
 
 ---
 
@@ -44,16 +46,38 @@ Hipótesis evaluadas con datos reales (micro, 2019-05 → 2026-10):
 4. Momentum primera → última media hora (H4) — NO PASA
 5. Opening range en 5 min con stops amplios (H5) — NO PASA
 6. Reversión con objetivo = VWAP en día de rango (H6) — NO PASA
+7. Momentum multi-día (H7) — descartada por diseño (overnight prohibido por las firmas)
+8. Continuación tras CPI/NFP 08:30 (H8) — cribada por diseño (≈ 11 eventos por IS <
+   `min_trades_is`; incorporación en 5–10 min según la literatura; potencia insuficiente
+   incluso con ES/NQ)
+9. CNN de velas (H9) — descartada (sin evidencia con costos)
+10. (sin usar)
+11. Momentum de cierre condicionado al movimiento del día (H11) — NO PASA en piloto
+    (`output/ronda3_piloto`: MES −0.003R, MNQ +0.005R, Sharpe/trade ≤ 0.01)
+12. Reversión tras clímax de volumen en 15 min (H12) — cribada por diseño (signo ambiguo,
+    sin evidencia intradía con costos, 4ª prueba de la familia reversión)
 
 **Puerta:** expectancy positiva neta de costos en walk-forward out-of-sample,
 con al menos 200 operaciones y p corregido < 0.05, en base y estrés. Reportar
 cuántas variantes se probaron — **5.488 en 20 celdas** (`output/fase1_micro`).
 
 Estado: **no superada**. El resultado válido es volver a Fase 1 con hipótesis
-nuevas pre-registradas. No es "pasemos igual con la mejor de las seis".
-Pendientes: historia larga ES/NQ (requiere nueva autorización de gasto, ~US$41);
-decisión de Esteban sobre el conteo de multiplicidad (no cambia esta ronda:
-p_global_V20 = 1 en todas las celdas).
+nuevas pre-registradas. No es "pasemos igual con la mejor".
+Pendientes: decisión de Esteban sobre el conteo de multiplicidad (sigue sin cambiar
+nada: ningún p sin corregir baja de 0.4); ES/NQ (US$41.07) solo si aparece una
+hipótesis diaria o de baja frecuencia que de verdad necesite 2010→, no por H8.
+
+**Qué sigue (propuesta, sin correr).** El catálogo intradía con base económica y
+n ≥ 200 en micros está agotado: tres familias de momentum/ruptura, dos de reversión,
+eventos y microestructura, todas ≤ 0 o sub-tick. Antes de otra hipótesis conviene
+una decisión de diseño de Esteban, en este orden: (1) adoptar o no V = celdas ANTES
+de cualquier corrida nueva (con V vigente, un edge realista de Sharpe/trade 0.08
+pasa ≈ 10 % de las veces); (2) correr un control positivo sintético al tamaño
+publicado (0.06–0.10) para medir la potencia real de la puerta sobre una estrategia
+de un trade/día (costo cero, sin tocar datos); (3) solo entonces, si alguna hipótesis
+nueva supera Sharpe/trade ≥ 0.15 argumentado o n ≥ 1.300, pre-registrarla. Lo que
+Hermes NO recomienda: volver a H1–H6 con otra grilla, ni "afinar" H11, ni comprar
+datos sin hipótesis que los necesite.
 
 ---
 

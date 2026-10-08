@@ -17,7 +17,11 @@ output/*
 !output/fase1_micro/
 !output/exploracion/
 !output/graficos/
+!output/ronda3_piloto/
+!output/graficos_ronda3/
 output/fase1_micro/trades_*.csv
+output/ronda3_piloto/trades_*.csv
+output/ronda3_piloto/*.log
 output/fase1_micro/*.log
 *.dbn
 *.dbn.zst

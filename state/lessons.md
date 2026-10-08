@@ -91,3 +91,35 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
     cada ventana de 120 días; sirve como filtro adaptativo, no para comparar
     "régimen tendencia" entre años. Si se quiere análisis por régimen comparable,
     usar el de reglas.
+
+## 2026-10-08 — Lecciones de la ronda 3 (cribado H8/H12, piloto H11)
+
+21. **Resuelto el costo, el cuello es la potencia.** Con stops de 0.5 ATR diario el costo
+    cae a 0.01–0.02R, pero V ≈ 25–30 pliegues exige t ≈ 2.9 y las anomalías intradía
+    publicadas en índices dan Sharpe/trade 0.06–0.10: P(pasar) ≈ 10–20 % aunque el efecto
+    exista. Una hipótesis nueva debe argumentar Sharpe/trade ≥ 0.15 **o** n ≥ 1.300, no
+    solo "edge bruto ≥ 0.25R" (lección 1, que era por costos de 1 minuto).
+22. **Lectura fría antes de escribir código.** H8 y H12 cayeron por literatura, muestra y
+    `min_trades_is` en una revisión de 5 minutos de un agente independiente; implementarlas
+    habría costado horas y dos celdas de multiplicidad sin posibilidad de pasar.
+23. **Piloto en el tramo quemado antes de gastar el holdout.** H11 se cribó con 50 variantes
+    sobre 2019–2022 (ya visto por la Fase 1b) sin tocar 2023→. Regla: toda hipótesis con
+    P(pasar) baja pasa primero por un piloto con criterio pre-registrado.
+24. **El walk-forward criba por frecuencia.** `min_trades_is = 30` con IS de 120 sesiones
+    exige ≥ 0.25 señales por sesión; CPI+NFP dan ≈ 11 por IS → ningún pliegue válido.
+    Cualquier hipótesis de eventos o baja frecuencia muere ahí antes que en la puerta:
+    contarlo como criterio de viabilidad (lección 3 ampliada).
+25. **Árbol de trabajo con CRLF e índice con LF.** Cualquier reescritura de archivo infla
+    el diff a archivo completo (2.000 líneas por 267 reales). Normalizar a LF antes de
+    revisar (`git ls-files --eol`); `verificar.ps1` no lo detecta.
+26. **El generador sintético pierde la barra 09:30 tras el cambio de horario** (suma días
+    en tiempo absoluto): ~1/3 de los días sintéticos de 2025 arrancan a las 10:30 y las
+    estrategias con máscara de minuto exacto (H4, H11) no operan ese día. En datos reales
+    el 100 % de los días abre a las 09:30. Arreglar el generador cambiaría C1–C5 (misma
+    semilla, distinta serie): deuda registrada, no corregida en esta versión.
+27. **Una estrategia sin señales rompía el walk-forward** (índice vacío sin tz). 117
+    pruebas en verde no lo cubrían porque todas las estrategias emiten señales. Corregido
+    con prueba (`test_walkforward_estrategia_sin_senales_no_rompe`).
+28. **Proceso:** el límite de sesión de la API cortó la voz externa de ingeniería; `/review`
+    y `/test-audit` se hicieron en línea (misma cabeza que escribió el código). Menos
+    independencia que en v1.1: la próxima auditoría externa del motor sigue pendiente.

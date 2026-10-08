@@ -1,0 +1,22 @@
+celda,pasa_puerta,uso,firma,firma_verificada,contratos,aprob_%,muere_antes_%,superv_%,dias_medianos,pnl_medio,pnl_p10
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,1,0.0,0.0,100.0,,105.85997999999995,-500.0599999999999
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,2,0.5,3.2,96.8,46.0,211.2576399999999,-1018.116
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,3,6.7,19.4,80.6,44.0,284.7693,-1655.5899999999997
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,4,14.5,35.5,64.5,37.0,416.41319999999985,-1867.2160000000001
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,6,21.5,62.2,36.7,31.0,222.14944000000006,-2065.756
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,8,21.3,70.9,26.9,25.0,177.98271999999986,-2218.048
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,topstep_50k_combine,True,10,20.7,74.3,23.6,22.0,324.85479999999995,-2224.22
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,1,0.0,0.0,100.0,,105.85997999999995,-500.0599999999999
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,2,0.5,3.9,96.1,46.0,211.64135999999993,-1036.5280000000002
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,3,6.7,25.2,74.6,44.0,277.827,-1615.2359999999996
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,4,13.2,47.5,50.2,36.0,313.38847999999984,-1758.8799999999999
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,6,9.5,84.6,11.4,30.0,186.69072000000008,-1947.5879999999997
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,8,4.2,94.8,2.3,23.5,195.39663999999993,-1998.9440000000002
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,apex_50k_intraday,False,10,1.2,98.6,0.5,21.5,226.86440000000005,-2108.3999999999996
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,1,0.0,0.0,100.0,,105.85997999999995,-500.0599999999999
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,2,0.5,2.1,97.9,46.0,212.5096399999999,-1001.284
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,3,4.7,14.0,86.0,43.0,300.2601,-1692.5819999999999
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,4,6.4,29.2,70.8,36.0,368.75991999999985,-2093.824
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,6,8.7,50.6,49.4,35.0,500.46960000000007,-2212.2599999999998
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,8,9.4,61.9,38.0,34.0,534.6883199999999,-2469.664
+MNQ_ninguno_base_momentum_cierre,False,solo informativo,mffu_50k_rapid_eod,False,10,9.2,66.6,33.3,34.0,660.8552000000001,-2637.44

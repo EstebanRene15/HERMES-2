@@ -1,8 +1,8 @@
-# REPORTE FASE 1 — Hermes v1.1.0
+# REPORTE FASE 1 — Hermes v1.2.0
 
-**Fecha:** 2026-10-08 14:27 ET (13:27 COL) · **Motor:** v1.4 · **Commit:** `013f8bd7e9` · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
+**Fecha:** 2026-10-08 18:36 ET (17:36 COL) · **Motor:** v1.4 · **Commit:** `013f8bd7e9` · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
 
-Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones)
+Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones) · ronda 3: `output\ronda3_piloto`
 
 ---
 
@@ -10,7 +10,7 @@ Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver
 
 - **Ninguna celda pasa la puerta de Fase 1.** Ninguna combinación estrategia × contrato × clasificador cumple n_oos ≥ 200, expectancy > 0 neta de costos y p corregido < 0.05 en base **y** estrés. Es un resultado válido y final para estas hipótesis: no se "pasa igual con la mejor".
 - Datos reales: MES 1815 días RTH (2019-05-06 → 2026-10-07, 102 días excluidos); MNQ 1814 días RTH (2019-05-06 → 2026-10-07, 103 días excluidos).
-- Se evaluaron **20 celdas de selección** y **5488 variantes** de backtest in-sample (grilla × pliegues, sumadas sobre todas las celdas; el estrés no cuenta como búsqueda). La corrección del motor (Šidák por celda) es la que manda; la columna p_global es la propuesta NO aplicada de `rules-changed.md`, mostrada solo como referencia.
+- Se evaluaron **22 celdas de selección** y **5538 variantes** de backtest in-sample (grilla × pliegues, sumadas sobre todas las celdas; el estrés no cuenta como búsqueda). La corrección del motor (Šidák por celda) es la que manda; la columna p_global es la propuesta NO aplicada de `rules-changed.md`, mostrada solo como referencia.
 - Mejor expectancy OOS base en micro: opening_range_5m/MNQ/gmm con +0.0051R (n=954, p_corr 1.0000, veredicto NO PASA).
 - Todas las señales de `hermes senal` para celdas que no pasaron salen **NO EJECUTABLES** (tamaño 0).
 
@@ -42,6 +42,19 @@ Puerta: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05 en base
 | vwap_target | MNQ | ninguno | 362 | -0.1076 | -15.30 | 1.0000 | 1.0000 | -0.1331 | 1.0000 | 1276% | 224 | **NO PASA** |
 
 Fuente: `output\fase1_micro\veredictos.csv` · `matriz.csv` tiene la fila completa por escenario.
+
+## 2c. Veredictos — ronda 3 (tramo recortado con --desde/--hasta; ver línea Tramo)
+
+Puerta: n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05 en base (0.5 tick/lado) **y** estrés (1.0 tick/lado). Comisión $1.24 RT/contrato, 4 contratos. Walk-forward IS 120 d / OOS 30 d rodante.
+
+Tramo: MES 2019-05-06 → 2022-12-30 (896 sesiones, primer OOS 2019-10-29); MNQ 2019-05-06 → 2022-12-30 (896 sesiones, primer OOS 2019-10-29). Estrategia pre-registrada en `state/edge-log.md` (piloto en exploración; la confirmación 2023→ solo se corre si el piloto pasa su criterio). H1–H6 no se repiten.
+
+| Estrategia | Contrato | Clasif. | n_oos | exp base (R) | exp base (USD) | p_corr base | p_global V2 base | exp estrés (R) | p_corr estrés | degr. IS→OOS | variantes | Veredicto |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| momentum_cierre | MES | ninguno | 315 | -0.0031 | +6.48 | 1.0000 | 1.0000 | -0.0154 | 1.0000 | 4% | 25 | **NO PASA** |
+| momentum_cierre | MNQ | ninguno | 329 | +0.0046 | +18.53 | 1.0000 | 1.0000 | +0.0017 | 1.0000 | -44% | 25 | **NO PASA** |
+
+Fuente: `output\ronda3_piloto\veredictos.csv` · `matriz.csv` tiene la fila completa por escenario.
 
 ## 3. Calibración del pipeline (Hermes probándose a sí mismo)
 
@@ -126,6 +139,56 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 | rango | -0.060 (1928) | -0.069 (2066) | — | — | -0.050 (485) | -0.035 (456) | -0.010 (1307) | — | — | -0.051 (212) |
 | tendencia | — | — | +0.014 (776) | -0.033 (690) | +0.050 (130) | +0.046 (348) | -0.067 (162) | +0.069 (643) | +0.039 (461) | -0.218 (88) |
 
+### MES — ronda 3
+
+**Por hora de entrada**
+
+| Hora ET | Hora COL | momentum_cierre |
+|---|---|---|
+| 15 | 14 | -0.003 (315) |
+
+**Por año**
+
+| Año | momentum_cierre |
+|---|---|
+| 2019 | -0.123 (12) |
+| 2020 | -0.017 (95) |
+| 2021 | -0.048 (102) |
+| 2022 | +0.066 (106) |
+
+**Por régimen (etiqueta del clasificador al entrar)**
+
+| Régimen | momentum_cierre (ninguno) |
+|---|---|
+| expansion | +0.089 (89) |
+| rango | -0.064 (187) |
+| tendencia | +0.077 (39) |
+
+### MNQ — ronda 3
+
+**Por hora de entrada**
+
+| Hora ET | Hora COL | momentum_cierre |
+|---|---|---|
+| 15 | 14 | +0.005 (329) |
+
+**Por año**
+
+| Año | momentum_cierre |
+|---|---|
+| 2019 | +0.091 (16) |
+| 2020 | -0.001 (90) |
+| 2021 | -0.047 (115) |
+| 2022 | +0.051 (108) |
+
+**Por régimen (etiqueta del clasificador al entrar)**
+
+| Régimen | momentum_cierre (ninguno) |
+|---|---|
+| expansion | +0.133 (73) |
+| rango | -0.048 (213) |
+| tendencia | +0.049 (43) |
+
 ## 4b. Fase 1b — mapa de anomalías (exploración con holdout)
 
 Tramo de exploración hasta 2022-12-30 (MES 896 días; MNQ 896 días); el tramo posterior queda intocable. **199 pruebas**, umbral pre-registrado |t| ≥ 3.5 y ≥ 1.0 tick neto: **0 candidatas**. Pre-registro y lectura en `state/edge-log.md`; gráficos en `output/graficos/`.
@@ -156,6 +219,18 @@ Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 
 | MNQ_gmm_base_opening_range_5m | solo informativo | topstep_50k_combine ← | sí | 8 | 20.5 | 78.0 | 14 | 78 | -2,208 |
 | MNQ_gmm_base_opening_range_5m | solo informativo | apex_50k_intraday | NO | 4 | 9.4 | 87.9 | 26 | -166 | -1,959 |
 | MNQ_gmm_base_opening_range_5m | solo informativo | mffu_50k_rapid_eod | NO | 6 | 8.3 | 81.9 | 27 | -594 | -2,733 |
+
+← = combinación firma/tamaño que maximiza la probabilidad de aprobar sin incumplir dentro de la celda. Tabla completa: `prop_sizing.csv`.
+
+**Ronda 3**
+
+Bootstrap por bloques de 5 días del P&L diario OOS (incluye días sin operar), 1.000 trayectorias de 60 días hábiles, 1–10 contratos, tres firmas. Métrica de decisión: `aprob_%` (aprueba antes de incumplir) contra `muere_antes_%`. **Solo cuenta como decisión lo que pasó la puerta; el resto es informativo.**
+
+| Celda | Uso | Firma | Verificada | Contratos | Aprueba % | Muere antes % | Días medianos | P&L medio | P&L p10 |
+|---|---|---|---|---|---|---|---|---|---|
+| MNQ_ninguno_base_momentum_cierre | solo informativo | topstep_50k_combine ← | sí | 6 | 21.5 | 62.2 | 31 | 222 | -2,066 |
+| MNQ_ninguno_base_momentum_cierre | solo informativo | apex_50k_intraday | NO | 4 | 13.2 | 47.5 | 36 | 313 | -1,759 |
+| MNQ_ninguno_base_momentum_cierre | solo informativo | mffu_50k_rapid_eod | NO | 8 | 9.4 | 61.9 | 34 | 535 | -2,470 |
 
 ← = combinación firma/tamaño que maximiza la probabilidad de aprobar sin incumplir dentro de la celda. Tabla completa: `prop_sizing.csv`.
 
@@ -219,6 +294,25 @@ v1.4 con fills conservadores). Los números citados están en `veredictos.csv`,
   de un round-turn. H7–H9 descartadas por diseño (overnight prohibido por las tres
   firmas; muestra insuficiente para eventos sin ES/NQ; sin evidencia con costos
   para patrones de velas).
+
+### Ronda 3 (2026-10-08): cribado de H8/H12 y piloto de H11
+
+- **Método:** `/office-hours` + `/plan-eng-review` con lectura fría independiente
+  (`docs/designs/hipotesis-h8-h11-h12.md`). De tres candidatas, dos se cribaron sin
+  tocar datos: H8 (eventos CPI/NFP) porque la literatura muestra incorporación en
+  5–10 min, porque ≈ 11 eventos por IS quedan bajo `min_trades_is = 30` (ningún pliegue
+  válido ni con ES/NQ) y porque la potencia no alcanza; H12 (clímax de volumen) por signo
+  ambiguo y sin evidencia intradía con costos. **Recomendación: no comprar ES/NQ por H8.**
+- **H11 (`momentum_cierre`, Baltussen et al. 2021):** piloto pre-registrado sobre
+  2019–2022 (tramo ya visto por la Fase 1b), 50 variantes, criterio Sharpe/trade ≥ 0.10.
+  Resultado: MES −0.003R (n 315), MNQ +0.005R (n 329), Sharpe/trade −0.006 / +0.011.
+  Cribada; la confirmación 2023→ no se tocó. Con stops de 0.5 ATR diario el 94–97 % de
+  las salidas son por tiempo: la última media hora, condicionada a un día de movimiento
+  ≥ 0.5 ATR, es una moneda al aire (win rate 48–49 %).
+- **Lo que cambia la lectura del proyecto:** resuelto el costo relativo (0.01–0.02R), el
+  límite es la potencia de la puerta con V = pliegues: un edge del tamaño publicado
+  (Sharpe/trade 0.06–0.10) pasaría ≈ 10–20 % de las veces. Es una decisión de diseño de
+  Esteban (multiplicidad), no un problema que se arregle con más hipótesis.
 
 ---
 

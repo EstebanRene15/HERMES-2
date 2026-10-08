@@ -1,5 +1,34 @@
 # CHANGELOG — Hermes
 
+## v1.2.0 — 2026-10-08
+
+### Ronda 3 de Fase 1 — cribado de H8/H12 y piloto de H11 (ninguna pasa)
+- Método gstack: `/office-hours` → `/plan-eng-review` con lectura fría independiente
+  (`docs/designs/hipotesis-h8-h11-h12.md`), pre-registro en `state/edge-log.md` antes de
+  tocar datos, `/review` + `/test-audit` en línea, `/retro`.
+- **H8** (continuación tras CPI/NFP 08:30; candidata obligatoria): cribada por diseño.
+  Calendario BLS 2010→2026 en `references/eventos_cpi_nfp_2010_2026.json` (89 eventos en
+  confirmación, 390 desde 2010; ≈ 11 por IS < `min_trades_is`). Recomendación: no comprar
+  ES/NQ (vista previa US$41.07) por esta hipótesis.
+- **H12** (reversión tras clímax de volumen 15 min): cribada por diseño (signo ambiguo).
+- **H11** `momentum_cierre` (Baltussen, Da, Lammers y Martens 2021; Cheng y Madhavan 2009):
+  implementada, pre-registrada en dos etapas y **cribada en el piloto** sobre 2019–2022
+  (`output/ronda3_piloto`: MES −0.003R n 315, MNQ +0.005R n 329, Sharpe/trade ≤ 0.01,
+  50 variantes). La confirmación 2023→ sigue intocable.
+
+### Motor y herramienta
+- `hermes fase1 --desde D --hasta H`: recorte por sesiones con IS de calentamiento para
+  que el primer OOS empiece exactamente en D; manifiesto con `tramo`.
+- `requiere_tramo = true` en la config: una estrategia de ronda 3 no corre sin tramo
+  (excluida del default con aviso; por nombre, error). Protege el holdout.
+- Indicador `atr_dia_prev` en puntos (`VERSION_INDICADORES` 5).
+- `hermes reporte --ronda3 <carpeta>`: tercera corrida en el reporte (sección 2c).
+- Corrección: una estrategia sin señales en toda la serie rompía el walk-forward (índice
+  vacío sin zona horaria). Sin efecto en resultados previos.
+- Suite 117 → 130 pruebas (`tests/test_ronda3.py`); ruff limpio; cobertura 91 %.
+- Documentado: árbol con CRLF e índice LF (lección 25), generador sintético y cambio de
+  horario (lección 26, deuda), `gstack-review-log` rechaza el JSON en esta máquina.
+
 ## v1.1.0 — 2026-10-08
 
 ### Fase 1b — mapa de anomalías con holdout

@@ -37,3 +37,22 @@ v1.4 con fills conservadores). Los números citados están en `veredictos.csv`,
   de un round-turn. H7–H9 descartadas por diseño (overnight prohibido por las tres
   firmas; muestra insuficiente para eventos sin ES/NQ; sin evidencia con costos
   para patrones de velas).
+
+### Ronda 3 (2026-10-08): cribado de H8/H12 y piloto de H11
+
+- **Método:** `/office-hours` + `/plan-eng-review` con lectura fría independiente
+  (`docs/designs/hipotesis-h8-h11-h12.md`). De tres candidatas, dos se cribaron sin
+  tocar datos: H8 (eventos CPI/NFP) porque la literatura muestra incorporación en
+  5–10 min, porque ≈ 11 eventos por IS quedan bajo `min_trades_is = 30` (ningún pliegue
+  válido ni con ES/NQ) y porque la potencia no alcanza; H12 (clímax de volumen) por signo
+  ambiguo y sin evidencia intradía con costos. **Recomendación: no comprar ES/NQ por H8.**
+- **H11 (`momentum_cierre`, Baltussen et al. 2021):** piloto pre-registrado sobre
+  2019–2022 (tramo ya visto por la Fase 1b), 50 variantes, criterio Sharpe/trade ≥ 0.10.
+  Resultado: MES −0.003R (n 315), MNQ +0.005R (n 329), Sharpe/trade −0.006 / +0.011.
+  Cribada; la confirmación 2023→ no se tocó. Con stops de 0.5 ATR diario el 94–97 % de
+  las salidas son por tiempo: la última media hora, condicionada a un día de movimiento
+  ≥ 0.5 ATR, es una moneda al aire (win rate 48–49 %).
+- **Lo que cambia la lectura del proyecto:** resuelto el costo relativo (0.01–0.02R), el
+  límite es la potencia de la puerta con V = pliegues: un edge del tamaño publicado
+  (Sharpe/trade 0.06–0.10) pasaría ≈ 10–20 % de las veces. Es una decisión de diseño de
+  Esteban (multiplicidad), no un problema que se arregle con más hipótesis.

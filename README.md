@@ -67,7 +67,7 @@ hermes explorar --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --hasta 20
 hermes analizar --exploracion output/exploracion --out output/graficos
 
 # 4. Reporte (cada número sale de output/)
-hermes reporte --micro output/fase1_micro --confirmacion output/ronda3_confirmacion
+hermes reporte --micro output/fase1_micro --ronda3 output/ronda3_piloto
 
 # 5. Señales de hoy (NO EJECUTABLE si la celda no pasó la puerta)
 hermes senal --contrato MES --estrategia opening_range --clasif reglas --firma mffu_50k_rapid_eod --balance 50000

@@ -197,10 +197,10 @@ def test_fase1_desde_end_to_end_y_reporte_confirmacion(tmp_path, monkeypatch):
     assert str(pl.oos_desde.iloc[0]) == desde
     tr = pd.read_csv(out / "trades_MES_ninguno_base_momentum_cierre.csv")
     assert (pd.to_datetime(tr.entry_time, utc=True).dt.tz_convert("America/New_York").dt.date >= fechas[50]).all()
-    rep = generar(out, None, tmp_path / "REPORTE.md", confirmacion=out)
+    rep = generar(out, None, tmp_path / "REPORTE.md", ronda3=out)
     txt = rep.read_text(encoding="utf-8")
-    assert "## 2c. Veredictos — confirmación" in txt and f"primer OOS {desde}" in txt
-    assert "### MES — confirmación" in txt and "**Confirmación**" in txt
+    assert "## 2c. Veredictos — ronda 3" in txt and f"primer OOS {desde}" in txt
+    assert "### MES — ronda 3" in txt and "**Ronda 3**" in txt
 
 
 def test_requiere_tramo_protege_el_holdout(tmp_path, monkeypatch):

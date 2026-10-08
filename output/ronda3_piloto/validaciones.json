@@ -1,0 +1,34 @@
+{
+  "MES_ninguno_momentum_cierre": {
+    "contrato": "MES",
+    "clasif": "ninguno",
+    "estrategia": "momentum_cierre",
+    "n": 315,
+    "expectancy_R": -0.003143952306973337,
+    "p_corregido": 0.9999999966086028,
+    "exp_R_estres": -0.015438892247903463,
+    "p_corr_estres": 0.9999999999998815,
+    "veredicto": "NO PASA",
+    "params": {
+      "umbral_atr": 0.5,
+      "stop_atr": 0.5
+    },
+    "corrida": "output\\ronda3_piloto"
+  },
+  "MNQ_ninguno_momentum_cierre": {
+    "contrato": "MNQ",
+    "clasif": "ninguno",
+    "estrategia": "momentum_cierre",
+    "n": 329,
+    "expectancy_R": 0.004584588630192471,
+    "p_corregido": 0.9999990026722471,
+    "exp_R_estres": 0.0016899084271590793,
+    "p_corr_estres": 0.9999998840282464,
+    "veredicto": "NO PASA",
+    "params": {
+      "umbral_atr": 0.5,
+      "stop_atr": 0.5
+    },
+    "corrida": "output\\ronda3_piloto"
+  }
+}

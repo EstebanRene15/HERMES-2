@@ -2,11 +2,11 @@
   "hermes": "1.0.0",
   "motor": "1.3",
   "comando": "hermes --log output/fase1_micro/corrida.log fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --out output/fase1_micro",
-  "fecha_et": "2026-10-08T12:09:26-04:00",
-  "fecha_col": "2026-10-08T11:09:26-05:00",
+  "fecha_et": "2026-10-08T12:13:41-04:00",
+  "fecha_col": "2026-10-08T11:13:41-05:00",
   "git": {
-    "commit": "460d8c02afc9b12c116e46bbf57ddf8e15199c0e",
-    "sucio": true,
+    "commit": "b94e4491005d918272d376bd8430d1966a4ecc93",
+    "sucio": false,
     "rama": "main"
   },
   "python": "3.12.15",

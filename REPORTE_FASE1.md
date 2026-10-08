@@ -1,6 +1,6 @@
 # REPORTE FASE 1 — Hermes v1.0.0
 
-**Fecha:** 2026-10-08 12:09 ET (11:09 COL) · **Motor:** v1.3 · **Commit:** `460d8c02af` (árbol sucio) · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
+**Fecha:** 2026-10-08 12:13 ET (11:13 COL) · **Motor:** v1.3 · **Commit:** `b94e449100` · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
 
 Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones)
 

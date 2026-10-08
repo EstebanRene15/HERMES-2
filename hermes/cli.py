@@ -104,7 +104,7 @@ def _p_reporte(sub):
     p = sub.add_parser("reporte", help="Genera REPORTE_FASE1.md desde output/ (cada número sale de un archivo)")
     p.add_argument("--micro", default=None, help="Carpeta de la corrida micro (default: la vigente)")
     p.add_argument("--largo", default=None, help="Carpeta de la corrida de historia larga (opcional)")
-    p.add_argument("--ronda3", default=None, help="Carpeta de una corrida de la ronda 3 con tramo (piloto o confirmación, opcional)")
+    p.add_argument("--tramo", nargs="+", default=None, help="Carpetas de corridas con tramo (pilotos/confirmaciones de rondas ≥ 3, opcional)")
     p.add_argument("--out", default=str(RAIZ / "REPORTE_FASE1.md"))
 
 
@@ -176,7 +176,7 @@ def main(argv: list[str] | None = None) -> int:
             return main_senal(a)
         if a.cmd == "reporte":
             from .reporte import generar
-            generar(a.micro, a.largo, a.out, ronda3=a.ronda3)
+            generar(a.micro, a.largo, a.out, tramos=a.tramo)
             return 0
     except FileNotFoundError as e:
         print(f"\n  ✗ {e}", file=sys.stderr)

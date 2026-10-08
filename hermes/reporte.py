@@ -146,14 +146,16 @@ def _calibracion() -> list[str]:
     return ["| Prueba | Resultado | Lectura |", "|---|---|---|"] + L
 
 
-TITULOS = {"micro": "micro (MES/MNQ reales)", "largo": "historia larga (ES/NQ valorados como MES/MNQ)",
-           "ronda3": "ronda 3 (tramo recortado con --desde/--hasta; ver línea Tramo)"}
-LETRA = {"micro": "a", "largo": "b", "ronda3": "c"}
-CORTO = {"micro": "micro", "largo": "historia larga", "ronda3": "ronda 3"}
+TITULOS = {"micro": "micro (MES/MNQ reales)", "largo": "historia larga (ES/NQ valorados como MES/MNQ)"}
+CORTO = {"micro": "micro", "largo": "historia larga"}
+
+
+def _letra(i: int) -> str:
+    return chr(ord("a") + i)
 
 
 def generar(micro: str | Path | None = None, largo: str | Path | None = None, out: str | Path | None = None,
-            ronda3: str | Path | None = None) -> Path:
+            tramos: list[str | Path] | None = None) -> Path:
     c = cfg()
     min_n = int(c.puerta["min_n_oos"])
     carpeta_micro = Path(micro) if micro else corrida_vigente()
@@ -162,8 +164,13 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
     corridas = {"micro": _carga(carpeta_micro)}
     if largo and Path(largo).exists() and (Path(largo) / "veredictos.csv").exists():
         corridas["largo"] = _carga(Path(largo))
-    if ronda3 and Path(ronda3).exists() and (Path(ronda3) / "veredictos.csv").exists():
-        corridas["ronda3"] = _carga(Path(ronda3))
+    # corridas con tramo (--desde/--hasta): pilotos o confirmaciones de rondas ≥ 3
+    for t in (tramos or []):
+        if Path(t).exists() and (Path(t) / "veredictos.csv").exists():
+            nombre = Path(t).name
+            corridas[nombre] = _carga(Path(t))
+            TITULOS[nombre] = f"corrida con tramo `{nombre}` (--desde/--hasta; ver línea Tramo)"
+            CORTO[nombre] = nombre
 
     ahora = datetime.now(tz=ZoneInfo("America/New_York"))
     ver_m = corridas["micro"]["ver"]
@@ -180,7 +187,7 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
          f"{' (árbol sucio)' if git.get('sucio') else ''} · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**", "",
          f"Corrida micro: `{carpeta_micro}`" + (f" · historia larga: `{corridas['largo']['carpeta']}`" if "largo" in corridas else
                                                  " · historia larga ES/NQ: **no corrida** (ver limitaciones)")
-         + (f" · ronda 3: `{corridas['ronda3']['carpeta']}`" if "ronda3" in corridas else ""),
+         + "".join(f" · tramo: `{d['carpeta']}`" for k, d in corridas.items() if k not in ("micro", "largo")),
          "", "---", "", "## 1. Resumen ejecutivo", ""]
     if len(pasan):
         L.append(f"- **{len(pasan)} celda(s) pasan la puerta de Fase 1** (base y estrés): " +
@@ -201,13 +208,13 @@ def generar(micro: str | Path | None = None, largo: str | Path | None = None, ou
           f"veredicto {mejor.veredicto}).",
           "- Todas las señales de `hermes senal` para celdas que no pasaron salen **NO EJECUTABLES** (tamaño 0).", ""]
 
-    for nombre, d in corridas.items():
+    for i, (nombre, d) in enumerate(corridas.items()):
         titulo = TITULOS[nombre]
-        L += [f"## 2{LETRA[nombre]}. Veredictos — {titulo}", "",
+        L += [f"## 2{_letra(i)}. Veredictos — {titulo}", "",
               f"Puerta: n_oos ≥ {min_n}, expectancy > 0 neta de costos, p corregido < {c.puerta['max_p']} en base "
               f"({c.costos['slippage_base']} tick/lado) **y** estrés ({c.costos['slippage_estres']} tick/lado). "
               "Comisión $1.24 RT/contrato, 4 contratos. Walk-forward IS 120 d / OOS 30 d rodante.", ""]
-        if nombre == "ronda3":
+        if nombre not in ("micro", "largo"):
             tr = {k[6:]: v for k, v in d["resumen"].items() if k.startswith("tramo_")}
             L += ["Tramo: " + "; ".join(f"{k} {v.get('primera_sesion')} → {v.get('ultima_sesion')} ({v.get('sesiones')} sesiones, "
                                            f"primer OOS {v.get('oos_desde_efectivo')})" for k, v in tr.items())

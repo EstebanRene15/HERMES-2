@@ -468,3 +468,77 @@ tramo de exploración (≤ 2022-12-30), sin ningún retorno** (tabla en el dise�
 - **Veredicto:** **NO PASA** (cribada en piloto). H11 cerrada: era la segunda y última
   prueba de la familia "momentum de cierre" (H4 fue la primera). No habrá H13 de esa familia.
 - **Variantes acumuladas del proyecto:** 5.488 (H1–H6) + 199 pruebas (Fase 1b) + 50 (H11).
+
+---
+
+## 2026-10-08 — Ronda 4: PRE-REGISTRO de H13 y H14 con RR fijo 1:3 (escrito ANTES de tocar datos reales)
+
+**Origen.** Esteban (en el chat, tras el cierre de v1.2.0): "estoy buscando estrategias donde
+pueda buscar un rr promedio 1:3, sigue modelando". Gasto cero. Mismo método: pre-registro,
+piloto en exploración, confirmación solo si el piloto pasa.
+
+**Lo que el RR 1:3 implica (declarado antes de correr).** Un objetivo de 3R con stop de 1R no
+crea edge: cambia la forma del pago. En un paseo aleatorio P(tocar +3R antes que −1R) = 25 %;
+con costo c por trade el punto de equilibrio es w* = (1 + c)/4 ≈ 28 % con c = 0.1R. H2 y H3
+ya incluían rr = 3.0 en su grilla y perdieron; la exploración mide continuación ≈ 0 a 15–60
+min. Por eso las dos hipótesis de esta ronda no apuestan a "momentum" genérico sino a dos
+estructuras con stop natural pequeño y mecanismo propio: compresión → expansión, y soporte
+de ejecución institucional en el VWAP. Prior honesto: bajo. Costo relativo: stops de 3–8 pts
+MES → 0.08–0.2R (más alto que en la ronda 3; el 3R lo compensa solo si w > 28–30 %).
+
+**Lo que se midió antes de esta entrada (solo conteos, tramo de exploración ≤ 2022-12-30):**
+inside bars de 15 min entre 10:00 y 14:29: MES 2.67/día (rango medio 6.1 pts; ATR diario
+medio 49.2), MNQ 2.24/día (26.5 pts; ATR_d 207). Primer regreso al VWAP tras extensión de 2σ:
+≈ 0.83 por lado y día en ambos. ATR de 5 min medio: MES 5.6, MNQ 22.9.
+
+### H13 — `compresion_15m` (inside bar de 15 min → ruptura, objetivo 3R)
+- **Hipótesis:** tras un bloque de 15 min contenido dentro del rango del bloque anterior
+  (compresión), la primera ruptura del rango comprimido durante el bloque siguiente recorre
+  3× el riesgo antes de volver al extremo opuesto. Mecanismo: agrupamiento de volatilidad
+  (compresión precede expansión; Crabel 1990, NR4/NR7) con dirección dada por el primer
+  cierre fuera del rango.
+- **Regla exacta:** bloques de 15 min desde 09:30 (k = 0, 1, …). Bloque k es "inside" si
+  hi_k ≤ hi_{k−1} y lo_k ≥ lo_{k−1} (mismo día) y (hi_k − lo_k) ≥ 0.5 × ATR_5m (evita rangos
+  de 1–2 ticks). Setup válido solo durante el bloque k+1, con k ∈ [2, 19] (señales entre
+  10:00 y 14:44 ET). Señal larga: primera barra de 1 min del bloque k+1 con close > hi_k;
+  corta: close < lo_k. Una señal por setup; si una barra cumple ambas, no hay señal.
+  Entrada en la apertura de la barra siguiente. Stop = lo_k − 1 tick (largo) / hi_k + 1 tick
+  (corto). Objetivo = cierre de señal ± 3 × (cierre − stop). `max_bars` 390 (hasta `fin_dia`).
+  Sin régimen. 4 contratos, fills v1.4.
+- **Grilla:** 1 combinación (`rr = 3.0`, `min_rango_atr5 = 0.5`, fijos). V = pliegues.
+
+### H14 — `vwap_pullback` (continuación tras regreso al VWAP en día de tendencia, objetivo 3R)
+- **Hipótesis:** en un día en que el precio ya se extendió más de 2σ por encima (debajo) del
+  VWAP, el primer regreso que toca el VWAP y cierra del lado de la tendencia continúa 3× el
+  riesgo antes de perder el mínimo (máximo) del regreso. Mecanismo: ejecución institucional
+  referenciada al VWAP (algoritmos VWAP compran bajo el VWAP en días alcistas), que lo
+  convierte en soporte/resistencia dinámico. Es continuación, no reversión: lo opuesto de
+  H1/H6 (que entraban contra la extensión).
+- **Regla exacta:** largo en la barra i (10:00–14:30 ET) si (a) alguna barra previa del mismo
+  día cerró por encima de vwap + 2σ, (b) low_i ≤ vwap_i y close_i > vwap_i, (c) riesgo =
+  close_i − stop ≥ 0.25 × ATR_5m con stop = min(low_{i−2..i}) − 0.1 × ATR_5m. Corto simétrico
+  con vwap − 2σ, high_i ≥ vwap_i, close_i < vwap_i, stop = max(high_{i−2..i}) + 0.1 × ATR_5m.
+  Primera señal por lado y día. Objetivo = close ± 3 × riesgo. `max_bars` 390 (`fin_dia`).
+  Sin régimen. 4 contratos, fills v1.4.
+- **Grilla:** 1 combinación (`rr = 3.0`, `buffer_atr5 = 0.1`, `min_riesgo_atr5 = 0.25`, fijos).
+
+### Criterio de rechazo (fijado antes de correr; igual para H13 y H14, por separado)
+- *Etapa 1 — piloto en exploración* (`--hasta 2022-12-30`, 2019-05-06 → 2022-12-30), sin
+  veredicto de puerta. Una hipótesis pasa a la etapa 2 solo si en el OOS base de al menos
+  un contrato: expectancy > 0 **y** `sharpe_trade` ≥ 0.10. (Con pago 3:1, un win rate del
+  30 % da expectancy ≈ +0.2R y Sharpe/trade ≈ 0.11: el umbral exige exactamente una
+  estrategia 3:1 "decente".) Si no, queda NO PASA (cribada en piloto).
+- *Etapa 2 — confirmación* (`--desde 2023-01-03`): puerta de Fase 1 completa en base y estrés.
+- **Potencia declarada:** con n ≈ 500–900 y V ≈ 26 pliegues, un Sharpe/trade real de 0.11
+  pasaría la puerta ≈ 30–60 % de las veces; uno de 0.05, < 10 %.
+- **Muestra esperada en el piloto:** H13 ≈ 600–900 trades OOS por contrato (una posición a la
+  vez limita); H14 ≈ 500–700.
+- **Comandos exactos:**
+  `hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --estrategias compresion_15m vwap_pullback --hasta 2022-12-30 --out output/ronda4_piloto --no-vigente`
+  y, por cada hipótesis que pase el piloto,
+  `hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --estrategias <la que pasó> --desde 2023-01-03 --out output/ronda4_confirmacion --no-vigente`.
+- **Celdas:** 4 (2 estrategias × 2 contratos). **Variantes:** 1 combo × pliegues × 4 celdas
+  (≈ 100). Se completa con la corrida.
+- **Lo que NO se hace:** grilla de rr (3 es la hipótesis de Esteban, no un parámetro a
+  buscar); afinar buffers tras ver el piloto; correr H1–H6, H11; mirar 2023→ antes del piloto.
+- **Veredicto:** pendiente (piloto).

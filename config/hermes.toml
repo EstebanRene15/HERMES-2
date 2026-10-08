@@ -149,6 +149,28 @@ max_bars = 60
 umbral_atr = [0.5]
 stop_atr = [0.5]
 
+# Ronda 4 (2026-10-08): RR fijo 1:3 pedido por Esteban. Pre-registradas en
+# state/edge-log.md. Sin régimen, 1 combinación cada una, solo con tramo.
+
+[estrategias.compresion_15m]
+familia = "ronda4"
+requiere_regimen = false
+requiere_tramo = true
+max_bars = 390
+[estrategias.compresion_15m.grilla]
+rr = [3.0]
+min_rango_atr5 = [0.5]
+
+[estrategias.vwap_pullback]
+familia = "ronda4"
+requiere_regimen = false
+requiere_tramo = true
+max_bars = 390
+[estrategias.vwap_pullback.grilla]
+rr = [3.0]
+buffer_atr5 = [0.1]
+min_riesgo_atr5 = [0.25]
+
 # ---------------------------------------------------------------- tramos
 # Partición fija (rules-changed 2026-10-08): exploración ≤ 2022-12-30; confirmación
 # desde 2023-01-03, intocable salvo para hipótesis pre-registradas que pasen su piloto.

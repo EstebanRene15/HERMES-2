@@ -369,6 +369,109 @@ def momentum_cierre(
     return sorted(señales, key=lambda s: s.idx)
 
 
+# ============================ ronda 4 (pre-registrada 2026-10-08, RR 1:3) ==
+# ------------------------- 8. compresión de 15 min → ruptura, objetivo 3R --
+def compresion_15m(
+    bars: pd.DataFrame,
+    regimen: pd.Series = None,
+    regimenes_ok=None,
+    rr: float = 3.0,
+    min_rango_atr5: float = 0.5,
+    bloque_min: int = 2,
+    bloque_max: int = 19,
+) -> list[Signal]:
+    """
+    H13: el bloque de 15 min anterior quedó contenido en el rango del que lo precede
+    (inside) y su rango es ≥ min_rango_atr5 × ATR_5m. La primera barra de 1 min del
+    bloque siguiente que cierra fuera de ese rango da la señal (entrada en la apertura
+    de la barra siguiente); stop en el extremo opuesto del bloque comprimido ± 1 tick;
+    objetivo = rr × riesgo. Una señal por setup; si una barra cierra fuera por ambos
+    lados (imposible) no hay señal. Setups solo en bloques k ∈ [bloque_min, bloque_max]
+    (la señal cae en el bloque k+1: 10:00–14:44 ET). Sin régimen. Pre-registro 2026-10-08.
+    """
+    b = bars
+    n = len(b)
+    if n == 0:
+        return []
+    c = b["close"].to_numpy(float)
+    hp, lp = b["hi_15m_prev"].to_numpy(float), b["lo_15m_prev"].to_numpy(float)
+    inside = b["inside_15m_prev"].to_numpy(bool)
+    atr5 = b["atr_5m"].to_numpy(float)
+    blq = b["bloque_15m"].to_numpy(int)
+    reg = _regimen_array(regimen, n)
+    dia = _dia_id(b.index)
+    tick = 0.25
+    with np.errstate(invalid="ignore"):
+        ok = (inside & ~np.isnan(hp) & ~np.isnan(lp) & ~np.isnan(atr5) & (atr5 > 0)
+              & ((hp - lp) >= min_rango_atr5 * atr5)
+              & (blq - 1 >= bloque_min) & (blq - 1 <= bloque_max))
+        up = ok & (c > hp)
+        dn = ok & (c < lp)
+    # primera ruptura (por cualquier lado) de cada setup (día, bloque): el setup vive solo
+    # en el bloque k+1, así que la segunda ruptura del mismo bloque no cuenta
+    setup = dia.astype(np.int64) * 1000 + blq
+    pos = np.flatnonzero(up | dn)
+    if len(pos) == 0:
+        return []
+    s = setup[pos]
+    primero = pos[np.r_[True, s[1:] != s[:-1]]]
+    señales = []
+    for i in primero:
+        d = 1 if up[i] else -1
+        stop = lp[i] - tick if d > 0 else hp[i] + tick
+        riesgo = (c[i] - stop) * d
+        señales.append(Signal(int(i), d, float(stop), float(c[i] + d * rr * riesgo), "compresion_15m", str(reg[i])))
+    return señales
+
+
+# --------------- 9. continuación tras regreso al VWAP en día de tendencia --
+def vwap_pullback(
+    bars: pd.DataFrame,
+    regimen: pd.Series = None,
+    regimenes_ok=None,
+    ventana=("10:00", "14:30"),
+    rr: float = 3.0,
+    buffer_atr5: float = 0.1,
+    min_riesgo_atr5: float = 0.25,
+    barras_stop: int = 3,
+) -> list[Signal]:
+    """
+    H14: el precio ya cerró más de 2σ por encima (debajo) del VWAP hoy; la primera barra
+    que toca el VWAP (low ≤ vwap) y cierra por encima (close > vwap) es la señal larga;
+    stop = mínimo de las últimas `barras_stop` barras − buffer × ATR_5m, con riesgo mínimo
+    min_riesgo × ATR_5m; objetivo = rr × riesgo. Corto simétrico. Primera señal por lado y
+    día. Continuación, no reversión (H1/H6 entraban contra la extensión). Sin régimen.
+    Pre-registro 2026-10-08.
+    """
+    b = bars
+    n = len(b)
+    if n == 0:
+        return []
+    c, h, lo = b["close"].to_numpy(float), b["high"].to_numpy(float), b["low"].to_numpy(float)
+    vwap, up2, dn2 = b["vwap"].to_numpy(float), b["vwap_up2"].to_numpy(float), b["vwap_dn2"].to_numpy(float)
+    atr5 = b["atr_5m"].to_numpy(float)
+    reg = _regimen_array(regimen, n)
+    dia = _dia_id(b.index)
+    fecha = pd.Series(dia)
+    # extensión previa HOY (hasta la barra anterior): cummax por día, desplazado una barra
+    ext_up = pd.Series(c > up2).groupby(fecha).cummax().shift(1).fillna(False).to_numpy(bool)
+    ext_dn = pd.Series(c < dn2).groupby(fecha).cummax().shift(1).fillna(False).to_numpy(bool)
+    ext_up &= np.r_[False, dia[1:] == dia[:-1]]
+    ext_dn &= np.r_[False, dia[1:] == dia[:-1]]
+    lmin = pd.Series(lo).rolling(barras_stop, min_periods=barras_stop).min().to_numpy()
+    hmax = pd.Series(h).rolling(barras_stop, min_periods=barras_stop).max().to_numpy()
+    with np.errstate(invalid="ignore"):
+        ok = _en_ventana(b.index, *ventana) & ~np.isnan(atr5) & (atr5 > 0) & ~np.isnan(vwap)
+        stop_l = lmin - buffer_atr5 * atr5
+        stop_s = hmax + buffer_atr5 * atr5
+        largo = ok & ext_up & (lo <= vwap) & (c > vwap) & ((c - stop_l) >= min_riesgo_atr5 * atr5)
+        corto = ok & ext_dn & (h >= vwap) & (c < vwap) & ((stop_s - c) >= min_riesgo_atr5 * atr5)
+    il, ic = _primero_por_dia(largo, dia), _primero_por_dia(corto, dia)
+    señales = _emitir(il, +1, stop_l, c + rr * (c - stop_l), "vwap_pullback", reg)
+    señales += _emitir(ic, -1, stop_s, c - rr * (stop_s - c), "vwap_pullback", reg)
+    return sorted(señales, key=lambda s: s.idx)
+
+
 ESTRATEGIAS = {
     "vwap_reversion": vwap_reversion,
     "opening_range": opening_range,
@@ -377,11 +480,13 @@ ESTRATEGIAS = {
     "opening_range_5m": opening_range_5m,
     "vwap_target": vwap_target,
     "momentum_cierre": momentum_cierre,
+    "compresion_15m": compresion_15m,
+    "vwap_pullback": vwap_pullback,
 }
 
 # Estrategias que NO usan el clasificador de régimen: se evalúan una sola vez
 # por contrato (duplicarlas por clasificador sería contar dos veces la misma prueba).
-SIN_REGIMEN = {"momentum_intradia", "vwap_target", "momentum_cierre"}
+SIN_REGIMEN = {"momentum_intradia", "vwap_target", "momentum_cierre", "compresion_15m", "vwap_pullback"}
 
 # Grillas de parámetros para el walk-forward. Deliberadamente PEQUEÑAS: cada
 # combinación adicional es una prueba más en la corrección por búsqueda
@@ -396,6 +501,8 @@ GRILLAS = {
     "opening_range_5m": {"atr_stop": [1.0, 2.0], "rr": [1.5, 2.0]},
     "vwap_target": {"atr_stop": [1.0, 1.5], "banda_sd": [2.0, 2.5]},
     "momentum_cierre": {"umbral_atr": [0.5], "stop_atr": [0.5]},
+    "compresion_15m": {"rr": [3.0], "min_rango_atr5": [0.5]},
+    "vwap_pullback": {"rr": [3.0], "buffer_atr5": [0.1], "min_riesgo_atr5": [0.25]},
 }
 
-MAX_BARS = {"opening_range_5m": 120}
+MAX_BARS = {"opening_range_5m": 120, "compresion_15m": 390, "vwap_pullback": 390}

@@ -31,7 +31,7 @@ RTH_INICIO = "09:30"
 # v1.4: la barra 16:00 (16:00:00–16:00:59) es posterior al cierre del contado;
 # RTH = 390 barras 09:30–15:59, como en `validar`. Decisión registrada en rules-changed.
 RTH_FIN = "15:59"
-VERSION_INDICADORES = 5   # subir cuando cambie añadir_indicadores (invalida caché)
+VERSION_INDICADORES = 6   # subir cuando cambie añadir_indicadores (invalida caché)
 
 
 # ---------------------------------------------------------------- carga --
@@ -156,6 +156,24 @@ def añadir_indicadores(bars: pd.DataFrame) -> pd.DataFrame:
     atr5 = tr5.rolling(14, min_periods=5).mean().shift(1)   # solo bloques cerrados
     b["atr_5m"] = atr5.reindex(key).to_numpy()
     b["cierre_5m"] = ((minuto + 1) % 5 == 0)                  # última barra del bloque
+
+    # ronda 4 (2026-10-08): bloques de 15 min. En cada barra, el máximo/mínimo del bloque de
+    # 15 min ANTERIOR del mismo día (cerrado: causal) y si ese bloque fue "inside" respecto al
+    # que lo precede. NaN/False en los dos primeros bloques del día.
+    b15 = (minuto - (9 * 60 + 30)) // 15
+    k15 = [b["fecha"].to_numpy(), b15.to_numpy()]
+    hi15 = b["high"].groupby(k15).max()
+    lo15 = b["low"].groupby(k15).min()
+    fechas15 = pd.Series(hi15.index.get_level_values(0))
+    mismo = (fechas15.shift(1) == fechas15).to_numpy()
+    hi_prev, lo_prev = hi15.shift(1).where(mismo), lo15.shift(1).where(mismo)
+    mismo2 = (fechas15.shift(2) == fechas15).to_numpy()
+    inside_prev = ((hi_prev <= hi15.shift(2).where(mismo2)) & (lo_prev >= lo15.shift(2).where(mismo2))).fillna(False)
+    idx15 = pd.MultiIndex.from_arrays(k15)
+    b["bloque_15m"] = b15.to_numpy()
+    b["hi_15m_prev"] = hi_prev.reindex(idx15).to_numpy()
+    b["lo_15m_prev"] = lo_prev.reindex(idx15).to_numpy()
+    b["inside_15m_prev"] = inside_prev.reindex(idx15).to_numpy().astype(bool)
     return b
 
 

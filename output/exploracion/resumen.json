@@ -1,0 +1,27 @@
+{
+  "tramo_exploracion_hasta": "2022-12-30",
+  "datos": {
+    "MES": {
+      "barras": 350291,
+      "desde": "2019-05-06",
+      "hasta": "2022-12-30",
+      "dias": 896
+    },
+    "MNQ": {
+      "barras": 350269,
+      "desde": "2019-05-06",
+      "hasta": "2022-12-30",
+      "dias": 896
+    }
+  },
+  "n_pruebas": 199,
+  "umbral_t": 3.5,
+  "umbral_ticks_neto": 1.0,
+  "costo_rt_ticks_1_contrato": {
+    "MES": 1.992,
+    "MNQ": 3.48,
+    "MGC": 2.34
+  },
+  "candidatas": 0,
+  "duracion_s": 8.0
+}

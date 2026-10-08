@@ -51,6 +51,21 @@ def _p_fase1(sub):
     p.add_argument("--sin-cache", action="store_true")
 
 
+def _p_explorar(sub):
+    p = sub.add_parser("explorar", help="Fase 1b: mapa de anomalías sobre el tramo de exploración (sin veredictos)")
+    p.add_argument("--mes", required=True)
+    p.add_argument("--mnq", required=True)
+    p.add_argument("--hasta", default="2022-12-30", help="Último día del tramo de exploración (pre-registrado)")
+    p.add_argument("--out", default=str(RAIZ / "output" / "exploracion"))
+
+
+def _p_analizar(sub):
+    p = sub.add_parser("analizar", help="Gráficos PNG desde output/ (exploración y fase1); ningún número nace acá")
+    p.add_argument("--exploracion", default=str(RAIZ / "output" / "exploracion"))
+    p.add_argument("--fase1", default=None, help="Carpeta de corrida fase1 (default: la vigente)")
+    p.add_argument("--out", default=str(RAIZ / "output" / "graficos"))
+
+
 def _p_calibrar(sub):
     p = sub.add_parser("calibrar", help="Pruebas del pipeline: nulo, control positivo, potencia")
     p.add_argument("modo", choices=["nulo", "positivo", "potencia"])
@@ -93,7 +108,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"hermes {__version__}")
     ap.add_argument("--log", default=None, help="Archivo de log adicional")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for f in (_p_datos, _p_validar, _p_fase1, _p_calibrar, _p_senal, _p_reporte):
+    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte):
         f(sub)
     a = ap.parse_args(argv)
     configurar(archivo=Path(a.log) if a.log else None)
@@ -112,6 +127,24 @@ def main(argv: list[str] | None = None) -> int:
                    contratos=a.contratos, dias_is=a.dias_is, dias_oos=a.dias_oos, paths=a.paths,
                    horizonte=a.horizonte, vigente=not a.no_vigente, usar_cache=not a.sin_cache,
                    comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]), seed=a.seed)
+            return 0
+        if a.cmd == "explorar":
+            from .exploracion import correr as explorar
+            explorar({"MES": a.mes, "MNQ": a.mnq}, a.out, c, hasta=a.hasta,
+                     comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]))
+            return 0
+        if a.cmd == "analizar":
+            from .fase1 import corrida_vigente
+            from .graficos import graficos_exploracion, graficos_fase1
+            out = Path(a.out)
+            hechos = []
+            if Path(a.exploracion).exists():
+                hechos += graficos_exploracion(Path(a.exploracion), out)
+            f1 = Path(a.fase1) if a.fase1 else corrida_vigente()
+            if f1 and (f1 / "veredictos.csv").exists():
+                hechos += graficos_fase1(f1, out)
+            for h in hechos:
+                print(f"  → {h}")
             return 0
         if a.cmd == "calibrar":
             from .calibracion import main_calibrar

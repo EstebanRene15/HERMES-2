@@ -52,6 +52,81 @@ Costos: comisión $1.24 RT/contrato + slippage. 4 contratos.
 
 ---
 
+## 2026-10-08 — PRE-REGISTRO Fase 1b: mapa de anomalías con holdout (escrito ANTES de correr)
+
+**Motivo.** Ninguna de H1–H6 pasó. Esteban pide buscar "puntos fuertes" y construir
+una estrategia con ventaja estadística. Mirar la tabla de resultados y elegir el
+subconjunto que mejor se ve es búsqueda múltiple no registrada (regla 5). El diseño
+que lo evita:
+
+- **Partición fija de los datos (no se cambia después):**
+  - *Exploración:* 2019-05-06 → 2022-12-30 (MES y MNQ). Acá se mira todo lo que
+    está listado abajo, sin veredictos.
+  - *Confirmación:* 2023-01-03 → 2026-10-07. **Intocable** hasta que las hipótesis
+    salidas de la exploración estén pre-registradas con criterio de rechazo. Ahí se
+    aplica la puerta de Fase 1 (walk-forward, base y estrés).
+- **Qué se mira en exploración (lista cerrada; cada ítem cuenta como una prueba):**
+  1. Autocorrelación de retornos intradía por horizonte h ∈ {1, 5, 15, 30, 60} min
+     (retornos no solapados dentro del día) y variance ratio. 5 pruebas × 2 contratos.
+  2. Retorno medio por hora ET (09–15) × día de semana: 7 × 5 × 2 = 70 pruebas.
+  3. Retorno de los siguientes 30 min condicionado al decil de: distancia al VWAP
+     en σ, volumen relativo, percentil del ATR intradía, retorno de los 15 min previos.
+     4 variables × 10 deciles × 2 = 80 pruebas.
+  4. Gap overnight (apertura 09:30 vs cierre previo) → retorno 09:30–10:30:
+     correlación y retorno medio por signo del gap. 2 × 2 = 4 pruebas.
+  5. Primera media hora → última media hora (cruda, ya evaluada como H4): 1 × 2.
+  6. Lead-lag MES↔MNQ: correlación cruzada de retornos de 1 min con retardo
+     k ∈ {−5..5}: 11 × 2 direcciones = 22 pruebas.
+  7. Continuación/reversión tras movimiento extremo: retorno de los 15 min
+     siguientes cuando |retorno 5 min| > 2σ del día, por signo: 2 × 2 = 4 pruebas.
+  **Total: ~194 pruebas.** Umbral para "merece pre-registro": |t| ≥ 3.5
+  (≈ Bonferroni 194 a 5%) **y** efecto medio ≥ 1 tick neto por operación
+  equivalente (el costo RT base de 1 contrato MES es 2.5 ticks ≈ $3.74; una
+  anomalía de 0.3 ticks no es operable aunque sea significativa).
+- **Salida:** `output/exploracion/` con un CSV por ítem, `resumen.csv` con todas las
+  pruebas (efecto, t, n, IC bootstrap por bloques de días), gráficos, y una lista
+  de **máximo 3** hipótesis candidatas con su justificación económica. Esas 3 se
+  pre-registran acá y se corren en confirmación con la puerta. Nada más.
+- **Lo que NO se hace:** ajustar grillas de H1–H6 con lo que se vea; mirar el tramo
+  de confirmación antes del pre-registro; usar modelos externos (CNN de velas) sin
+  su propia entrada de pre-registro.
+
+### Resultado Fase 1b (corrido 2026-10-08, `output/exploracion`, 199 pruebas, 896 días por contrato)
+
+**Candidatas que cruzan el umbral pre-registrado (|t| ≥ 3.5 y ≥ 1 tick neto): 0.**
+
+Lo que sí aparece (significativo, pero no operable con costos de 1 contrato):
+- **Autocorrelación de 1 min en MNQ:** ρ = +0.026 (t = 15.3). Operado como
+  "seguir el minuto anterior" rinde +0.50 ticks brutos por minuto; el costo RT es
+  3.48 ticks → −2.98 netos. En MES ρ = +0.006 (t = 3.5), irrelevante.
+- **Reversión a 5 min en ambos:** ρ = −0.026 (t ≈ −6.8/−6.9); operada rinde
+  −0.24 ticks (MES) y −0.90 (MNQ) brutos: ni siquiera el signo ayuda.
+- **Lead-lag MES → MNQ a k = 1 min:** corr 0.019 (t = 11.4), y MNQ → MES 0.018
+  (t = 10.5): simétrico, es co-movimiento con rezago de microestructura, no un
+  contrato que "avise" al otro. Operado: +0.41 ticks brutos en MNQ (costo 3.48),
+  +0.09 en MES (costo 2.0). A k ≥ 2 el signo se invierte (−0.014).
+- **Hora × día de semana:** lo más alto es jueves 09:00 (MNQ +57 ticks, t = 3.18;
+  MES +12 ticks, t = 3.03) con 184 días. Por debajo del umbral y es 1 de 70
+  celdas: esperable por azar. No se pre-registra.
+- **Gap overnight, primera→última media hora, extremos de 2σ, deciles de
+  VWAP/volumen/ATR/retorno previo:** todo |t| < 3 y casi todo con el signo de la
+  reversión, que después de costos es pérdida.
+
+**Lectura:** la microestructura de 1 minuto tiene estructura estadística real
+(autocorrelación positiva a 1 min, negativa a 5 min, co-movimiento MES/MNQ) pero
+de magnitud 0.1–0.5 ticks: solo es explotable por quien no paga spread ni
+comisión. Con 4 micros y órdenes a mercado no hay anomalía en este catálogo que
+merezca pre-registro. **El tramo de confirmación 2023→2026 queda sin tocar.**
+
+**Qué sigue (propuesta, no acción):** las hipótesis con alguna base económica
+que quedan por fuera de este catálogo son de escala mayor (15–60 min o diaria):
+(a) momentum/reversión de varios días en MNQ condicionado a volatilidad,
+(b) sesgo direccional alrededor de eventos programados (FOMC, CPI, NFP) con
+stops amplios. Ambas necesitan pre-registro y, probablemente, la historia larga
+ES/NQ para tener n suficiente. Gráficos: `hermes analizar` → `output/graficos/`.
+
+---
+
 ## 2026-10-08 — RESULTADOS Fase 1 con datos reales (micro: MES/MNQ 2019-05-06 → 2026-10-07)
 
 - **Datos:** Databento ohlcv-1m `.v.0`, RTH 09:30–16:00 ET. MES 1.815 días (102

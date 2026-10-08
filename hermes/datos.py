@@ -206,7 +206,10 @@ def validar(path: str | Path, reporte: bool = True, consultar_databento: bool = 
         res["rolls"] = [str(t) for t in cambio]
         fechas_rth = np.array(sorted(set(rth.index.date)))
         for t in cambio:
-            pos = np.searchsorted(fechas_rth, t.date() if t.hour < 9 else (t + pd.Timedelta(days=1)).date())
+            # el roll ocurre normalmente a las 19:00/20:00 ET (apertura de Globex): afecta
+            # al RTH del día siguiente. Si cae antes del cierre RTH, afecta a ese mismo día.
+            base = t.date() if (t.hour * 60 + t.minute) <= 16 * 60 else (t + pd.Timedelta(days=1)).date()
+            pos = np.searchsorted(fechas_rth, base)
             if pos < len(fechas_rth):
                 res["dias_roll_rth"].append(str(fechas_rth[pos]))
         res["dias_roll_rth"] = sorted(set(res["dias_roll_rth"]))

@@ -34,7 +34,7 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
   - `hermes/fase1.py` matriz completa + prop + manifiesto · `hermes/reporte.py` REPORTE desde output/
 - `config/hermes.toml` — toda la parametrización (puerta, costos, grillas, prop)
 - `config/propfirms.json` — reglas de firmas, fechadas, con confianza y fuentes
-- `verificar.ps1` — ruff + pytest (67 pruebas, incluida regresión v1.2) + config; en verde antes de cualquier corrida
+- `verificar.ps1` — ruff + pytest (72 pruebas, incluida regresión v1.2) + config; en verde antes de cualquier corrida
 - `datos/VALIDACION.md`, `datos/exclusiones.json` — decisión registrada de qué días se excluyen
 - `output/<corrida>/manifiesto.json` — commit, hash de datos, parámetros, semillas; `output/vigente.json` apunta a la corrida vigente
 - `state/` memoria auditable (edge-log, lessons, rules-changed, gastos)

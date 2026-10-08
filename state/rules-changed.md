@@ -102,7 +102,7 @@ Formato:
   (commit, hash de datos, parámetros, semillas, versiones); (g) configuración
   única `config/hermes.toml`; (h) paquete `hermes` con CLI.
   Matriz micro completa (20 celdas × 2 escenarios + prop): **192 s**.
-- **Evidencia:** 67 pruebas en verde (`verificar.ps1`), incluida la regresión exacta
+- **Evidencia:** 72 pruebas en verde (`verificar.ps1`), incluida la regresión exacta
   v1.2→v1.3 en señales, trades, MAE/MFE y simulador prop.
 - **Aprobado por:** pendiente de Esteban (cambio de motor; no cambia reglas ni puerta)
 

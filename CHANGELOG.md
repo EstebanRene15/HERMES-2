@@ -35,8 +35,9 @@ reproducible, probada y documentada. **No ejecuta órdenes** (nivel de autonomí
 - `hermes senal` lee la validación de la corrida vigente y emite **NO EJECUTABLE**
   (tamaño 0) si la celda no pasó la puerta.
 - Logging estructurado con hora ET y Colombia; secretos enmascarados.
-- 67 pruebas (motor, regresión v1.2, walk-forward, estrategias, lookahead, prop con
-  reglas de las 3 firmas, datos/caché, manifiesto, pipeline end-to-end, señal);
+- 72 pruebas (motor, regresión v1.2, walk-forward, estrategias, lookahead, prop con
+  reglas de las 3 firmas, datos/validación/caché, manifiesto, pipeline end-to-end,
+  reporte, señal NO EJECUTABLE, CLI);
   `ruff` limpio; `verificar.ps1`.
 - Reglas prop verificadas contra help centers oficiales (ver `state/rules-changed.md`).
 

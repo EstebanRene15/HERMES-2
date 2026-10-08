@@ -40,7 +40,9 @@ def _git(*args: str) -> str | None:
 
 def estado_git() -> dict[str, Any]:
     commit = _git("rev-parse", "HEAD")
-    sucio = _git("status", "--porcelain")
+    # "sucio" se refiere al CÓDIGO y la configuración: los resultados en output/ y
+    # los datos en datos/ cambian con cada corrida y no cuentan.
+    sucio = _git("status", "--porcelain", "--", ".", ":!output", ":!datos", ":!REPORTE_FASE1.md")
     return {"commit": commit, "sucio": bool(sucio) if sucio is not None else None,
             "rama": _git("rev-parse", "--abbrev-ref", "HEAD")}
 

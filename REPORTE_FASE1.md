@@ -1,6 +1,6 @@
 # REPORTE FASE 1 — Hermes v1.0.0
 
-**Fecha:** 2026-10-08 12:05 ET (11:05 COL) · **Motor:** v1.3 · **Commit:** `93ff7f33fd` (árbol sucio) · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
+**Fecha:** 2026-10-08 12:09 ET (11:09 COL) · **Motor:** v1.3 · **Commit:** `460d8c02af` (árbol sucio) · **Autonomía:** nivel 1 · **Hermes no ejecuta órdenes.**
 
 Corrida micro: `output\fase1_micro` · historia larga ES/NQ: **no corrida** (ver limitaciones)
 
@@ -64,7 +64,7 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 
 **Por hora de entrada**
 
-| Hora ET | hora_col_moda | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
+| Hora ET | Hora COL | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
 |---|---|---|---|---|---|---|---|
 | 9 | 8 | -0.212 (901) | — | -0.147 (221) | — | — | -0.221 (342) |
 | 10 | 9 | -0.186 (965) | -0.126 (1292) | -0.144 (252) | — | -0.042 (1004) | -0.161 (427) |
@@ -87,17 +87,17 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 
 **Por régimen (etiqueta del clasificador al entrar)**
 
-| Régimen | vwap_reversion | vwap_reversion | opening_range | opening_range | liquidity_sweep | liquidity_sweep | momentum_intradia | opening_range_5m | opening_range_5m | vwap_target |
+| Régimen | vwap_reversion (reglas) | vwap_reversion (gmm) | opening_range (reglas) | opening_range (gmm) | liquidity_sweep (reglas) | liquidity_sweep (gmm) | momentum_intradia (ninguno) | opening_range_5m (reglas) | opening_range_5m (gmm) | vwap_target (ninguno) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| expansion | — | — | -0.176 (802) | -0.176 (802) | — | — | +0.011 (229) | -0.052 (502) | -0.052 (502) | -0.142 (106) |
-| rango | -0.176 (2095) | -0.176 (2095) | — | — | -0.140 (446) | -0.140 (446) | -0.053 (1286) | — | — | -0.242 (690) |
-| tendencia | — | — | -0.152 (845) | -0.152 (845) | -0.210 (321) | -0.210 (321) | -0.093 (154) | +0.016 (609) | +0.016 (609) | -0.239 (236) |
+| expansion | — | — | -0.152 (610) | -0.176 (802) | — | — | +0.011 (229) | -0.085 (517) | -0.052 (502) | -0.142 (106) |
+| rango | -0.211 (2449) | -0.176 (2095) | — | — | -0.131 (498) | -0.140 (446) | -0.053 (1286) | — | — | -0.242 (690) |
+| tendencia | — | — | -0.134 (900) | -0.152 (845) | -0.041 (130) | -0.210 (321) | -0.093 (154) | +0.008 (716) | +0.016 (609) | -0.239 (236) |
 
 ### MNQ — micro
 
 **Por hora de entrada**
 
-| Hora ET | hora_col_moda | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
+| Hora ET | Hora COL | vwap_reversion | opening_range | liquidity_sweep | momentum_intradia | opening_range_5m | vwap_target |
 |---|---|---|---|---|---|---|---|
 | 9 | 8 | -0.050 (854) | — | +0.007 (206) | — | — | -0.051 (181) |
 | 10 | 9 | -0.088 (786) | -0.066 (1323) | -0.018 (232) | — | -0.014 (1035) | -0.106 (179) |
@@ -120,11 +120,11 @@ Celdas: exp OOS en R (n). Clasificador por reglas; las estrategias sin régimen 
 
 **Por régimen (etiqueta del clasificador al entrar)**
 
-| Régimen | vwap_reversion | vwap_reversion | opening_range | opening_range | liquidity_sweep | liquidity_sweep | momentum_intradia | opening_range_5m | opening_range_5m | vwap_target |
+| Régimen | vwap_reversion (reglas) | vwap_reversion (gmm) | opening_range (reglas) | opening_range (gmm) | liquidity_sweep (reglas) | liquidity_sweep (gmm) | momentum_intradia (ninguno) | opening_range_5m (reglas) | opening_range_5m (gmm) | vwap_target (ninguno) |
 |---|---|---|---|---|---|---|---|---|---|---|
-| expansion | — | — | -0.112 (272) | -0.112 (272) | — | — | -0.018 (206) | -0.045 (149) | -0.045 (149) | -0.108 (72) |
-| rango | -0.078 (1784) | -0.078 (1784) | — | — | +0.029 (298) | +0.029 (298) | -0.011 (1308) | — | — | +0.021 (274) |
-| tendencia | — | — | -0.032 (1315) | -0.032 (1315) | +0.081 (613) | +0.081 (613) | -0.066 (162) | +0.033 (855) | +0.033 (855) | -0.106 (103) |
+| expansion | — | — | -0.137 (750) | -0.112 (272) | — | — | -0.018 (206) | -0.100 (617) | -0.045 (149) | -0.108 (72) |
+| rango | -0.063 (2177) | -0.078 (1784) | — | — | -0.064 (479) | +0.029 (298) | -0.011 (1308) | — | — | +0.021 (274) |
+| tendencia | — | — | +0.013 (777) | -0.032 (1315) | -0.011 (108) | +0.081 (613) | -0.066 (162) | +0.068 (644) | +0.033 (855) | -0.106 (103) |
 
 ## 5. Supervivencia prop
 
@@ -161,6 +161,44 @@ Las reglas en `config/propfirms.json` con confianza ≠ alta están marcadas **N
 2. Decisión metodológica pendiente de Esteban (antes de nuevas corridas): mantener V = grilla × pliegues o pasar a V = celdas (propuesta en `state/rules-changed.md`). La columna p_global muestra qué habría cambiado; adoptarla ahora, después de ver resultados, está prohibido por diseño.
 3. Hipótesis nuevas solo con argumento de edge bruto ≥ 0.25R o costo relativo menor (barras de 5–15 min, menos trades, stops más amplios). Pre-registrar en `state/edge-log.md` antes de correr.
 4. Si se quiere más muestra: historia larga ES/NQ (US$41) requiere nueva autorización de gasto.
+
+## 8. Notas del analista
+
+Interpretación de Hermes sobre la corrida `output/fase1_micro` (2026-10-08). Los
+números citados están en `veredictos.csv`, `matriz.csv` y los `regimen_/hora_/anio_*.csv`.
+
+- **Las reversiones en 1 minuto pierden de forma sistemática en MES.** vwap_reversion
+  y vwap_target dan t ≈ −5 a −8 con n > 1.000 (−0.18 a −0.23R). No es ruido ni
+  solo costo: la entrada "al volver dentro de la banda" compra justo cuando el
+  movimiento continúa. En MNQ el mismo patrón es menos negativo (−0.03 a −0.08R).
+- **Bajar el costo relativo ayuda, pero no alcanza.** opening_range_5m mejora a
+  opening_range en ~0.1R por trade (MES: −0.14 → −0.03R; MNQ: −0.06 → −0.01R),
+  exactamente la magnitud que la calibración C3 atribuía a los costos. Lo que queda
+  después es ≈ 0 o negativo: la ruptura del rango de apertura no tiene edge bruto
+  medible en esta muestra.
+- **Momentum primera→última media hora (H4):** −0.05R (MES) y −0.02R (MNQ) con
+  n ≈ 1.670 y cero parámetros libres. El efecto de Gao et al. (2018), si existe en
+  estos años, no sobrevive a un stop de un rango de apertura y a los costos de 4 micros.
+- **Las dos celdas con R > 0** (MNQ/gmm liquidity_sweep +0.064R, MNQ/gmm
+  opening_range_5m +0.021R) no son candidatas: p_1cola 0.09 y 0.28 sin corregir,
+  la segunda es negativa en USD, y elegirlas por mirar la tabla sería búsqueda
+  múltiple no registrada. La supervivencia prop lo confirma: ≤ 28% de aprobar en 60
+  días con 54–86% de incumplir antes.
+- **Por hora:** no hay ninguna franja con n ≥ 200 y expectancy positiva en ninguna
+  estrategia de MES. En MNQ, 11:00 ET para vwap_target (+0.165R, n=85) y 09:00 ET
+  para liquidity_sweep (+0.007R, n=206) no alcanzan ni la muestra ni la magnitud.
+  Las celdas de 12:00 ET (n < 25) son residuales de la ventana y no se leen.
+- **Por año:** no hay un año en que las seis familias sean positivas a la vez; los
+  años "buenos" de una celda (p. ej. vwap_target MNQ 2025, +0.89R con n=15) son
+  muestras diminutas. La degradación IS→OOS > 1 en la mayoría de celdas dice que
+  el grid search eligió ruido en cada pliegue.
+- **Por régimen:** con reglas, liquidity_sweep en MNQ/tendencia da +0.08R (n=613)
+  y opening_range_5m en MNQ/tendencia +0.03R (n=855): son los únicos subconjuntos
+  con n > 200 y R > 0, y ambos están lejos de la significancia una vez contada la
+  búsqueda. Serían, como mucho, insumo para UNA hipótesis nueva pre-registrada,
+  no una conclusión.
+- **Qué cambia la propuesta de multiplicidad:** nada en esta ronda. p_global_V20 = 1
+  en las 20 celdas porque los p sin corregir ya son ≥ 0.09.
 
 ---
 

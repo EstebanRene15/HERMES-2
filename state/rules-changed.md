@@ -235,3 +235,33 @@ Formato:
   los parámetros fijos son parte de la hipótesis. Esteban puede vetar H11 antes de la
   corrida de confirmación (frontera con H4 declarada en el pre-registro).
 
+
+## 2026-10-26 — Ejecución automática SOLO en cuenta demo (MT5): regla dura 1 y nivel de autonomía
+- **Antes:** regla dura 1: "Nunca ejecutar órdenes ni conectarse a ninguna plataforma de
+  ejecución o broker". Nivel de autonomía 1. `hermes senal` emitía tarjetas; Esteban operaba.
+- **Después:** regla dura 1 queda: "Nunca ejecutar órdenes en cuentas reales ni conectarse a
+  un broker con dinero real. Ejecución automática permitida SOLO en cuentas demo, verificadas
+  como demo por el adaptador en cada ciclo (`trade_mode == DEMO`); si la cuenta no es demo,
+  Hermes se desconecta y no opera". Nivel de autonomía 2: ejecución automática en demo con
+  guardia (límites duros) y vigilante (lectura en tiempo real). Nivel 4 (real) sigue bloqueado
+  y solo se desbloquea con (a) una celda que pase la puerta de Fase 1 en base y estrés, (b) Fase 2
+  y 3 cumplidas sobre la demo, y (c) una entrada fechada acá firmada por Esteban.
+- **Qué se construye (v1.4):** paquete `hermes/ejecucion/` (`broker.py` con adaptador MT5 y
+  broker simulado; `guardia.py`; `vigilante.py`; `agente.py`; `journal.py`) y comando
+  `hermes ejecutar`. Tres modos: `observar` (default: nunca envía órdenes), `senal` (envía solo
+  si la celda tiene veredicto PASA archivado; hoy ninguna) y `tuberia` (1 contrato en demo para
+  probar la fontanería, etiquetado; NO informa sobre edge). Credenciales MT5 solo en variables
+  de entorno `HERMES_MT5_LOGIN/PASSWORD/SERVER` (misma política que `DATABENTO_API_KEY`).
+- **Qué NO cambia:** puerta de Fase 1, costos, walk-forward, multiplicidad, holdout 2023→,
+  regla 2 (no comprar sin confirmación), regla 3 (sin promesas), reglas 4–7. Los resultados de
+  la demo en modo `tuberia` no cuentan como evidencia de edge: miden slippage real, latencia y
+  fidelidad de la tubería, que es lo que Fase 2 necesita.
+- **Puerta de tubería (propuesta, medible):** ≥ 5 sesiones en vivo sin `alerta datos`, ≥ 20 fills
+  en `tuberia` con slippage real medio ≤ 1.0 tick, 0 posiciones overnight, kill switch probado en
+  vivo. Cumplirla no dice nada del edge; dice que la demo sirve como Fase 2 cuando algo pase Fase 1.
+- **Evidencia:** no es una decisión de evidencia sino de diseño: Esteban quiere a Hermes como
+  agente algorítmico con una capa que "piense y vigile" en tiempo real, y acepta que no hay
+  ventaja estadística demostrada; por eso demo-only hasta que la haya.
+- **Aprobado por:** Esteban Aldana, en chat, 2026-10-26: "te autorizo para que cambies las
+  reglas y construyas la primera versión de hermes funcional, por el momento solo usaremos
+  cuentas demo hasta encontrar ventaja estadística".

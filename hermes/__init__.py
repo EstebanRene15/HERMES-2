@@ -1,11 +1,12 @@
 """
 Hermes — copiloto cuantitativo de investigación para micro futuros CME.
 
-Herramienta de investigación y apoyo a decisiones. NO ejecuta órdenes ni se
-conecta a brokers. Las reglas duras viven en CLAUDE.md.
+Investigación, apoyo a decisiones y, desde v1.4, agente de ejecución SOLO en
+cuenta demo (hermes ejecutar). Nunca opera dinero real. Las reglas duras viven
+en CLAUDE.md.
 """
 
 from __future__ import annotations
 
-__version__ = "1.3.0"
+__version__ = "1.4.0"
 MOTOR_VERSION = "1.4"

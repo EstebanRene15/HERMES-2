@@ -1,5 +1,32 @@
 # CHANGELOG — Hermes
 
+## v1.4.0 — 2026-10-26
+
+### Agente de ejecución SOLO en cuenta demo (`hermes ejecutar`)
+- Decisión de Esteban registrada en `state/rules-changed.md` (2026-10-26): regla dura 1 pasa de
+  "nunca ejecutar" a "nunca en cuentas reales; demo permitida y verificada en cada ciclo"; nivel
+  de autonomía 1 → 2. Demo hasta que exista ventaja estadística. CLAUDE.md actualizado (reglas 1, 6, 8, 9).
+- Paquete `hermes/ejecucion/`:
+  - `broker.py`: `BrokerMT5` (MetaTrader5, import perezoso, `CuentaNoDemo` si `trade_mode != DEMO`,
+    barras cerradas convertidas a ET, órdenes a mercado con SL/TP, deals del día) y `BrokerSimulado`
+    (replay barra a barra con los supuestos del motor: fill en apertura siguiente ± slippage, stop primero).
+  - `guardia.py`: límites duros en orden de gravedad (demo, kill switch `state/KILL_SWITCH`, pérdida
+    diaria, cierre forzado 15:55 ET, datos atrasados, ventana, tope de operaciones, una posición,
+    spread, contratos, modo).
+  - `vigilante.py`: la "parte humana": por barra lee datos, régimen/ATR/volumen, spread, eventos
+    CPI/NFP, slippage real vs. modelo, cuenta y racha, posición y vencimiento, señal y decisión de
+    la guardia, estado de la puerta → `continuar/pausar/detener` con pensamiento escrito.
+  - `agente.py`: ciclo por barra, salida por `max_bars`, cierre por guardia, orden solo con
+    guardia + vigilante a favor; `journal.py`: `eventos/vigilia/trades.jsonl` en `output/demo/<fecha>/`,
+    trades con el esquema del journal más `modo` y `evidencia_de_edge`.
+  - `cli.py`: modos `observar` (default), `senal` (solo PASA archivado), `tuberia` (1 contrato, etiquetado).
+- `config/hermes.toml`: sección `[demo]` (`solo_demo = true`, límites, símbolos, `tz_broker`, `magic`).
+- `pyproject.toml`: extra `[mt5]`. `.gitignore`: `output/demo/`, `state/KILL_SWITCH`.
+- Guía: `references/ejecucion-demo.md`. Hoja de ruta: pista D en paralelo a Fase 1.
+- Suite 138 → 165 pruebas (`tests/test_ejecucion.py`: guardia, simulado, MT5 falso, vigilante, agente, CLI).
+- **Sin cambios** en motor, puerta, costos, walk-forward, hipótesis ni holdout. Ninguna celda pasa;
+  `senal` equivale hoy a `observar`.
+
 ## v1.3.0 — 2026-10-08
 
 ### Ronda 4 de Fase 1 — RR fijo 1:3 (ninguna pasa)

@@ -1,10 +1,10 @@
 """
 Hermes — hermes/cli.py
-CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte
+CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte | ejecutar
 
-Hermes es una herramienta de investigación y apoyo a decisiones. No ejecuta
-órdenes ni se conecta a brokers (regla dura 1). Gastar créditos de Databento
-cuenta como compra y requiere --confirmar con un --tope autorizado (regla 2).
+Hermes investiga y, desde v1.4, ejecuta SOLO en cuenta demo (`hermes ejecutar`,
+regla dura 1, rules-changed 2026-10-26). Nunca opera dinero real. Gastar créditos
+de Databento cuenta como compra y requiere --confirmar con un --tope autorizado (regla 2).
 """
 
 from __future__ import annotations
@@ -108,13 +108,31 @@ def _p_reporte(sub):
     p.add_argument("--out", default=str(RAIZ / "REPORTE_FASE1.md"))
 
 
+def _p_ejecutar(sub):
+    p = sub.add_parser("ejecutar", help="Agente demo: ciclo por barra con guardia y vigilante (SOLO cuentas demo)")
+    p.add_argument("--estrategia", default="opening_range")
+    p.add_argument("--contrato", default="MES")
+    p.add_argument("--clasif", default="reglas", choices=["reglas", "gmm", "ninguno"])
+    p.add_argument("--modo", default=None, choices=["observar", "senal", "tuberia"],
+                   help="observar: nunca envía · senal: solo celdas con PASA archivado · tuberia: 1 contrato en demo (no es edge)")
+    p.add_argument("--broker", default=None, choices=["mt5", "simulado"], help="default: [demo].broker de la config")
+    p.add_argument("--replay", default=None, help="simulado: archivo de barras (parquet/csv) a reproducir")
+    p.add_argument("--sintetico", action="store_true", help="simulado: barras sintéticas (solo para probar la tubería)")
+    p.add_argument("--dias", type=int, default=3, help="simulado: sesiones a reproducir (las últimas del archivo)")
+    p.add_argument("--ciclos", type=int, default=None, help="mt5: número de ciclos (default: hasta Ctrl+C)")
+    p.add_argument("--historia", type=int, default=None, help="barras cerradas que se piden al broker por ciclo")
+    p.add_argument("--firma", default="apex_50k_intraday")
+    p.add_argument("--corrida", default=None, help="Carpeta de output con validaciones.json (default: la vigente)")
+    p.add_argument("--journal", default=None, help="Carpeta raíz del journal (default: output/demo)")
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hermes", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"hermes {__version__}")
     ap.add_argument("--log", default=None, help="Archivo de log adicional")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte):
+    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar):
         f(sub)
     a = ap.parse_args(argv)
     # Windows con stdout redirigido usa cp1252: los símbolos (→, ≥, ✗) romperían el comando al final
@@ -178,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
             from .reporte import generar
             generar(a.micro, a.largo, a.out, tramos=a.tramo)
             return 0
+        if a.cmd == "ejecutar":
+            from .ejecucion.cli import main_ejecutar
+            return main_ejecutar(a, c)
     except FileNotFoundError as e:
         print(f"\n  ✗ {e}", file=sys.stderr)
         return 3

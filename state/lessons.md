@@ -143,3 +143,18 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
     (momentum/ruptura ×4, reversión ×3, eventos, microestructura, compresión, VWAP como soporte)
     nada supera ≈ +0.05R OOS ni Sharpe/trade 0.03 en el mejor caso. La siguiente decisión no es
     otra hipótesis: es de diseño (multiplicidad, cuenta propia vs. prop, escala temporal).
+
+## 2026-10-26 — Lecciones de la pista D (agente demo)
+
+33. **Separar tubería de edge.** Conectar una estrategia con expectancy negativa a una demo no
+    dice nada del edge, pero sí mide lo que ningún backtest mide: slippage real, latencia, zona
+    horaria del broker, comportamiento del kill switch. Por eso el modo `tuberia` existe y el
+    journal lo etiqueta `evidencia_de_edge = false`: que nadie, ni Hermes, confunda un buen día
+    de demo con una validación.
+34. **La regla dura se hace código, no texto.** "Solo demo" vive en el adaptador (`CuentaNoDemo`
+    si `trade_mode != DEMO`, sin flag para saltarlo) y en la guardia, no solo en CLAUDE.md. Un
+    límite que depende de que alguien lo recuerde no es un límite.
+35. **El vigilante decide antes de la orden, no después.** El orden del ciclo es señal → guardia
+    → vigilante → orden. Si el vigilante solo comentara después, sería un diario, no una
+    supervisión. `pausar` bloquea la entrada de esa barra; `detener` (atraso > 30 min o spread
+    5× el máximo) la de todas hasta que el contexto cambie.

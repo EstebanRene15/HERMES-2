@@ -33,6 +33,15 @@ Guardar como CSV o JSONL para poder analizarlo con pandas.
 | `calidad_decision` | int | 1–5, independiente del resultado |
 | `nota` | str | Breve. Qué se vio, qué se pensó |
 
+### Campos que agrega el agente demo (v1.4, `output/demo/<fecha>/trades.jsonl`)
+
+| Campo | Tipo | Notas |
+|---|---|---|
+| `modo` | str | `observar` / `senal` / `tuberia`. Solo `senal` sobre una celda con PASA cuenta como Fase 2 |
+| `evidencia_de_edge` | bool | `false` en `tuberia`: mide fills y latencia, no edge |
+| `slippage_pts` | float | entrada real − cierre de la señal, adverso positivo. Modelo: 0.5 tick base / 1.0 estrés |
+| `motivo_salida` | str | stop / objetivo / tiempo / cierre_forzado / guardia / interrupcion |
+
 ## Los tres campos que importan más
 
 `en_plan`, `tamano_autorizado` y `salida_por_regla` son booleanos aburridos y son

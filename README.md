@@ -1,15 +1,15 @@
-# Hermes v1.4 — copiloto cuantitativo y agente demo (micro futuros CME)
+# Hermes v1.4 — copiloto cuantitativo y agente de ejecución (micro futuros CME)
 
 Investigación, backtesting walk-forward, simulación de reglas prop, documentación y, desde
-v1.4, agente de ejecución **solo en cuenta demo** (MT5) para MES/MNQ. **Hermes nunca opera
-dinero real.** Las reglas duras están en `CLAUDE.md`; la guía del agente en
-`references/ejecucion-demo.md`.
+v1.4, agente de ejecución algorítmica (MT5) para MES/MNQ. En qué cuenta se usa (demo o real)
+lo decide Esteban. Las reglas duras están en `CLAUDE.md`; la guía del agente en
+`references/ejecucion.md`.
 
 ```
 hermes-repo/
 ├── hermes/                  # paquete
 │   ├── cli.py               #   hermes datos|validar|fase1|calibrar|senal|reporte|ejecutar
-│   ├── ejecucion/           #   agente demo: broker (MT5/simulado), guardia, vigilante, agente, journal
+│   ├── ejecucion/           #   agente: broker (MT5/simulado), guardia, vigilante, agente, journal
 │   ├── config.py            #   carga config/hermes.toml (única fuente de parámetros)
 │   ├── datos.py             #   Databento (vista previa / --confirmar --tope) y validación
 │   ├── fase1.py             #   matriz completa + prop + manifiesto + validaciones.json

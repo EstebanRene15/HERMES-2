@@ -29,6 +29,7 @@ output/ronda4_piloto/*.log
 output/fase1_micro/*.log
 *.dbn
 *.dbn.zst
-# agente demo: journal y vigilia fuera de git; el kill switch es local
+# agente: journal y vigilia fuera de git; el kill switch es local
+output/agente/
 output/demo/
 state/KILL_SWITCH

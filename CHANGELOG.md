@@ -1,5 +1,15 @@
 # CHANGELOG — Hermes
 
+## v1.4.1 — 2026-10-26
+
+### Se retira la restricción demo/real (decisión de Esteban, `state/rules-changed.md` segunda entrada)
+- La decisión de en qué cuenta opera el agente (demo o real) y cuándo es de Esteban. Se elimina
+  `CuentaNoDemo`, el flag `solo_demo` y el criterio de cuenta en la guardia. El adaptador MT5 registra
+  `CUENTA DEMO` / `CUENTA REAL` al conectar (log, consola y `inicio_sesion` del journal).
+- Config: `[demo]` → `[agente]` (mismos campos menos `solo_demo`). Journal: `output/agente/<fecha>/`.
+  Guía: `references/ejecucion.md`. CLAUDE.md reglas 1 y 8 reescritas.
+- Sin cambios en guardia (resto), vigilante, motor, puerta ni hipótesis. 165 pruebas.
+
 ## v1.4.0 — 2026-10-26
 
 ### Agente de ejecución SOLO en cuenta demo (`hermes ejecutar`)

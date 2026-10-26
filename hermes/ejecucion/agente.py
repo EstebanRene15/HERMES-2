@@ -1,19 +1,19 @@
 """
 Hermes — ejecucion/agente.py
-El ciclo del agente demo, una vez por barra de 1 minuto:
+El ciclo del agente, una vez por barra de 1 minuto:
 
-  1. cuenta       → el broker confirma que es demo (si no, CuentaNoDemo y fin)
+  1. cuenta       → balance y tipo de cuenta (demo/real, informativo) del broker
   2. barras       → últimas N barras cerradas, RTH, indicadores, régimen
   3. cerrados     → trades cerrados hoy (P&L del día, slippage real) al journal
   4. posición     → salida por tiempo (max_bars) si corresponde
   5. señal        → la estrategia sobre la última barra cerrada → SenalOperativa
-  6. guardia      → límites duros (demo, kill switch, pérdida diaria, ventana, spread...)
+  6. guardia      → límites duros (kill switch, pérdida diaria, ventana, spread...)
   7. vigilante    → lectura del contexto y veredicto (continuar / pausar / detener)
   8. orden        → solo si hay señal, la guardia permite y el vigilante dice continuar
-  9. journal      → todo queda escrito en output/demo/<fecha>/
+  9. journal      → todo queda escrito en output/agente/<fecha>/
 
 Modos: observar (nunca envía), senal (solo celdas con veredicto PASA archivado),
-tuberia (1 contrato en demo para medir fills y latencia; NO es evidencia de edge).
+tuberia (tamaño fijo, 1 contrato, para medir fills y latencia; NO es evidencia de edge).
 
 Misma lógica que el motor: la señal se decide con el cierre de la barra i y la orden
 va a mercado, es decir, se llena en la barra i+1. Una posición a la vez. Nunca overnight.
@@ -34,7 +34,7 @@ from ..core.regime import regimen_reglas
 from ..core.signal import EstadoCuenta, PresupuestoRiesgo, SenalOperativa, Validacion, generar_senal
 from ..core.strategies import ESTRATEGIAS
 from ..log import ET, get
-from .broker import Broker, CuentaNoDemo, Orden, TradeCerrado
+from .broker import Broker, Orden, TradeCerrado
 from .guardia import Contexto, Guardia
 from .journal import Journal, ahora_et
 from .vigilante import Vigilante, resumen_sesion
@@ -89,9 +89,12 @@ class Agente:
         if f != self._fecha:
             self._fecha = f
             self.n_bloqueadas = 0
+            info = self.broker.cuenta()
             self.journal.evento(hora, "inicio_sesion", modo=self.ca.modo, estrategia=self.ca.estrategia,
                                 contrato=self.ca.contrato.symbol, simbolo_broker=self.ca.simbolo_broker,
-                                params=self.ca.params, puerta=self.val.linea())
+                                params=self.ca.params, puerta=self.val.linea(),
+                                cuenta={"login": info.login, "servidor": info.servidor,
+                                        "tipo": "DEMO" if info.es_demo else "REAL", "balance": info.balance})
 
     def _registrar_cerrados(self, hora: pd.Timestamp, cerrados: list[TradeCerrado]) -> None:
         for t in cerrados:
@@ -126,7 +129,7 @@ class Agente:
             s.riesgo_usd = round(s.pts_riesgo * self.ca.contrato.point_value * n, 2)
             s.objetivo_usd = round(s.pts_objetivo * self.ca.contrato.point_value * n, 2)
             s.limitante = "modo tubería (tamaño fijo, no autoriza capital real)"
-            s.avisos.append("MODO TUBERÍA: mide fills y latencia en demo. No es evidencia de edge.")
+            s.avisos.append("MODO TUBERÍA: mide fills y latencia. No es evidencia de edge.")
         return s
 
     # ------------------------------------------------------------ ciclo --
@@ -134,9 +137,7 @@ class Agente:
         hora = self.reloj()
         self.n_ciclos += 1
         self._nuevo_dia(hora)
-        info = self.broker.cuenta()                       # BrokerMT5 lanza CuentaNoDemo si no es demo
-        if self.guardia.lim.solo_demo and not info.es_demo:
-            raise CuentaNoDemo("la cuenta no es demo")
+        info = self.broker.cuenta()
         sim = self.ca.simbolo_broker
 
         raw = self.broker.barras(sim, self.ca.barras_historia)
@@ -181,7 +182,7 @@ class Agente:
             posiciones = self.broker.posiciones(sim)
         if decision.accion == "abortar":
             self.journal.evento(hora, "abortar", motivos=decision.motivos)
-            raise CuentaNoDemo("; ".join(decision.motivos))
+            raise RuntimeError("; ".join(decision.motivos))
 
         ver = self.vigilante.observar(hora, raw, bars, regimen, tick, info, cerrados, posiciones, senal, decision)
         self._ultimo_veredicto = ver
@@ -270,13 +271,13 @@ def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: s
     val, ent = cargar_validacion(contrato, clasif, estrategia, corrida)
     params = ent.get("params") or {k: v[0] for k, v in c.grilla(estrategia).items()}
     params = {k: v for k, v in params.items() if k != "dummy"}
-    demo = c.demo
-    lim = Limites.desde_config(demo)
+    ag_cfg = c.agente
+    lim = Limites.desde_config(ag_cfg)
     max_bars = int(c.estrategias[estrategia].get("max_bars", c.walkforward["max_bars"]))
     ca = ConfigAgente(estrategia=estrategia, contrato=specs[contrato],
-                      simbolo_broker=str(demo["simbolos"].get(contrato, contrato)), modo=modo, clasif=clasif,
+                      simbolo_broker=str(ag_cfg["simbolos"].get(contrato, contrato)), modo=modo, clasif=clasif,
                       params=params, firma=firma,
-                      barras_historia=int(barras_historia or demo["barras_historia"]), max_bars=max_bars,
+                      barras_historia=int(barras_historia or ag_cfg["barras_historia"]), max_bars=max_bars,
                       rth=(c.hermes["rth_inicio"], c.hermes["rth_fin"]))
     vig = Vigilante(specs[contrato], lim, val, modo, max_bars=max_bars)
     return Agente(broker, c, ca, Guardia(lim), vig, Journal(journal_raiz), val, reloj=reloj)

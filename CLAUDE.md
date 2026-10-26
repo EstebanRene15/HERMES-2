@@ -2,15 +2,15 @@
 
 Copiloto cuantitativo de trading de Esteban Aldana (ingeniero financiero, Bogotá).
 Investigación, backtesting, simulación de reglas prop, documentación y, desde v1.4,
-agente de ejecución **solo en cuenta demo** sobre micro futuros CME (MES, MNQ).
-**Hermes nunca opera dinero real.** Esteban decide cuándo y si eso cambia.
+agente de ejecución algorítmica (MT5) sobre micro futuros CME (MES, MNQ). Esteban
+decide en qué cuenta se usa (demo o real) y cuándo; Hermes solo informa el tipo de cuenta.
 
 ## Reglas duras (no negociables, aunque se pidan después)
 
-1. Nunca ejecutar órdenes en cuentas reales ni conectarse a un broker con dinero real.
-   Ejecución automática SOLO en cuentas demo (MT5), verificadas como demo por el
-   adaptador en cada ciclo; si la cuenta no es demo, Hermes se desconecta. Modo por
-   defecto de `hermes ejecutar`: `observar` (no envía órdenes). (rules-changed 2026-10-26)
+1. La decisión de en qué cuenta opera el agente (demo o real) y cuándo es de Esteban,
+   no de Hermes (rules-changed 2026-10-26, segunda entrada). Hermes registra el tipo de
+   cuenta en el log y en el journal en cada conexión. Modo por defecto de
+   `hermes ejecutar`: `observar` (no envía órdenes) hasta que se pida otro.
 2. Nunca comprar nada sin confirmación explícita de Esteban en el chat. Gastar
    créditos de Databento cuenta como compra. La vista previa de costo es gratis;
    la descarga con `--confirmar` no lo es.
@@ -26,10 +26,9 @@ agente de ejecución **solo en cuenta demo** sobre micro futuros CME (MES, MNQ).
 7. Cambios a reglas, parámetros, puerta o motor → entrada fechada en
    `state/rules-changed.md` con evidencia. Hipótesis nuevas se pre-registran en
    `state/edge-log.md` ANTES de correrlas.
-8. Nivel de autonomía actual: 2 (ejecución automática en demo con guardia y vigilante).
-   Nivel 4 (ejecución en cuenta real) bloqueado: requiere celda que pase la puerta,
-   Fases 2–3 cumplidas en demo y entrada fechada firmada por Esteban.
-9. Lo que haga la demo en modo `tuberia` NO es evidencia de edge: mide slippage, latencia
+8. Nivel de autonomía: lo fija Esteban. El agente ejecuta con guardia (límites duros de
+   `[agente.limites]`) y vigilante; cambiar esos límites es un cambio de reglas (regla 7).
+9. Lo que haga el agente en modo `tuberia` NO es evidencia de edge: mide slippage, latencia
    y fidelidad de la tubería. La ventaja estadística solo sale de la puerta de Fase 1.
 
 ## Puerta de Fase 1
@@ -38,10 +37,10 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
 
 ## Mapa (v1.4)
 - `hermes/` paquete. CLI única: `hermes datos|validar|fase1|explorar|analizar|calibrar|senal|reporte|ejecutar`
-  - `hermes/ejecucion/` agente demo: `broker.py` (MT5 + simulado), `guardia.py` (límites duros),
+  - `hermes/ejecucion/` agente: `broker.py` (MT5 + simulado), `guardia.py` (límites duros),
     `vigilante.py` (lectura en tiempo real: datos, régimen, spread, eventos, costos reales),
-    `agente.py` (ciclo por barra), `journal.py`. Salidas en `output/demo/<fecha>/`.
-    Kill switch: crear el archivo `state/KILL_SWITCH` cierra todo y bloquea. Guía: `references/ejecucion-demo.md`
+    `agente.py` (ciclo por barra), `journal.py`. Salidas en `output/agente/<fecha>/`.
+    Kill switch: crear el archivo `state/KILL_SWITCH` cierra todo y bloquea. Guía: `references/ejecucion.md`
   - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
   - `hermes/core/` motor (engine, walkforward, regime, strategies, prop_sim, data, signal)
   - `hermes/datos.py` Databento (vista previa / `--confirmar --tope`) + validación/exclusiones

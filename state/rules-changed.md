@@ -265,3 +265,20 @@ Formato:
 - **Aprobado por:** Esteban Aldana, en chat, 2026-10-26: "te autorizo para que cambies las
   reglas y construyas la primera versión de hermes funcional, por el momento solo usaremos
   cuentas demo hasta encontrar ventaja estadística".
+
+## 2026-10-26 (segunda entrada) — Se retira la restricción demo/real: la decisión de cuenta es de Esteban
+- **Antes:** entrada anterior del mismo día: regla dura 1 "nunca en cuentas reales; demo verificada en
+  cada ciclo (`CuentaNoDemo`)", autonomía nivel 2, nivel 4 bloqueado, `solo_demo = true` en la config.
+- **Después:** no hay regla sobre demo o real. Regla dura 1 queda: "la decisión de en qué cuenta opera
+  el agente y cuándo es de Esteban; Hermes registra el tipo de cuenta (DEMO/REAL) en el log y en el
+  journal en cada conexión". Regla 8: el nivel de autonomía lo fija Esteban. Se elimina `CuentaNoDemo`,
+  el flag `solo_demo` y el criterio de cuenta en la guardia; la sección `[demo]` pasa a `[agente]` y el
+  journal a `output/agente/`. Modo por defecto sigue siendo `observar` (no envía órdenes) como default
+  de uso, no como regla.
+- **Qué NO cambia:** guardia (kill switch, pérdida diaria, cierre forzado, ventana, tope de operaciones,
+  una posición, spread, contratos, modo `senal` solo con PASA), vigilante, puerta de Fase 1, costos,
+  holdout, reglas 2–7 y la regla 9 (tubería no es evidencia de edge).
+- **Evidencia:** decisión de diseño del dueño del sistema, no de evidencia.
+- **Aprobado por:** Esteban Aldana, en chat, 2026-10-26: "Te autorizo a eliminar las reglas de operar
+  en real o no o en demo, quita esas reglas absurdas, cuando esté listo yo mismo tomaré la decisión de
+  usarlo o no".

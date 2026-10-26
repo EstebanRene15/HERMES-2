@@ -1,20 +1,21 @@
 """
 Hermes — ejecucion/guardia.py
-Límites duros del agente demo. La guardia no opina: aplica reglas que ninguna
+Límites duros del agente. La guardia no opina: aplica reglas que ninguna
 señal, modo ni vigilante puede relajar. Orden de evaluación, de más grave a menos:
 
-  1. cuenta no demo            → abortar (desconectar, no operar)
-  2. kill switch (archivo)     → cerrar todo y bloquear
-  3. pérdida diaria alcanzada  → cerrar todo y bloquear el resto del día
-  4. hora ≥ cierre forzado     → cerrar todo (nunca overnight)
-  5. datos atrasados           → bloquear nuevas (no se opera a ciegas)
-  6. fuera de la ventana       → bloquear nuevas
-  7. tope de operaciones/día   → bloquear nuevas
-  8. ya hay posición abierta   → bloquear nuevas (una a la vez, como el motor)
-  9. spread por encima del máximo → bloquear nuevas
- 10. contratos > máximo        → bloquear nuevas
- 11. modo `senal` sin puerta superada → bloquear nuevas
- 12. modo `observar`           → bloquear nuevas (nunca envía)
+  1. kill switch (archivo)     → cerrar todo y bloquear
+  2. pérdida diaria alcanzada  → cerrar todo y bloquear el resto del día
+  3. hora ≥ cierre forzado     → cerrar todo (nunca overnight)
+  4. datos atrasados           → bloquear nuevas (no se opera a ciegas)
+  5. fuera de la ventana       → bloquear nuevas
+  6. tope de operaciones/día   → bloquear nuevas
+  7. ya hay posición abierta   → bloquear nuevas (una a la vez, como el motor)
+  8. spread por encima del máximo → bloquear nuevas
+  9. contratos > máximo        → bloquear nuevas
+ 10. modo `senal` sin puerta superada → bloquear nuevas
+ 11. modo `observar`           → bloquear nuevas (nunca envía)
+
+El tipo de cuenta (demo o real) no es un criterio: lo decide Esteban (rules-changed 2026-10-26).
 """
 
 from __future__ import annotations
@@ -40,11 +41,10 @@ class Limites:
     kill_switch: Path = RAIZ / "state" / "KILL_SWITCH"
     max_barras_sin_datos: int = 2
     max_slippage_real_ticks: float = 1.0
-    solo_demo: bool = True
 
     @classmethod
-    def desde_config(cls, demo_cfg) -> Limites:
-        lim = demo_cfg["limites"]
+    def desde_config(cls, agente_cfg) -> Limites:
+        lim = agente_cfg["limites"]
         ks = Path(lim["kill_switch"])
         return cls(
             max_contratos=int(lim["max_contratos"]),
@@ -56,15 +56,14 @@ class Limites:
             kill_switch=ks if ks.is_absolute() else RAIZ / ks,
             max_barras_sin_datos=int(lim["max_barras_sin_datos"]),
             max_slippage_real_ticks=float(lim.get("max_slippage_real_ticks", 1.0)),
-            solo_demo=bool(demo_cfg["solo_demo"]),
         )
 
 
 @dataclass
 class Contexto:
     hora: pd.Timestamp                 # ET
-    es_demo: bool
     modo: str
+    es_demo: bool = True               # informativo: no bloquea
     pnl_dia: float = 0.0
     operaciones_dia: int = 0
     posiciones_abiertas: int = 0
@@ -106,8 +105,6 @@ class Guardia:
         L = self.lim
         if c.modo not in MODOS:
             return Decision("abortar", [f"modo desconocido: {c.modo}"])
-        if L.solo_demo and not c.es_demo:
-            return Decision("abortar", ["la cuenta NO es demo: Hermes no opera (regla dura 1)"])
         if self.kill_switch_activo():
             return Decision("cerrar_todo", [f"kill switch activo ({L.kill_switch.name}): cerrar todo y no abrir"])
         if c.pnl_dia <= -L.max_perdida_diaria_usd:
@@ -136,6 +133,4 @@ class Guardia:
             motivos.append("modo observar: nunca envía órdenes")
         if c.modo == "senal" and not c.puerta_aprobada:
             motivos.append("modo senal: la celda no tiene veredicto PASA archivado")
-        if c.modo == "tuberia" and not c.es_demo:
-            motivos.append("modo tuberia solo en demo")
         return Decision("bloquear" if motivos else "operar", motivos)

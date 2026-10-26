@@ -5,7 +5,7 @@ El propósito de las puertas es que la decisión de arriesgar dinero la tome la
 evidencia y no el entusiasmo.
 
 **Fase actual: 1 — cuatro rondas con datos reales (2026-10-08): NINGUNA hipótesis
-pasa la puerta. Desde 2026-10-26 corre en paralelo la pista D (agente en cuenta demo,
+pasa la puerta. Desde 2026-10-26 corre en paralelo la pista D (agente de ejecución,
 ver abajo): no sustituye la puerta, prepara la tubería para cuando algo la pase. Ronda 4 (RR fijo 1:3, pedido por Esteban): H13 y H14 cribadas en piloto
 (100 variantes), confirmación intacta.**
 
@@ -89,35 +89,36 @@ datos sin hipótesis que los necesite.
 
 ---
 
-## Pista D — Agente en cuenta demo (en paralelo a Fase 1, costo $0) — EN CURSO desde 2026-10-26
+## Pista D — Agente de ejecución (en paralelo a Fase 1, costo $0) — EN CURSO desde 2026-10-26
 
-Decisión de Esteban (rules-changed 2026-10-26): Hermes pasa a ser un agente algorítmico
-con una capa que vigila y razona en tiempo real, **solo en cuentas demo** hasta que exista
-ventaja estadística. Construido en v1.4: `hermes ejecutar` (broker MT5 + simulado, guardia,
-vigilante, journal). Modos `observar` (default), `tuberia` (1 contrato, no es edge), `senal`
-(solo celdas con PASA archivado: hoy ninguna). Guía: `references/ejecucion-demo.md`.
+Decisión de Esteban (rules-changed 2026-10-26, dos entradas): Hermes pasa a ser un agente
+algorítmico con una capa que vigila y razona en tiempo real. En qué cuenta se usa (demo o
+real) y cuándo lo decide Esteban; Hermes solo registra el tipo de cuenta. Construido en v1.4:
+`hermes ejecutar` (broker MT5 + simulado, guardia, vigilante, journal). Modos `observar`
+(default), `tuberia` (1 contrato, no es edge), `senal` (solo celdas con PASA archivado: hoy
+ninguna). Guía: `references/ejecucion.md`.
 
-- [x] Adaptador MT5 que se niega a operar si la cuenta no es demo; credenciales solo en entorno
+- [x] Adaptador MT5 que informa DEMO/REAL al conectar; credenciales solo en entorno
 - [x] Guardia: kill switch, pérdida diaria, cierre forzado 15:55, ventana, tope de operaciones,
       una posición, spread, contratos, modo
 - [x] Vigilante determinista: datos, régimen, spread, eventos CPI/NFP, slippage real, cuenta,
       posición, señal, puerta → continuar/pausar/detener con pensamiento escrito por barra
 - [x] Broker simulado con los supuestos del motor; replay de datos reales o sintéticos
-- [ ] Primera conexión real a una demo MT5 de futuros CME (requiere instalar terminal + `[mt5]`)
+- [ ] Primera conexión a un MT5 de futuros CME (requiere instalar terminal + `[mt5]`)
 - [ ] Puerta de tubería: ≥ 5 sesiones sin alerta de datos, ≥ 20 fills con slippage medio
       ≤ 1.0 tick, 0 overnight, kill switch probado en vivo
 
 **Lo que la pista D NO hace:** no cambia la puerta de Fase 1 ni genera evidencia de edge.
-Cuando una celda pase Fase 1, la demo ya calibrada es la Fase 2.
+Cuando una celda pase Fase 1, la tubería ya calibrada es la Fase 2.
 
 ---
 
 ## Fase 2 — Calibración de ejecución (4 semanas, costo $0–15) — BLOQUEADA
 
 Requiere al menos una celda que pase Fase 1. Con la pista D calibrada, la Fase 2 es
-`hermes ejecutar --modo senal` sobre la celda aprobada en demo.
+`hermes ejecutar --modo senal` sobre la celda aprobada.
 
-**Puerta:** la ejecución (automática en demo) replica el backtest dentro de un margen definido
+**Puerta:** la ejecución automática replica el backtest dentro de un margen definido
 de antemano sobre al menos 100 operaciones.
 
 ---

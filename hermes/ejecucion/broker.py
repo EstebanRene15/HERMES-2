@@ -12,8 +12,8 @@ Adaptadores de broker. Interfaz mínima que necesita el agente:
   cerrados_hoy(simbolo) → trades cerrados en la sesión (para P&L del día y slippage real)
 
 BrokerMT5 importa MetaTrader5 de forma perezosa (solo Windows, requiere el terminal
-instalado). Se niega a operar si la cuenta no es demo (CuentaNoDemo): es la regla
-dura 1 hecha código. Credenciales SOLO en HERMES_MT5_LOGIN/PASSWORD/SERVER.
+instalado). Registra en el log si la cuenta es DEMO o REAL; en qué cuenta se opera lo
+decide Esteban. Credenciales SOLO en HERMES_MT5_LOGIN/PASSWORD/SERVER.
 
 BrokerSimulado reproduce barras históricas o sintéticas con fills conservadores
 (apertura de la barra siguiente ± slippage; si una barra toca stop y objetivo, stop).
@@ -35,10 +35,6 @@ from ..log import get
 log = get("broker")
 
 ET = TZ
-
-
-class CuentaNoDemo(RuntimeError):
-    """La cuenta conectada no es demo. Hermes no opera (regla dura 1)."""
 
 
 class BrokerError(RuntimeError):
@@ -254,17 +250,16 @@ class BrokerMT5:
     (extra `[mt5]`). Si HERMES_MT5_LOGIN/PASSWORD/SERVER están en el entorno se usan;
     si no, se toma la cuenta con la que el terminal ya está conectado.
 
-    En `conectar()` y en cada `cuenta()` se verifica `trade_mode == DEMO`. Si no lo
-    es, se desconecta y lanza CuentaNoDemo. No hay flag para saltarse esto.
+    `cuenta()` informa `es_demo` (trade_mode == DEMO). No bloquea nada: el tipo de
+    cuenta se registra y la decisión de usarla es de Esteban.
     """
 
     def __init__(self, tz_broker: str = "Etc/UTC", magic: int = 20261026, desviacion_ticks: int = 2,
-                 tick_size: float = 0.25, solo_demo: bool = True, mt5=None):
+                 tick_size: float = 0.25, mt5=None):
         self.tz_broker = tz_broker
         self.magic = magic
         self.desviacion_ticks = desviacion_ticks
         self.tick_size = tick_size
-        self.solo_demo = solo_demo
         self._mt5 = mt5           # inyectable en pruebas
         self._conectado = False
         self._esperados: dict[int, float] = {}
@@ -293,7 +288,9 @@ class BrokerMT5:
             raise BrokerError(f"MT5 initialize falló: {m.last_error()}")
         self._conectado = True
         info = self.cuenta()
-        log.info(f"MT5 conectado: login {info.login} · {info.servidor} · {'DEMO' if info.es_demo else 'NO DEMO'} · balance {info.balance:,.2f}")
+        tipo = "DEMO" if info.es_demo else "REAL"
+        (log.info if info.es_demo else log.warning)(
+            f"MT5 conectado: login {info.login} · {info.servidor} · CUENTA {tipo} · balance {info.balance:,.2f} {info.moneda}")
         return info
 
     def desconectar(self) -> None:
@@ -307,9 +304,6 @@ class BrokerMT5:
         if ai is None:
             raise BrokerError(f"account_info vacío: {m.last_error()}")
         es_demo = int(ai.trade_mode) == int(m.ACCOUNT_TRADE_MODE_DEMO)
-        if self.solo_demo and not es_demo:
-            self.desconectar()
-            raise CuentaNoDemo(f"La cuenta {ai.login} @ {ai.server} NO es demo (trade_mode={ai.trade_mode}). Hermes no opera.")
         return InfoCuenta(int(ai.login), str(ai.server), es_demo, float(ai.balance), float(ai.equity), str(ai.currency))
 
     # ------------------------------------------------------------ datos --

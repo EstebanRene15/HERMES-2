@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.4.0"
+version = "1.4.1"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -17,12 +17,11 @@ rth_fin = "15:59"        # 390 barras; la barra 16:00 es posterior al cierre del
 redondeo_tick = true     # stop/objetivo a la grilla de precios, en dirección adversa
 trade_through = true     # el objetivo solo se llena si el precio lo atraviesa
 
-# ---------------------------------------------------------------- demo
-# Agente de ejecución SOLO en cuenta demo (rules-changed 2026-10-26). `solo_demo` no se
-# puede poner en false sin una entrada fechada firmada por Esteban: el adaptador MT5 lo
-# verifica en cada ciclo y se desconecta si la cuenta no es demo.
-[demo]
-solo_demo = true
+# ---------------------------------------------------------------- agente
+# Agente de ejecución (hermes ejecutar). En qué cuenta se usa (demo o real) lo decide
+# Esteban (rules-changed 2026-10-26, segunda entrada); Hermes registra el tipo de cuenta
+# en log y journal. Cambiar [agente.limites] es un cambio de reglas (regla 7).
+[agente]
 broker = "mt5"
 tz_broker = "Etc/UTC"       # zona horaria del servidor MT5 (verificar en el terminal; el vigilante detecta atraso)
 magic = 20261026            # identificador de las órdenes de Hermes en MT5
@@ -31,7 +30,7 @@ barras_historia = 12000     # ≈ 30 sesiones RTH: los indicadores con percentil
 intervalo_s = 60            # un ciclo por barra de 1 minuto
 modo_default = "observar"   # observar | senal | tuberia
 
-[demo.limites]
+[agente.limites]
 max_contratos = 1
 max_operaciones_dia = 3
 max_perdida_diaria_usd = 150.0
@@ -42,7 +41,7 @@ kill_switch = "state/KILL_SWITCH"
 max_barras_sin_datos = 2       # atraso tolerado entre la última barra cerrada y el reloj
 max_slippage_real_ticks = 1.0  # por encima del escenario de estrés el vigilante pausa
 
-[demo.simbolos]
+[agente.simbolos]
 # Nombre del contrato en el broker MT5 (depende del broker; verificar en Market Watch).
 MES = "MES"
 MNQ = "MNQ"

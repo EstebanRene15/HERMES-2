@@ -1,8 +1,8 @@
-# Ejecución en cuenta demo (MT5) — guía de puesta en marcha
+# Ejecución con MT5 — guía de puesta en marcha
 
-Desde v1.4 Hermes puede operar **solo en cuentas demo** (rules-changed 2026-10-26). El
-adaptador verifica en cada ciclo que la cuenta sea demo y se desconecta si no lo es. No hay
-flag para saltarse eso. Nivel de autonomía 2; cuenta real (nivel 4) bloqueada.
+Desde v1.4 Hermes ejecuta órdenes vía MetaTrader 5. En qué cuenta se usa (demo o real) y
+cuándo lo decide Esteban (rules-changed 2026-10-26, segunda entrada). Hermes imprime y
+registra `CUENTA DEMO` o `CUENTA REAL` al conectar; no bloquea ninguna de las dos.
 
 ## Qué hace `hermes ejecutar`
 
@@ -10,13 +10,13 @@ Un ciclo por barra de 1 minuto:
 
 | Paso | Módulo | Qué pasa |
 |---|---|---|
-| 1 | `broker.py` | confirma cuenta demo, trae las últimas N barras cerradas, tick, posiciones, trades del día |
+| 1 | `broker.py` | informa tipo de cuenta (DEMO/REAL), trae las últimas N barras cerradas, tick, posiciones, trades del día |
 | 2 | `core/data.py`, `core/regime.py` | RTH, indicadores (VWAP, ATR, OR...), régimen por reglas |
 | 3 | `core/strategies.py`, `core/signal.py` | la estrategia sobre la última barra cerrada → tarjeta con stop, objetivo, tamaño |
-| 4 | `guardia.py` | límites duros: demo, kill switch, pérdida diaria, cierre forzado, ventana, tope de operaciones, una posición a la vez, spread, contratos, modo |
+| 4 | `guardia.py` | límites duros: kill switch, pérdida diaria, cierre forzado, ventana, tope de operaciones, una posición a la vez, spread, contratos, modo |
 | 5 | `vigilante.py` | lee datos, mercado, spread, eventos CPI/NFP, slippage real, cuenta, posición, señal, puerta → `continuar / pausar / detener` + pensamiento escrito |
 | 6 | `broker.py` | orden a mercado con SL/TP solo si hay señal, la guardia permite y el vigilante dice continuar |
-| 7 | `journal.py` | todo a `output/demo/<fecha>/` (`eventos.jsonl`, `vigilia.jsonl`, `trades.jsonl`) |
+| 7 | `journal.py` | todo a `output/agente/<fecha>/` (`eventos.jsonl`, `vigilia.jsonl`, `trades.jsonl`) |
 
 Misma lógica que el motor: decisión al cierre de la barra i, fill en la i+1, una posición,
 salida por stop, objetivo o `max_bars`, nunca overnight (cierre forzado 15:55 ET).
@@ -26,7 +26,7 @@ salida por stop, objetivo o `max_bars`, nunca overnight (cierre forzado 15:55 ET
 | Modo | Envía órdenes | Cuándo usarlo |
 |---|---|---|
 | `observar` (default) | nunca | primeras conexiones: verificar datos, zona horaria, símbolo, pensamientos del vigilante |
-| `tuberia` | sí, tamaño fijo `max_contratos` (1) | medir fills, slippage real y latencia en demo. **No es evidencia de edge** y el journal lo marca así |
+| `tuberia` | sí, tamaño fijo `max_contratos` (1) | medir fills, slippage real y latencia. **No es evidencia de edge** y el journal lo marca así |
 | `senal` | solo si la celda tiene veredicto **PASA** archivado en `validaciones.json` | hoy ninguna celda lo tiene: equivale a `observar` |
 
 ## Puesta en marcha (una vez)
@@ -34,8 +34,8 @@ salida por stop, objetivo o `max_bars`, nunca overnight (cierre forzado 15:55 ET
 1. **Broker con micro futuros CME en MT5.** Hermes está construido sobre MES/MNQ reales (datos
    Databento, costos CME). Brokers de CFD (NAS100/US500) son otro instrumento: otros costos,
    horarios y microestructura; nada de la Fase 1 aplica tal cual. Buscar un broker de futuros que
-   ofrezca MT5 con demo (p. ej. AMP Futures). Verificar el nombre del símbolo en Market Watch.
-2. **Instalar el terminal MT5 del broker** y entrar con la cuenta demo.
+   ofrezca MT5 (p. ej. AMP Futures). Verificar el nombre del símbolo en Market Watch.
+2. **Instalar el terminal MT5 del broker** y entrar con la cuenta que Esteban decida (demo o real).
 3. **Paquete Python** (solo Windows):
    ```powershell
    .\.venv\Scripts\pip install -e ".[mt5]"
@@ -44,14 +44,14 @@ salida por stop, objetivo o `max_bars`, nunca overnight (cierre forzado 15:55 ET
    ```powershell
    [Environment]::SetEnvironmentVariable('HERMES_MT5_LOGIN',    '12345678', 'User')
    [Environment]::SetEnvironmentVariable('HERMES_MT5_PASSWORD', '...',      'User')
-   [Environment]::SetEnvironmentVariable('HERMES_MT5_SERVER',   'Broker-Demo', 'User')
+   [Environment]::SetEnvironmentVariable('HERMES_MT5_SERVER',   'Broker-Server', 'User')
    ```
    Nunca en archivos del repo (regla dura 6).
-5. **Config** `config/hermes.toml`, sección `[demo]`:
-   - `[demo.simbolos]`: nombre exacto del contrato en el broker (`MES = "MESZ5"`, por ejemplo).
+5. **Config** `config/hermes.toml`, sección `[agente]`:
+   - `[agente.simbolos]`: nombre exacto del contrato en el broker (`MES = "MESZ5"`, por ejemplo).
    - `tz_broker`: zona horaria del servidor MT5 (en el terminal: Ayuda → Acerca de, o la hora del
      Market Watch vs. UTC). Si está mal, el vigilante lo detecta como "atraso" y la guardia no opera.
-   - `[demo.limites]`: 1 contrato, 3 operaciones/día, −150 USD/día, spread ≤ 2 ticks, ventana
+   - `[agente.limites]`: 1 contrato, 3 operaciones/día, −150 USD/día, spread ≤ 2 ticks, ventana
      09:30–15:30 ET, cierre forzado 15:55 ET. Cambiarlos = entrada en `state/rules-changed.md`.
 
 ## Primera sesión
@@ -63,14 +63,14 @@ salida por stop, objetivo o `max_bars`, nunca overnight (cierre forzado 15:55 ET
 # 2. una sesión completa observando (Ctrl+C para parar; cierra lo de Hermes si hubiera algo)
 .\.venv\Scripts\hermes ejecutar --broker mt5 --modo observar
 
-# 3. tubería: 1 contrato en demo durante una sesión
+# 3. tubería: 1 contrato durante una sesión
 .\.venv\Scripts\hermes ejecutar --broker mt5 --modo tuberia --ciclos 390
 ```
 
-Revisar después `output/demo/<fecha>/`:
+Revisar después `output/agente/<fecha>/`:
 - `vigilia.jsonl`: un pensamiento por barra. Si aparece `alerta datos`, revisar `tz_broker` o el feed.
 - `trades.jsonl`: cada fill con `slippage_pts` (entrada real vs. cierre de la señal). El modelo
-  del backtest asume 0.5 tick base / 1.0 estrés. Si la demo da más, Fase 2 lo tiene que absorber.
+  del backtest asume 0.5 tick base / 1.0 estrés. Si la cuenta da más, Fase 2 lo tiene que absorber.
 - `eventos.jsonl`: señales, bloqueos de la guardia con motivo, órdenes, cierres.
 
 ## Kill switch
@@ -96,10 +96,10 @@ El simulado reproduce las barras una a una con los mismos supuestos conservadore
 
 ## Puerta de tubería (propuesta, antes de Fase 2)
 
-Para considerar la tubería "calibrada" y pasar a usar la demo como Fase 2 cuando exista una celda
-que pase Fase 1: ≥ 5 sesiones en vivo sin `alerta datos`; ≥ 20 fills en `tuberia` con slippage
+Para considerar la tubería "calibrada" y usarla como Fase 2 cuando exista una celda que pase
+Fase 1: ≥ 5 sesiones en vivo sin `alerta datos`; ≥ 20 fills en `tuberia` con slippage
 real medio ≤ 1.0 tick; 0 posiciones overnight; kill switch probado en vivo al menos una vez.
-Nada de esto dice si hay edge. Eso solo lo dice la puerta de Fase 1.
+Nada de esto dice si hay edge. Eso solo lo dice la puerta de Fase 1. Con qué cuenta se hace es decisión de Esteban.
 
 ## Lo que sigue (no construido)
 

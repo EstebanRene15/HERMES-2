@@ -1,4 +1,4 @@
-"""Agente demo: guardia, broker simulado, adaptador MT5 (con módulo falso), vigilante, agente y CLI."""
+"""Agente de ejecución: guardia, broker simulado, adaptador MT5 (con módulo falso), vigilante, agente y CLI."""
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,7 +14,7 @@ from hermes.core import data as D  # noqa: E402
 from hermes.core.prop_sim import MES  # noqa: E402
 from hermes.core.signal import Validacion  # noqa: E402
 from hermes.ejecucion import agente as A  # noqa: E402
-from hermes.ejecucion.broker import BrokerMT5, BrokerSimulado, CuentaNoDemo, InfoCuenta, Orden, Tick  # noqa: E402
+from hermes.ejecucion.broker import BrokerMT5, BrokerSimulado, InfoCuenta, Orden, Tick  # noqa: E402
 from hermes.ejecucion.guardia import Contexto, Guardia, Limites  # noqa: E402
 from hermes.ejecucion.journal import Journal  # noqa: E402
 from hermes.ejecucion.vigilante import Vigilante  # noqa: E402
@@ -36,10 +36,10 @@ def _ctx(**kw) -> Contexto:
 
 
 # ---------------------------------------------------------------- guardia --
-def test_guardia_aborta_si_no_es_demo(tmp_path):
+def test_guardia_no_distingue_demo_de_real(tmp_path):
+    # Decisión de Esteban (rules-changed 2026-10-26, segunda entrada): el tipo de cuenta no bloquea.
     g = Guardia(_lim(tmp_path))
-    d = g.evaluar(_ctx(es_demo=False))
-    assert d.accion == "abortar" and "demo" in d.motivos[0]
+    assert g.evaluar(_ctx(es_demo=False)).permitido and g.evaluar(_ctx(es_demo=True)).permitido
 
 
 def test_guardia_kill_switch_cierra_todo(tmp_path):
@@ -87,8 +87,8 @@ def test_guardia_modo_senal_con_puerta_pasa_permite(tmp_path):
 
 
 def test_limites_desde_config():
-    lim = Limites.desde_config(cfg().demo)
-    assert lim.solo_demo is True and lim.max_contratos == 1 and lim.kill_switch.name == "KILL_SWITCH"
+    lim = Limites.desde_config(cfg().agente)
+    assert lim.max_contratos == 1 and lim.kill_switch.name == "KILL_SWITCH"
 
 
 # ------------------------------------------------------- broker simulado --
@@ -183,12 +183,13 @@ class _MT5Falso:
         return []
 
 
-def test_mt5_rechaza_cuenta_real():
+def test_mt5_cuenta_real_conecta_y_se_informa(caplog):
     m = _MT5Falso(trade_mode=2)
     br = BrokerMT5(mt5=m)
-    with pytest.raises(CuentaNoDemo):
-        br.conectar()
-    assert m.shutdowns == 1
+    with caplog.at_level("WARNING", logger="hermes.broker"):
+        info = br.conectar()
+    assert info.es_demo is False and m.shutdowns == 0
+    assert any("CUENTA REAL" in r.getMessage() for r in caplog.records)
 
 
 def test_mt5_demo_barras_en_et_sin_la_barra_en_formacion_y_orden():
@@ -258,7 +259,7 @@ def _agente(tmp_path, modo, seed=11, cursor=None, historia=2500, **lim):
     c = cfg()
     raw = D.filtrar_rth(D.sintetico(n_dias=40, seed=seed))[["open", "high", "low", "close", "volume"]]
     br = BrokerSimulado(raw, cursor=cursor if cursor is not None else len(raw) - 391, simbolo="MES")
-    ag = A.construir(c, br, "opening_range", "MES", modo, journal_raiz=tmp_path / "demo", barras_historia=historia,
+    ag = A.construir(c, br, "opening_range", "MES", modo, journal_raiz=tmp_path / "agente", barras_historia=historia,
                      reloj=lambda: br.ahora)
     ag.guardia = Guardia(_lim(tmp_path, **lim))
     ag.vigilante.lim = ag.guardia.lim
@@ -321,12 +322,13 @@ def test_agente_kill_switch_cierra_posicion(tmp_path):
     assert ag.ciclo()["enviada"] is False
 
 
-def test_agente_cuenta_no_demo_aborta(tmp_path):
+def test_agente_cuenta_real_opera_y_queda_registrada(tmp_path):
     ag, br = _agente(tmp_path, "tuberia")
     br.es_demo = False
-    br.avanzar()
-    with pytest.raises(CuentaNoDemo):
-        ag.ciclo()
+    r = ag.replay()
+    assert r["ordenes"] >= 1
+    ini = [e for e in Journal.leer(r["carpeta"], "eventos.jsonl") if e["tipo"] == "inicio_sesion"][0]
+    assert ini["cuenta"]["tipo"] == "REAL"
 
 
 def test_agente_salida_por_tiempo(tmp_path):
@@ -353,6 +355,6 @@ def test_cli_ejecutar_simulado(tmp_path):
     assert any(p.name == "vigilia.jsonl" for p in (tmp_path / "j").rglob("*.jsonl"))
 
 
-def test_config_demo_es_solo_demo_y_modo_default_observar():
-    d = cfg().demo
-    assert d["solo_demo"] is True and d["modo_default"] == "observar" and d["broker"] == "mt5"
+def test_config_agente_modo_default_observar():
+    d = cfg().agente
+    assert "solo_demo" not in d and d["modo_default"] == "observar" and d["broker"] == "mt5"

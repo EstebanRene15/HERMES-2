@@ -2,9 +2,9 @@
 Hermes — hermes/cli.py
 CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte | ejecutar
 
-Hermes investiga y, desde v1.4, ejecuta SOLO en cuenta demo (`hermes ejecutar`,
-regla dura 1, rules-changed 2026-10-26). Nunca opera dinero real. Gastar créditos
-de Databento cuenta como compra y requiere --confirmar con un --tope autorizado (regla 2).
+Hermes investiga y, desde v1.4, ejecuta vía MT5 (`hermes ejecutar`). En qué cuenta
+(demo o real) lo decide Esteban (rules-changed 2026-10-26). Gastar créditos de
+Databento cuenta como compra y requiere --confirmar con un --tope autorizado (regla 2).
 """
 
 from __future__ import annotations
@@ -109,13 +109,13 @@ def _p_reporte(sub):
 
 
 def _p_ejecutar(sub):
-    p = sub.add_parser("ejecutar", help="Agente demo: ciclo por barra con guardia y vigilante (SOLO cuentas demo)")
+    p = sub.add_parser("ejecutar", help="Agente de ejecución: ciclo por barra con guardia y vigilante (MT5 o simulado)")
     p.add_argument("--estrategia", default="opening_range")
     p.add_argument("--contrato", default="MES")
     p.add_argument("--clasif", default="reglas", choices=["reglas", "gmm", "ninguno"])
     p.add_argument("--modo", default=None, choices=["observar", "senal", "tuberia"],
-                   help="observar: nunca envía · senal: solo celdas con PASA archivado · tuberia: 1 contrato en demo (no es edge)")
-    p.add_argument("--broker", default=None, choices=["mt5", "simulado"], help="default: [demo].broker de la config")
+                   help="observar: nunca envía · senal: solo celdas con PASA archivado · tuberia: tamaño fijo, 1 contrato (no es edge)")
+    p.add_argument("--broker", default=None, choices=["mt5", "simulado"], help="default: [agente].broker de la config")
     p.add_argument("--replay", default=None, help="simulado: archivo de barras (parquet/csv) a reproducir")
     p.add_argument("--sintetico", action="store_true", help="simulado: barras sintéticas (solo para probar la tubería)")
     p.add_argument("--dias", type=int, default=3, help="simulado: sesiones a reproducir (las últimas del archivo)")

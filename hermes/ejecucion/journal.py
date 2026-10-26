@@ -1,7 +1,7 @@
 """
 Hermes — ejecucion/journal.py
-Registro JSONL de la sesión demo: señales, decisiones, órdenes, fills, cierres y
-pensamientos del vigilante. Un archivo por día en output/demo/<fecha>/.
+Registro JSONL de la sesión del agente: señales, decisiones, órdenes, fills, cierres y
+pensamientos del vigilante. Un archivo por día en output/agente/<fecha>/.
 
 Los trades cerrados se escriben con los campos del esquema de references/journal-schema.md
 más `modo` (observar/senal/tuberia): lo que se opere en `tuberia` no es evidencia de edge.
@@ -33,8 +33,8 @@ def _json(o):
 
 
 class Journal:
-    def __init__(self, raiz: Path | None = None, etiqueta: str = "demo"):
-        self.raiz = Path(raiz) if raiz else RAIZ / "output" / "demo"
+    def __init__(self, raiz: Path | None = None, etiqueta: str = "agente"):
+        self.raiz = Path(raiz) if raiz else RAIZ / "output" / "agente"
         self.etiqueta = etiqueta
         self._fecha: str | None = None
         self.carpeta: Path | None = None

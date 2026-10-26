@@ -8,8 +8,8 @@ lo decide Esteban. Las reglas duras están en `CLAUDE.md`; la guía del agente e
 ```
 hermes-repo/
 ├── hermes/                  # paquete
-│   ├── cli.py               #   hermes datos|validar|fase1|calibrar|senal|reporte|ejecutar
-│   ├── ejecucion/           #   agente: broker (MT5/simulado), guardia, vigilante, agente, journal
+│   ├── cli.py               #   hermes datos|validar|fase1|calibrar|senal|reporte|ejecutar|orbe
+│   ├── ejecucion/           #   agente: broker (MT5/simulado), guardia, vigilante, agente+cartera, seleccion, orbe, journal
 │   ├── config.py            #   carga config/hermes.toml (única fuente de parámetros)
 │   ├── datos.py             #   Databento (vista previa / --confirmar --tope) y validación
 │   ├── fase1.py             #   matriz completa + prop + manifiesto + validaciones.json

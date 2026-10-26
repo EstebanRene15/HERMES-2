@@ -282,3 +282,37 @@ Formato:
 - **Aprobado por:** Esteban Aldana, en chat, 2026-10-26: "Te autorizo a eliminar las reglas de operar
   en real o no o en demo, quita esas reglas absurdas, cuando esté listo yo mismo tomaré la decisión de
   usarlo o no".
+
+## 2026-10-26 (tercera entrada) — Límites para la cuenta de 100.000 USD, cartera automática, símbolos CFD y orbe
+- **Antes:** `[demo.limites]` pensado para un contrato: 1 contrato fijo, 3 operaciones/día, −150 USD/día,
+  sin piso de cuenta, una celda por proceso elegida a mano, sin interfaz.
+- **Después (`[agente.limites]`, hermes.toml):** sizing por riesgo fijo **250 USD/operación (0,25 %)**
+  = riesgo / (puntos de stop × valor del punto por lote del broker), redondeado al paso del símbolo;
+  **pérdida diaria máxima 1.000 USD (1 %)** → cierra todo y bloquea el resto del día; **pérdida total
+  máxima 5.000 USD (5 %)** desde `balance_referencia = 100.000` → piso de cuenta 95.000: cierra todo y
+  se queda detenido hasta decisión de Esteban; máx 4 operaciones/día; máx 2 posiciones simultáneas en
+  la cuenta (una por símbolo); tope duro 50 lotes/orden; spread máx 4 ticks (de MES/MNQ); ventana
+  09:30–15:30 ET; cierre forzado 15:55 ET; `state/PAUSA` (no abre nuevas) además de `state/KILL_SWITCH`.
+- **Cartera automática (`[agente.cartera] estrategias = "auto"`, `hermes/ejecucion/seleccion.py`):**
+  por contrato se opera la celda archivada con mejor evidencia: primero las de veredicto PASA; si
+  ninguna, candidatas de tubería (expectancy > 0 en base y estrés, n ≥ 200) ordenadas por p corregido
+  y expectancy; gmm excluido en vivo. Selección del 2026-10-26: **MNQ → vwap_pullback** (exp +0,053R,
+  estrés +0,036R, n 780, p 0,996, NO PASA); **MES → ninguna** (ninguna celda MES con expectancy > 0 en
+  base y estrés). Esto no cambia la puerta: ninguna celda tiene p < 0,05 y el modo `tuberia` sigue
+  etiquetado como no-edge (regla 9). Pedido de Esteban: "la estrategia con mayor significancia
+  estadística"; la respuesta honesta es que ninguna la tiene y el ranking lo muestra.
+- **Símbolos:** el servidor MetaQuotes-Demo (cuenta 10013316188, 100.000 USD) no tiene micro futuros
+  CME. `[agente.simbolos]` mapea MES → US500 y MNQ → USTEC (índices CFD: 1 USD/pt/lote, paso 0,1 lote).
+  Son OTRO instrumento: costos, horario y microestructura distintos; la evidencia de Fase 1 no
+  transfiere tal cual. Hallazgo de la sonda del 2026-10-26: en MetaQuotes-Demo esos símbolos tienen
+  `trade_mode = 0` (NO operables) y el terminal tenía Algo Trading apagado; la guardia bloquea por
+  ambas causas y el estado lo muestra. Operar requiere un broker cuya demo permita esos índices (o
+  micros reales en MT5, p. ej. AMP) y el botón Algo Trading activado.
+- **Orbe (`hermes orbe`, `hermes/ejecucion/orbe.py`):** esfera flotante con panel: estado, pensamientos
+  del vigilante, posiciones, iniciar/detener agente, pausa, kill switch y chat. Respuestas
+  deterministas desde `output/agente/estado.json`. `[orbe] claude = false`: las preguntas libres solo
+  van a la API de Claude si Esteban lo activa y pone ANTHROPIC_API_KEY (gasta créditos, regla 2).
+- **Evidencia:** decisión de diseño de Esteban ("ajusta las reglas de pérdida diaria teniendo en cuenta
+  [100.000]… que Hermes como agente sea capaz de gestionar la cuenta como un trader profesional").
+  Los porcentajes (0,25 % / 1 % / 5 %) son convención de gestión de riesgo, no evidencia de edge.
+- **Aprobado por:** Esteban Aldana, en chat, 2026-10-26.

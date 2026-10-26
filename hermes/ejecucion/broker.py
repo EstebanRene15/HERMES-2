@@ -3,21 +3,22 @@ Hermes — ejecucion/broker.py
 Adaptadores de broker. Interfaz mínima que necesita el agente:
 
   conectar() / desconectar()
-  cuenta()            → InfoCuenta (login, servidor, es_demo, balance, equity)
-  tick(simbolo)       → Tick (bid, ask)
-  barras(simbolo, n)  → DataFrame OHLCV de 1 min, índice tz America/New_York, SOLO barras cerradas
-  posiciones(simbolo) → lista de Posicion
-  enviar(Orden)       → Fill (a mercado, con SL y TP adjuntos)
-  cerrar(Posicion)    → Fill
-  cerrados_hoy(simbolo) → trades cerrados en la sesión (para P&L del día y slippage real)
+  cuenta()               → InfoCuenta (login, servidor, es_demo, balance, equity, algo_trading)
+  especificacion(simbolo) → Especificacion (valor del punto por lote, tick, volúmenes, operable)
+  tick(simbolo)          → Tick (bid, ask)
+  barras(simbolo, n)     → DataFrame OHLCV de 1 min, índice tz America/New_York, SOLO barras cerradas
+  posiciones(simbolo)    → lista de Posicion (None → todas las de Hermes)
+  enviar(Orden)          → Fill (a mercado, con SL y TP adjuntos)
+  cerrar(Posicion)       → Fill
+  cerrados_hoy(simbolo)  → trades cerrados en la sesión (None → todos; P&L del día y slippage real)
 
 BrokerMT5 importa MetaTrader5 de forma perezosa (solo Windows, requiere el terminal
-instalado). Registra en el log si la cuenta es DEMO o REAL; en qué cuenta se opera lo
-decide Esteban. Credenciales SOLO en HERMES_MT5_LOGIN/PASSWORD/SERVER.
+instalado). Registra en el log si la cuenta es DEMO o REAL y si el terminal tiene el
+Algo Trading activado; en qué cuenta se opera lo decide Esteban. Credenciales SOLO en
+HERMES_MT5_LOGIN/PASSWORD/SERVER.
 
 BrokerSimulado reproduce barras históricas o sintéticas con fills conservadores
 (apertura de la barra siguiente ± slippage; si una barra toca stop y objetivo, stop).
-Sirve para pruebas y para ensayar el agente sin terminal.
 """
 
 from __future__ import annotations
@@ -50,6 +51,37 @@ class InfoCuenta:
     balance: float
     equity: float
     moneda: str = "USD"
+    algo_trading: bool = True        # MT5: botón "Algo Trading" del terminal
+
+    @property
+    def tipo(self) -> str:
+        return "DEMO" if self.es_demo else "REAL"
+
+
+@dataclass(frozen=True)
+class Especificacion:
+    """Lo que hace falta para dimensionar y mandar una orden en ESTE broker."""
+    simbolo: str
+    valor_punto_lote: float      # USD por punto de precio por 1.0 de volumen
+    tick_size: float             # paso mínimo de precio del símbolo
+    vol_min: float
+    vol_max: float
+    vol_step: float
+    operable: bool = True
+    descripcion: str = ""
+    stops_level_pts: float = 0.0  # distancia mínima del SL/TP al precio, en puntos
+
+    def redondear_volumen(self, v: float) -> float:
+        if v <= 0:
+            return 0.0
+        pasos = int(v / self.vol_step + 1e-9)
+        v = round(pasos * self.vol_step, 6)
+        if v < self.vol_min:
+            return 0.0
+        return min(v, self.vol_max)
+
+    def redondear_precio(self, p: float) -> float:
+        return round(round(p / self.tick_size) * self.tick_size, 6)
 
 
 @dataclass(frozen=True)
@@ -74,6 +106,7 @@ class Posicion:
     tp: float
     hora_apertura: pd.Timestamp
     comentario: str = ""
+    no_realizado: float = 0.0
 
 
 @dataclass(frozen=True)
@@ -123,12 +156,13 @@ class Broker(Protocol):
     def conectar(self) -> InfoCuenta: ...
     def desconectar(self) -> None: ...
     def cuenta(self) -> InfoCuenta: ...
+    def especificacion(self, simbolo: str) -> Especificacion: ...
     def tick(self, simbolo: str) -> Tick: ...
     def barras(self, simbolo: str, n: int) -> pd.DataFrame: ...
-    def posiciones(self, simbolo: str) -> list[Posicion]: ...
+    def posiciones(self, simbolo: str | None = None) -> list[Posicion]: ...
     def enviar(self, orden: Orden) -> Fill: ...
     def cerrar(self, pos: Posicion, motivo: str = "") -> Fill: ...
-    def cerrados_hoy(self, simbolo: str) -> list[TradeCerrado]: ...
+    def cerrados_hoy(self, simbolo: str | None = None) -> list[TradeCerrado]: ...
 
 
 # ------------------------------------------------------------- simulado --
@@ -148,6 +182,8 @@ class BrokerSimulado:
     es_demo: bool = True
     cursor: int = 0
     simbolo: str = "MES"
+    vol_min: float = 1.0
+    vol_step: float = 1.0
     _pos: Posicion | None = None
     _pendiente: Orden | None = None
     _cerrados: list[TradeCerrado] = field(default_factory=list)
@@ -171,6 +207,9 @@ class BrokerSimulado:
         eq = bal + (self._no_realizado() if self._pos else 0.0)
         return InfoCuenta(login=0, servidor="simulado", es_demo=self.es_demo, balance=bal, equity=eq)
 
+    def especificacion(self, simbolo: str) -> Especificacion:
+        return Especificacion(simbolo, self.point_value, self.tick_size, self.vol_min, 100.0, self.vol_step, True, "simulado")
+
     def _no_realizado(self) -> float:
         c = float(self.bars["close"].iloc[self.cursor])
         return (c - self._pos.precio) * self._pos.direccion * self.point_value * self._pos.volumen
@@ -183,8 +222,11 @@ class BrokerSimulado:
         ini = max(0, self.cursor + 1 - n)
         return self.bars.iloc[ini:self.cursor + 1][["open", "high", "low", "close", "volume"]].copy()
 
-    def posiciones(self, simbolo: str) -> list[Posicion]:
-        return [self._pos] if self._pos is not None else []
+    def posiciones(self, simbolo: str | None = None) -> list[Posicion]:
+        if self._pos is None:
+            return []
+        self._pos.no_realizado = self._no_realizado()
+        return [self._pos]
 
     def enviar(self, orden: Orden) -> Fill:
         if self._pos is not None:
@@ -202,7 +244,7 @@ class BrokerSimulado:
         self._cerrar_en(salida, self.ahora, motivo or "manual")
         return Fill(True, pos.ticket, salida, self.ahora)
 
-    def cerrados_hoy(self, simbolo: str) -> list[TradeCerrado]:
+    def cerrados_hoy(self, simbolo: str | None = None) -> list[TradeCerrado]:
         hoy = self.ahora.date()
         return [t for t in self._cerrados if t.hora_salida.date() == hoy]
 
@@ -250,19 +292,18 @@ class BrokerMT5:
     (extra `[mt5]`). Si HERMES_MT5_LOGIN/PASSWORD/SERVER están en el entorno se usan;
     si no, se toma la cuenta con la que el terminal ya está conectado.
 
-    `cuenta()` informa `es_demo` (trade_mode == DEMO). No bloquea nada: el tipo de
-    cuenta se registra y la decisión de usarla es de Esteban.
+    `cuenta()` informa `es_demo` (trade_mode == DEMO) y `algo_trading` (botón del
+    terminal). No bloquea por tipo de cuenta: la decisión es de Esteban.
     """
 
-    def __init__(self, tz_broker: str = "Etc/UTC", magic: int = 20261026, desviacion_ticks: int = 2,
-                 tick_size: float = 0.25, mt5=None):
+    def __init__(self, tz_broker: str = "Etc/UTC", magic: int = 20261026, desviacion_ticks: int = 20, mt5=None):
         self.tz_broker = tz_broker
         self.magic = magic
         self.desviacion_ticks = desviacion_ticks
-        self.tick_size = tick_size
         self._mt5 = mt5           # inyectable en pruebas
         self._conectado = False
         self._esperados: dict[int, float] = {}
+        self._specs: dict[str, Especificacion] = {}
 
     @property
     def mt5(self):
@@ -288,9 +329,10 @@ class BrokerMT5:
             raise BrokerError(f"MT5 initialize falló: {m.last_error()}")
         self._conectado = True
         info = self.cuenta()
-        tipo = "DEMO" if info.es_demo else "REAL"
         (log.info if info.es_demo else log.warning)(
-            f"MT5 conectado: login {info.login} · {info.servidor} · CUENTA {tipo} · balance {info.balance:,.2f} {info.moneda}")
+            f"MT5 conectado: login {info.login} · {info.servidor} · CUENTA {info.tipo} · balance {info.balance:,.2f} {info.moneda}")
+        if not info.algo_trading:
+            log.warning("Algo Trading DESACTIVADO en el terminal MT5: toda orden será rechazada hasta activar el botón")
         return info
 
     def desconectar(self) -> None:
@@ -304,7 +346,26 @@ class BrokerMT5:
         if ai is None:
             raise BrokerError(f"account_info vacío: {m.last_error()}")
         es_demo = int(ai.trade_mode) == int(m.ACCOUNT_TRADE_MODE_DEMO)
-        return InfoCuenta(int(ai.login), str(ai.server), es_demo, float(ai.balance), float(ai.equity), str(ai.currency))
+        ti = m.terminal_info()
+        algo = bool(ti.trade_allowed) if ti is not None else True
+        return InfoCuenta(int(ai.login), str(ai.server), es_demo, float(ai.balance), float(ai.equity), str(ai.currency), algo)
+
+    def especificacion(self, simbolo: str) -> Especificacion:
+        m = self.mt5
+        si = m.symbol_info(simbolo)
+        if si is None:
+            raise BrokerError(f"símbolo {simbolo} no existe en este broker: {m.last_error()}")
+        if not si.visible:
+            m.symbol_select(simbolo, True)
+        tick = float(si.trade_tick_size) or float(si.point)
+        valor_punto = (float(si.trade_tick_value) / tick) if tick else 0.0
+        operable = int(si.trade_mode) == int(getattr(m, "SYMBOL_TRADE_MODE_FULL", 4))
+        spec = Especificacion(simbolo, valor_punto, tick, float(si.volume_min), float(si.volume_max), float(si.volume_step),
+                              operable, str(si.description), float(si.trade_stops_level) * float(si.point))
+        self._specs[simbolo] = spec
+        if not operable:
+            log.warning(f"{simbolo} ('{si.description}') NO es operable en este broker (trade_mode={si.trade_mode})")
+        return spec
 
     # ------------------------------------------------------------ datos --
     def _a_et(self, segundos) -> pd.DatetimeIndex:
@@ -332,17 +393,28 @@ class BrokerMT5:
         return out.iloc[:-1]      # la última es la barra en formación: solo cerradas
 
     # -------------------------------------------------------- posiciones --
-    def posiciones(self, simbolo: str) -> list[Posicion]:
+    def posiciones(self, simbolo: str | None = None) -> list[Posicion]:
         m = self.mt5
-        ps = m.positions_get(symbol=simbolo) or []
+        ps = (m.positions_get(symbol=simbolo) if simbolo else m.positions_get()) or []
         out = []
         for p in ps:
             if int(p.magic) != self.magic:
                 continue
             d = +1 if int(p.type) == int(m.POSITION_TYPE_BUY) else -1
-            out.append(Posicion(int(p.ticket), simbolo, d, float(p.volume), float(p.price_open),
-                                float(p.sl), float(p.tp), self._a_et([int(p.time)])[0], str(p.comment)))
+            out.append(Posicion(int(p.ticket), str(p.symbol), d, float(p.volume), float(p.price_open),
+                                float(p.sl), float(p.tp), self._a_et([int(p.time)])[0], str(p.comment),
+                                float(getattr(p, "profit", 0.0))))
         return out
+
+    def _filling(self, simbolo: str):
+        m = self.mt5
+        si = m.symbol_info(simbolo)
+        modo = int(si.filling_mode) if si is not None else 0
+        if modo & 2:
+            return m.ORDER_FILLING_IOC
+        if modo & 1:
+            return m.ORDER_FILLING_FOK
+        return getattr(m, "ORDER_FILLING_RETURN", m.ORDER_FILLING_IOC)
 
     def enviar(self, orden: Orden) -> Fill:
         m = self.mt5
@@ -355,7 +427,7 @@ class BrokerMT5:
             "type": m.ORDER_TYPE_BUY if compra else m.ORDER_TYPE_SELL,
             "price": float(t.ask if compra else t.bid), "sl": float(orden.sl), "tp": float(orden.tp),
             "deviation": int(self.desviacion_ticks), "magic": self.magic, "comment": orden.comentario[:31],
-            "type_time": m.ORDER_TIME_GTC, "type_filling": m.ORDER_FILLING_IOC,
+            "type_time": m.ORDER_TIME_GTC, "type_filling": self._filling(orden.simbolo),
         }
         res = m.order_send(req)
         if res is None:
@@ -377,7 +449,7 @@ class BrokerMT5:
             "type": m.ORDER_TYPE_BUY if compra else m.ORDER_TYPE_SELL, "position": pos.ticket,
             "price": float(t.ask if compra else t.bid), "deviation": int(self.desviacion_ticks),
             "magic": self.magic, "comment": f"hermes:{motivo}"[:31],
-            "type_time": m.ORDER_TIME_GTC, "type_filling": m.ORDER_FILLING_IOC,
+            "type_time": m.ORDER_TIME_GTC, "type_filling": self._filling(pos.simbolo),
         }
         res = m.order_send(req)
         if res is None:
@@ -385,7 +457,7 @@ class BrokerMT5:
         ok = int(res.retcode) == int(m.TRADE_RETCODE_DONE)
         return Fill(ok, pos.ticket, float(res.price), pd.Timestamp.now(tz=ET), f"retcode {res.retcode}: {res.comment}")
 
-    def cerrados_hoy(self, simbolo: str) -> list[TradeCerrado]:
+    def cerrados_hoy(self, simbolo: str | None = None) -> list[TradeCerrado]:
         """Reconstruye los trades del día a partir de los deals (entrada + salida por posición)."""
         m = self.mt5
         hoy = pd.Timestamp.now(tz=ET).normalize()
@@ -393,7 +465,7 @@ class BrokerMT5:
         deals = m.history_deals_get(desde, datetime.now()) or []
         por_pos: dict[int, list] = {}
         for d in deals:
-            if int(d.magic) != self.magic or str(d.symbol) != simbolo:
+            if int(d.magic) != self.magic or (simbolo and str(d.symbol) != simbolo):
                 continue
             por_pos.setdefault(int(d.position_id), []).append(d)
         out = []
@@ -405,7 +477,7 @@ class BrokerMT5:
             e, s = ent[0], sal[-1]
             direccion = +1 if int(e.type) == int(m.DEAL_TYPE_BUY) else -1
             pnl = sum(float(d.profit) + float(d.commission) + float(d.swap) + float(getattr(d, "fee", 0.0)) for d in ds)
-            out.append(TradeCerrado(pid, simbolo, direccion, float(e.volume), float(e.price), float(s.price),
+            out.append(TradeCerrado(pid, str(e.symbol), direccion, float(e.volume), float(e.price), float(s.price),
                                     self._a_et([int(e.time)])[0], self._a_et([int(s.time)])[0], pnl,
                                     str(s.comment), str(e.comment), self._esperados.get(int(e.order))))
         return sorted(out, key=lambda t: t.hora_salida)

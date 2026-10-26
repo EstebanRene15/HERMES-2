@@ -59,9 +59,9 @@ class Journal:
     def evento(self, hora, tipo: str, **campos) -> dict:
         return self.escribir("eventos.jsonl", hora, tipo=tipo, **campos)
 
-    def pensamiento(self, hora, veredicto) -> dict:
+    def pensamiento(self, hora, veredicto, **campos) -> dict:
         return self.escribir("vigilia.jsonl", hora, accion=veredicto.accion, resumen=veredicto.resumen,
-                             observaciones=[asdict(o) for o in veredicto.observaciones])
+                             observaciones=[asdict(o) for o in veredicto.observaciones], **campos)
 
     def trade(self, hora, t, modo: str, setup: str, regimen: str, stop_inicial: float, objetivo: float,
               riesgo_usd: float) -> dict:

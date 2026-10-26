@@ -37,10 +37,14 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
 
 ## Mapa (v1.4)
 - `hermes/` paquete. CLI única: `hermes datos|validar|fase1|explorar|analizar|calibrar|senal|reporte|ejecutar`
-  - `hermes/ejecucion/` agente: `broker.py` (MT5 + simulado), `guardia.py` (límites duros),
-    `vigilante.py` (lectura en tiempo real: datos, régimen, spread, eventos, costos reales),
-    `agente.py` (ciclo por barra), `journal.py`. Salidas en `output/agente/<fecha>/`.
-    Kill switch: crear el archivo `state/KILL_SWITCH` cierra todo y bloquea. Guía: `references/ejecucion.md`
+  - `hermes/ejecucion/` agente: `broker.py` (MT5 + simulado, specs del símbolo), `guardia.py` (límites
+    duros de `[agente.limites]`: riesgo 0,25 %, día 1 %, piso 5 %), `vigilante.py` (lectura en tiempo real),
+    `agente.py` (ciclo por barra + `Cartera` multi-celda + `estado.json`), `seleccion.py` (cartera "auto":
+    celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control
+    y chat), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
+    `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
+  - Cuenta actual (2026-10-26): MetaQuotes-Demo 100.000 USD. Sin micros CME: MES→US500, MNQ→USTEC (CFD,
+    otro instrumento). Esos símbolos NO eran operables en esa demo y el Algo Trading estaba apagado.
   - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
   - `hermes/core/` motor (engine, walkforward, regime, strategies, prop_sim, data, signal)
   - `hermes/datos.py` Databento (vista previa / `--confirmar --tope`) + validación/exclusiones

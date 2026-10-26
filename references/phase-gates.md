@@ -104,7 +104,10 @@ ninguna). Guía: `references/ejecucion.md`.
 - [x] Vigilante determinista: datos, régimen, spread, eventos CPI/NFP, slippage real, cuenta,
       posición, señal, puerta → continuar/pausar/detener con pensamiento escrito por barra
 - [x] Broker simulado con los supuestos del motor; replay de datos reales o sintéticos
-- [ ] Primera conexión a un MT5 de futuros CME (requiere instalar terminal + `[mt5]`)
+- [x] Primera conexión MT5 (2026-10-26): MetaQuotes-Demo 100.000 USD, barras en ET correctas, vigilante OK
+- [x] Límites de cuenta (0,25 % / 1 % / 5 %), cartera automática por evidencia, orbe de control (v1.5)
+- [ ] Broker cuya demo permita operar US500/USTEC (MetaQuotes-Demo los tiene deshabilitados) o micros CME
+      reales en MT5; Algo Trading activado en el terminal
 - [ ] Puerta de tubería: ≥ 5 sesiones sin alerta de datos, ≥ 20 fills con slippage medio
       ≤ 1.0 tick, 0 overnight, kill switch probado en vivo
 

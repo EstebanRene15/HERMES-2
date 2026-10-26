@@ -78,8 +78,13 @@ class Vigilante:
             obs.append(Observacion("alerta", "datos", "sin barras del broker"))
             return 10_000
         ultima = pd.Timestamp(raw.index[-1])
-        atraso = int(max(0.0, (hora - (ultima + pd.Timedelta(minutes=1))).total_seconds() // 60))
-        if atraso > self.lim.max_barras_sin_datos:
+        delta = int((hora - (ultima + pd.Timedelta(minutes=1))).total_seconds() // 60)
+        atraso = abs(delta)
+        if delta < -self.lim.max_barras_sin_datos:
+            obs.append(Observacion("alerta", "datos",
+                                   f"última barra cerrada {ultima:%H:%M} ET está {-delta} min EN EL FUTURO: "
+                                   f"zona horaria del broker mal configurada (tz_broker)"))
+        elif atraso > self.lim.max_barras_sin_datos:
             obs.append(Observacion("alerta", "datos",
                                    f"última barra cerrada {ultima:%H:%M} ET, atraso {atraso} min: feed caído, mercado cerrado "
                                    f"o zona horaria del broker mal configurada (tz_broker)"))

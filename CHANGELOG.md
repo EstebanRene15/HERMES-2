@@ -1,5 +1,25 @@
 # CHANGELOG — Hermes
 
+## v1.5.0 — 2026-10-26
+
+### Gestión de cuenta de 100k, cartera automática, orbe (`state/rules-changed.md`, tercera entrada)
+- `[agente.limites]`: sizing por riesgo fijo (250 USD = 0,25 %), pérdida diaria 1.000 (1 %), piso de
+  cuenta −5.000 (5 %) con parada hasta decisión humana, 4 ops/día, 2 posiciones por cuenta, tope 50
+  lotes, `state/PAUSA`. `Especificacion` del símbolo leída del broker (valor del punto por lote, paso de
+  volumen, operable, stops level); volumen fraccionario; precios de SL/TP al tick del símbolo.
+- `seleccion.py` + `hermes ejecutar --cartera auto|--ranking`: ranking de todas las celdas archivadas
+  (PASA primero; luego candidatas de tubería con exp > 0 en base y estrés y n ≥ 200; gmm fuera). Hoy:
+  MNQ → vwap_pullback (candidata, NO PASA); MES → ninguna.
+- `Cartera`: varias celdas en un proceso con guardia compartida (P&L y posiciones de toda la cuenta),
+  `output/agente/estado.json` por ciclo, errores de una celda aislados.
+- Guardia: bloquea si el símbolo no es operable o el Algo Trading del terminal está apagado; vigilante
+  detecta barras "del futuro" (tz_broker mal).
+- `hermes orbe`: esfera flotante (tkinter) con panel de estado, pensamientos, posiciones, botones
+  (iniciar/detener agente, pausar, reanudar, kill) y chat determinista; Claude opcional (`[orbe] claude`).
+- Sonda MT5 2026-10-26: MetaQuotes-Demo 100.000 USD, servidor UTC+2, sin micros CME; US500/USTEC con
+  `trade_mode = 0` (no operables) y Algo Trading apagado. Conexión en vivo verificada en modo observar.
+- Suite 165 → 179 pruebas. Extras `[mt5]` y `[orbe]`.
+
 ## v1.4.1 — 2026-10-26
 
 ### Se retira la restricción demo/real (decisión de Esteban, `state/rules-changed.md` segunda entrada)

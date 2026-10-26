@@ -1,41 +1,49 @@
 """
 Hermes — ejecucion/agente.py
-El ciclo del agente, una vez por barra de 1 minuto:
+El ciclo del agente, una vez por barra de 1 minuto y por celda (estrategia × contrato):
 
-  1. cuenta       → balance y tipo de cuenta (demo/real, informativo) del broker
-  2. barras       → últimas N barras cerradas, RTH, indicadores, régimen
-  3. cerrados     → trades cerrados hoy (P&L del día, slippage real) al journal
-  4. posición     → salida por tiempo (max_bars) si corresponde
-  5. señal        → la estrategia sobre la última barra cerrada → SenalOperativa
-  6. guardia      → límites duros (kill switch, pérdida diaria, ventana, spread...)
-  7. vigilante    → lectura del contexto y veredicto (continuar / pausar / detener)
-  8. orden        → solo si hay señal, la guardia permite y el vigilante dice continuar
-  9. journal      → todo queda escrito en output/agente/<fecha>/
+  1. cuadro        → la cartera trae cuenta, posiciones y trades del día de TODA la cuenta
+  2. barras        → últimas N barras cerradas del símbolo, RTH, indicadores, régimen
+  3. cerrados      → trades cerrados del símbolo al journal (P&L, slippage real)
+  4. posición      → salida por tiempo (max_bars) si corresponde
+  5. señal         → la estrategia sobre la última barra cerrada → tarjeta + volumen por riesgo
+  6. guardia       → límites duros de la cuenta (kill switch, piso, pérdida diaria, pausa, ventana...)
+  7. vigilante     → lectura del contexto y veredicto (continuar / pausar / detener)
+  8. orden         → solo si hay señal, la guardia permite y el vigilante dice continuar
+  9. journal       → todo queda escrito en output/agente/<fecha>/; estado.json para el orbe
+
+Volumen = riesgo_por_operacion / (puntos de stop × valor del punto por lote del broker),
+redondeado al paso del símbolo y acotado por max_volumen. Es el sizing de un trader que
+arriesga una fracción fija de la cuenta por operación.
 
 Modos: observar (nunca envía), senal (solo celdas con veredicto PASA archivado),
-tuberia (tamaño fijo, 1 contrato, para medir fills y latencia; NO es evidencia de edge).
+tuberia (sizing por riesgo sobre una celda que NO pasó la puerta: mide fills y latencia,
+NO es evidencia de edge).
 
 Misma lógica que el motor: la señal se decide con el cierre de la barra i y la orden
-va a mercado, es decir, se llena en la barra i+1. Una posición a la vez. Nunca overnight.
+va a mercado, es decir, se llena en la barra i+1. Una posición por símbolo. Nunca overnight.
 """
 
 from __future__ import annotations
 
+import json
+import os
 import time
-from dataclasses import dataclass, field
+from collections import deque
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 import pandas as pd
 
-from ..config import Config
+from ..config import RAIZ, Config
 from ..core import data as D
 from ..core.prop_sim import Contract, PropRules
 from ..core.regime import regimen_reglas
 from ..core.signal import EstadoCuenta, PresupuestoRiesgo, SenalOperativa, Validacion, generar_senal
 from ..core.strategies import ESTRATEGIAS
-from ..log import ET, get
-from .broker import Broker, Orden, TradeCerrado
-from .guardia import Contexto, Guardia
+from ..log import COL, ET, get
+from .broker import Broker, Especificacion, InfoCuenta, Orden, Posicion, TradeCerrado
+from .guardia import Contexto, Guardia, Limites
 from .journal import Journal, ahora_et
 from .vigilante import Vigilante, resumen_sesion
 
@@ -54,13 +62,24 @@ class ConfigAgente:
     barras_historia: int = 12000
     max_bars: int = 60
     rth: tuple[str, str] = ("09:30", "15:59")
-    riesgo_max_usd: float = 150.0
 
 
 @dataclass
 class MetaOrden:
     senal: SenalOperativa
     riesgo_usd: float
+
+
+@dataclass
+class Cuadro:
+    """Foto de la cuenta al inicio del ciclo, común a todas las celdas."""
+    info: InfoCuenta
+    posiciones: list[Posicion]
+    cerrados: list[TradeCerrado]
+
+    @property
+    def pnl_dia(self) -> float:
+        return float(sum(t.pnl for t in self.cerrados))
 
 
 class Agente:
@@ -75,144 +94,165 @@ class Agente:
         self.val = validacion
         self.reloj = reloj or ahora_et
         self.reglas = PropRules.from_config(ca.firma)
+        self.spec: Especificacion | None = None
         self._meta: dict[str, MetaOrden] = {}          # comentario → señal que originó la orden
         self._vistos: set[int] = set()                  # tickets de trades cerrados ya escritos
         self._fecha: str | None = None
         self.n_bloqueadas = 0
         self.n_ordenes = 0
         self.n_ciclos = 0
-        self._ultimo_veredicto = None
+        self.ultimo: dict = {}
+
+    @property
+    def nombre(self) -> str:
+        return f"{self.ca.estrategia}/{self.ca.contrato.symbol}→{self.ca.simbolo_broker}"
 
     # ---------------------------------------------------------- helpers --
-    def _nuevo_dia(self, hora: pd.Timestamp) -> None:
+    def _nuevo_dia(self, hora: pd.Timestamp, info: InfoCuenta) -> None:
         f = f"{hora:%Y-%m-%d}"
         if f != self._fecha:
             self._fecha = f
             self.n_bloqueadas = 0
-            info = self.broker.cuenta()
-            self.journal.evento(hora, "inicio_sesion", modo=self.ca.modo, estrategia=self.ca.estrategia,
+            self.spec = self.broker.especificacion(self.ca.simbolo_broker)
+            self.journal.evento(hora, "inicio_sesion", celda=self.nombre, modo=self.ca.modo, estrategia=self.ca.estrategia,
                                 contrato=self.ca.contrato.symbol, simbolo_broker=self.ca.simbolo_broker,
-                                params=self.ca.params, puerta=self.val.linea(),
-                                cuenta={"login": info.login, "servidor": info.servidor,
-                                        "tipo": "DEMO" if info.es_demo else "REAL", "balance": info.balance})
+                                params=self.ca.params, puerta=self.val.linea(), especificacion=asdict(self.spec),
+                                cuenta={"login": info.login, "servidor": info.servidor, "tipo": info.tipo,
+                                        "balance": info.balance, "algo_trading": info.algo_trading})
 
     def _registrar_cerrados(self, hora: pd.Timestamp, cerrados: list[TradeCerrado]) -> None:
         for t in cerrados:
-            if t.ticket in self._vistos:
+            if t.ticket in self._vistos or t.simbolo != self.ca.simbolo_broker:
                 continue
-            self._vistos.add(t.ticket)
             m = self._meta.get(t.comentario)
+            self._vistos.add(t.ticket)
             if m is not None:
                 s = m.senal
                 self.journal.trade(hora, t, self.ca.modo, s.setup, s.regimen, s.stop, s.objetivo, m.riesgo_usd)
             else:
                 self.journal.trade(hora, t, self.ca.modo, self.ca.estrategia, "n/d", 0.0, 0.0, 0.0)
-            log.info(f"trade cerrado #{t.ticket}: {t.motivo} · {t.pnl:+.2f} USD · slippage {t.slippage_pts}")
+            log.info(f"[{self.nombre}] trade cerrado #{t.ticket}: {t.motivo} · {t.pnl:+.2f} USD · slippage {t.slippage_pts}")
 
-    def _senal_de_la_barra(self, bars: pd.DataFrame, regimen: pd.Series, info, cerrados) -> SenalOperativa | None:
+    def _volumen(self, pts_riesgo: float) -> tuple[float, float]:
+        """(volumen, riesgo_usd) por riesgo fijo contra la especificación del broker."""
+        if self.spec is None or pts_riesgo <= 0 or self.spec.valor_punto_lote <= 0:
+            return 0.0, 0.0
+        bruto = self.guardia.lim.riesgo_por_operacion_usd / (pts_riesgo * self.spec.valor_punto_lote)
+        vol = self.spec.redondear_volumen(min(bruto, self.guardia.lim.max_volumen))
+        return vol, round(vol * pts_riesgo * self.spec.valor_punto_lote, 2)
+
+    def _senal_de_la_barra(self, bars: pd.DataFrame, regimen: pd.Series, q: Cuadro) -> SenalOperativa | None:
         fn = ESTRATEGIAS[self.ca.estrategia]
         sigs = fn(bars, regimen, **self.ca.params)
         ult = [s for s in sigs if s.idx == len(bars) - 1]
         if not ult:
             return None
+        info = q.info
         piso = info.balance - (self.reglas.max_loss_limit if self.reglas.max_loss_limit else 0.0)
-        cuenta = EstadoCuenta(reglas=self.reglas, balance=info.balance, piso=piso,
-                              pnl_dia=float(sum(t.pnl for t in cerrados)), operaciones_dia=len(cerrados),
-                              max_operaciones_dia=self.guardia.lim.max_operaciones_dia)
-        pres = PresupuestoRiesgo(max_usd=self.ca.riesgo_max_usd, max_contratos=self.guardia.lim.max_contratos)
+        cuenta = EstadoCuenta(reglas=self.reglas, balance=info.balance, piso=piso, pnl_dia=q.pnl_dia,
+                              operaciones_dia=len(q.cerrados), max_operaciones_dia=self.guardia.lim.max_operaciones_dia)
+        pres = PresupuestoRiesgo(max_usd=self.guardia.lim.riesgo_por_operacion_usd, max_contratos=int(self.guardia.lim.max_volumen))
         s = generar_senal(ult[0], bars, cuenta, self.val, self.ca.contrato, pres, max_barras=self.ca.max_bars)
+        vol, riesgo = self._volumen(s.pts_riesgo)
+        s.volumen = vol                                    # atributo extra: volumen en unidades del broker
+        if self.ca.modo in ("tuberia", "senal"):
+            s.contratos = int(round(vol))
+            s.riesgo_usd = riesgo
+            s.objetivo_usd = round(vol * s.pts_objetivo * (self.spec.valor_punto_lote if self.spec else 0.0), 2)
+            s.limitante = f"riesgo fijo {self.guardia.lim.riesgo_por_operacion_usd:.0f} USD / ({s.pts_riesgo:.2f} pts × {self.spec.valor_punto_lote:g} USD/pt/lote)"
         if self.ca.modo == "tuberia":
-            # Tubería: tamaño fijo (1 contrato por config) aunque la puerta no haya pasado. La guardia
-            # y el vigilante siguen mandando. Se etiqueta para que nunca se confunda con edge.
-            n = self.guardia.lim.max_contratos
-            s.contratos = n
-            s.riesgo_usd = round(s.pts_riesgo * self.ca.contrato.point_value * n, 2)
-            s.objetivo_usd = round(s.pts_objetivo * self.ca.contrato.point_value * n, 2)
-            s.limitante = "modo tubería (tamaño fijo, no autoriza capital real)"
-            s.avisos.append("MODO TUBERÍA: mide fills y latencia. No es evidencia de edge.")
+            s.avisos.append("MODO TUBERÍA: la celda no pasó la puerta. Mide fills y latencia; no es evidencia de edge.")
+        if self.spec is not None:
+            s.stop = self.spec.redondear_precio(s.stop)
+            s.objetivo = self.spec.redondear_precio(s.objetivo)
         return s
 
     # ------------------------------------------------------------ ciclo --
-    def ciclo(self) -> dict:
+    def ciclo(self, q: Cuadro | None = None) -> dict:
         hora = self.reloj()
         self.n_ciclos += 1
-        self._nuevo_dia(hora)
-        info = self.broker.cuenta()
+        if q is None:
+            info = self.broker.cuenta()
+            q = Cuadro(info, self.broker.posiciones(None), self.broker.cerrados_hoy(None))
+        info = q.info
+        self._nuevo_dia(hora, info)
         sim = self.ca.simbolo_broker
 
         raw = self.broker.barras(sim, self.ca.barras_historia)
         bars = D.añadir_indicadores(D.filtrar_rth(raw, *self.ca.rth)) if len(raw) else raw
         regimen = regimen_reglas(bars) if len(bars) >= 50 else pd.Series(dtype=object)
         tick = self.broker.tick(sim)
-        cerrados = self.broker.cerrados_hoy(sim)
-        self._registrar_cerrados(hora, cerrados)
-        posiciones = self.broker.posiciones(sim)
-        pnl_dia = float(sum(t.pnl for t in cerrados))
+        self._registrar_cerrados(hora, q.cerrados)
+        posiciones = [p for p in q.posiciones if p.simbolo == sim]
 
         # salida por tiempo (misma regla que el motor: max_bars)
         for p in posiciones:
             if (hora - p.hora_apertura) >= pd.Timedelta(minutes=self.ca.max_bars):
                 f = self.broker.cerrar(p, "tiempo")
-                self.journal.evento(hora, "cierre", ticket=p.ticket, motivo="tiempo", ok=f.ok, precio=f.precio, msg=f.mensaje)
-                log.info(f"cierre por tiempo #{p.ticket}: {f.mensaje}")
-        posiciones = self.broker.posiciones(sim)
+                self.journal.evento(hora, "cierre", celda=self.nombre, ticket=p.ticket, motivo="tiempo", ok=f.ok, precio=f.precio, msg=f.mensaje)
+                log.info(f"[{self.nombre}] cierre por tiempo #{p.ticket}: {f.mensaje}")
+        posiciones = [p for p in self.broker.posiciones(sim)]
 
         atraso = 0
         if len(raw):
-            atraso = int(max(0.0, (hora - (pd.Timestamp(raw.index[-1]) + pd.Timedelta(minutes=1))).total_seconds() // 60))
+            atraso = int(abs((hora - (pd.Timestamp(raw.index[-1]) + pd.Timedelta(minutes=1))).total_seconds()) // 60)
 
         senal = None
         if len(bars) >= 50 and len(regimen):
-            senal = self._senal_de_la_barra(bars, regimen, info, cerrados)
+            senal = self._senal_de_la_barra(bars, regimen, q)
 
-        ctx = Contexto(hora=hora, es_demo=info.es_demo, modo=self.ca.modo, pnl_dia=pnl_dia,
-                       operaciones_dia=len(cerrados) + len(posiciones), posiciones_abiertas=len(posiciones),
-                       spread_ticks=tick.spread / self.ca.contrato.tick_size,
-                       contratos_pedidos=senal.contratos if senal else 0, barras_sin_datos=atraso,
-                       puerta_aprobada=self.val.aprobada, hay_senal=senal is not None)
+        vol = float(getattr(senal, "volumen", 0.0)) if senal else 0.0
+        ctx = Contexto(hora=hora, modo=self.ca.modo, es_demo=info.es_demo, pnl_dia=q.pnl_dia, equity=info.equity,
+                       operaciones_dia=len(q.cerrados) + len(q.posiciones), posiciones_simbolo=len(posiciones),
+                       posiciones_cuenta=len(q.posiciones), spread_ticks=tick.spread / self.ca.contrato.tick_size,
+                       volumen_pedido=vol, barras_sin_datos=atraso, puerta_aprobada=self.val.aprobada,
+                       hay_senal=senal is not None, operable=(self.spec.operable if self.spec else True),
+                       algo_trading=info.algo_trading)
         decision = self.guardia.evaluar(ctx)
 
         if decision.cerrar and posiciones:
             for p in posiciones:
                 motivo = "cierre_forzado" if "cierre forzado" in " ".join(decision.motivos) else "guardia"
                 f = self.broker.cerrar(p, motivo)
-                self.journal.evento(hora, "cierre", ticket=p.ticket, motivo=motivo, ok=f.ok, precio=f.precio,
+                self.journal.evento(hora, "cierre", celda=self.nombre, ticket=p.ticket, motivo=motivo, ok=f.ok, precio=f.precio,
                                     msg=f.mensaje, razon=decision.motivos)
-                log.warning(f"guardia cierra #{p.ticket}: {decision.motivos}")
+                log.warning(f"[{self.nombre}] guardia cierra #{p.ticket}: {decision.motivos}")
             posiciones = self.broker.posiciones(sim)
         if decision.accion == "abortar":
-            self.journal.evento(hora, "abortar", motivos=decision.motivos)
+            self.journal.evento(hora, "abortar", celda=self.nombre, motivos=decision.motivos)
             raise RuntimeError("; ".join(decision.motivos))
 
-        ver = self.vigilante.observar(hora, raw, bars, regimen, tick, info, cerrados, posiciones, senal, decision)
-        self._ultimo_veredicto = ver
-        self.journal.pensamiento(hora, ver)
-        log.info(ver.resumen)
+        ver = self.vigilante.observar(hora, raw, bars, regimen, tick, info, q.cerrados, posiciones, senal, decision)
+        self.journal.pensamiento(hora, ver, celda=self.nombre)
+        log.info(f"[{self.nombre}] {ver.resumen}")
 
         enviada = False
         if senal is not None:
-            self.journal.evento(hora, "senal", id=senal.id, direccion=senal.direccion, entrada=senal.entrada,
-                                stop=senal.stop, objetivo=senal.objetivo, contratos=senal.contratos,
+            self.journal.evento(hora, "senal", celda=self.nombre, id=senal.id, direccion=senal.direccion, entrada=senal.entrada,
+                                stop=senal.stop, objetivo=senal.objetivo, volumen=vol, riesgo_usd=senal.riesgo_usd,
                                 rr=senal.rr, regimen=senal.regimen, aprobada=senal.aprobada,
                                 guardia=decision.accion, vigilante=ver.accion, motivos=decision.motivos)
-            if decision.permitido and ver.accion == "continuar" and senal.contratos > 0:
+            if decision.permitido and ver.accion == "continuar" and vol > 0:
                 com = f"h:{senal.id}:{self.ca.modo[:3]}"
-                orden = Orden(sim, +1 if senal.direccion == "long" else -1, float(senal.contratos), senal.stop,
-                              senal.objetivo, com, precio_esperado=senal.entrada)
+                orden = Orden(sim, +1 if senal.direccion == "long" else -1, vol, senal.stop, senal.objetivo, com,
+                              precio_esperado=senal.entrada)
                 fill = self.broker.enviar(orden)
                 self.n_ordenes += int(fill.ok)
                 enviada = fill.ok
                 if fill.ok:
                     self._meta[com] = MetaOrden(senal, senal.riesgo_usd)
-                self.journal.evento(hora, "orden", id=senal.id, ok=fill.ok, ticket=fill.ticket, precio=fill.precio,
+                self.journal.evento(hora, "orden", celda=self.nombre, id=senal.id, ok=fill.ok, ticket=fill.ticket, precio=fill.precio,
                                     msg=fill.mensaje, orden=orden)
-                (log.info if fill.ok else log.error)(f"orden {senal.id} {senal.direccion} {senal.contratos}x @ mercado · {fill.mensaje}")
+                (log.info if fill.ok else log.error)(f"[{self.nombre}] orden {senal.id} {senal.direccion} {vol:g} @ mercado · {fill.mensaje}")
             else:
                 self.n_bloqueadas += 1
-                log.info(f"señal {senal.id} {senal.direccion} NO enviada · guardia {decision.accion} · vigilante {ver.accion}")
+                log.info(f"[{self.nombre}] señal {senal.id} {senal.direccion} NO enviada · guardia {decision.accion} · vigilante {ver.accion}")
 
-        return {"hora": hora, "senal": senal, "decision": decision, "veredicto": ver, "enviada": enviada,
-                "posiciones": len(posiciones), "pnl_dia": pnl_dia, "cerrados": len(cerrados)}
+        self.ultimo = {"hora": hora, "senal": senal, "decision": decision, "veredicto": ver, "enviada": enviada,
+                       "posiciones": len(posiciones), "pnl_dia": q.pnl_dia, "cerrados": len(q.cerrados),
+                       "regimen": str(regimen.iloc[-1]) if len(regimen) else "n/d", "atraso": atraso,
+                       "spread_ticks": ctx.spread_ticks, "ultimo_precio": float(bars["close"].iloc[-1]) if len(bars) else None}
+        return self.ultimo
 
     # ------------------------------------------------------------ bucles --
     def replay(self, pasos: int | None = None) -> dict:
@@ -223,7 +263,103 @@ class Agente:
             n += 1
         return self.resumen()
 
-    def correr(self, intervalo_s: int = 60, max_ciclos: int | None = None) -> dict:
+    def resumen(self) -> dict:
+        hora = self.reloj()
+        cerrados = [t for t in self.broker.cerrados_hoy(None) if t.simbolo == self.ca.simbolo_broker]
+        self._registrar_cerrados(hora, cerrados)
+        texto = resumen_sesion(cerrados, self.ca.contrato, self.val, self.ca.modo, self.n_bloqueadas)
+        self.journal.evento(hora, "resumen_sesion", celda=self.nombre, texto=texto, ciclos=self.n_ciclos, ordenes=self.n_ordenes)
+        log.info(f"[{self.nombre}] {texto}")
+        return {"texto": texto, "ciclos": self.n_ciclos, "ordenes": self.n_ordenes, "bloqueadas": self.n_bloqueadas,
+                "cerrados": cerrados, "carpeta": self.journal.carpeta}
+
+
+# ----------------------------------------------------------- cartera --
+class Cartera:
+    """Varias celdas sobre una misma cuenta: guardia compartida, estado.json para el orbe."""
+
+    def __init__(self, broker: Broker, agentes: list[Agente], guardia: Guardia, journal: Journal,
+                 estado_path: Path | None = None, modo: str = "observar", reloj=None):
+        self.broker = broker
+        self.agentes = agentes
+        self.guardia = guardia
+        self.journal = journal
+        self.estado_path = Path(estado_path) if estado_path else RAIZ / "output" / "agente" / "estado.json"
+        self.modo = modo
+        self.reloj = reloj or ahora_et
+        self.ciclos = 0
+        self.iniciado = self.reloj()
+        self.senales = deque(maxlen=12)
+        self.ultimo_error: str | None = None
+
+    def ciclo(self) -> list[dict]:
+        hora = self.reloj()
+        info = self.broker.cuenta()
+        q = Cuadro(info, self.broker.posiciones(None), self.broker.cerrados_hoy(None))
+        salidas = []
+        for ag in self.agentes:
+            try:
+                r = ag.ciclo(q)
+                salidas.append(r)
+                if r.get("senal") is not None:
+                    s = r["senal"]
+                    self.senales.appendleft({"hora": f"{hora:%H:%M}", "celda": ag.nombre, "direccion": s.direccion,
+                                             "entrada": s.entrada, "volumen": getattr(s, "volumen", 0.0),
+                                             "enviada": r["enviada"], "guardia": r["decision"].accion,
+                                             "vigilante": r["veredicto"].accion, "motivos": r["decision"].motivos})
+                self.ultimo_error = None
+            except Exception as e:  # noqa: BLE001 — una celda rota no tumba la cartera; queda en estado.json
+                self.ultimo_error = f"{ag.nombre}: {type(e).__name__}: {e}"
+                log.exception(f"[{ag.nombre}] error en el ciclo")
+                self.journal.evento(hora, "error", celda=ag.nombre, error=self.ultimo_error)
+        self.ciclos += 1
+        self.escribir_estado(hora, info, q)
+        return salidas
+
+    def escribir_estado(self, hora: pd.Timestamp, info: InfoCuenta, q: Cuadro) -> dict:
+        agentes = []
+        for ag in self.agentes:
+            u = ag.ultimo or {}
+            ver = u.get("veredicto")
+            dec = u.get("decision")
+            s = u.get("senal")
+            agentes.append({
+                "celda": ag.nombre, "estrategia": ag.ca.estrategia, "contrato": ag.ca.contrato.symbol,
+                "simbolo": ag.ca.simbolo_broker, "modo": ag.ca.modo, "puerta": ag.val.linea(),
+                "accion": ver.accion if ver else "sin ciclo", "resumen": ver.resumen if ver else "",
+                "observaciones": [asdict(o) for o in ver.observaciones] if ver else [],
+                "guardia": dec.accion if dec else "", "motivos": dec.motivos if dec else [],
+                "regimen": u.get("regimen"), "ultimo_precio": u.get("ultimo_precio"), "atraso": u.get("atraso"),
+                "spread_ticks": u.get("spread_ticks"),
+                "senal": None if s is None else {"id": s.id, "direccion": s.direccion, "entrada": s.entrada, "stop": s.stop,
+                                                 "objetivo": s.objetivo, "volumen": getattr(s, "volumen", 0.0),
+                                                 "riesgo_usd": s.riesgo_usd, "rr": s.rr, "enviada": u.get("enviada")},
+                "operable": ag.spec.operable if ag.spec else None, "ordenes": ag.n_ordenes, "bloqueadas": ag.n_bloqueadas,
+            })
+        estado = {
+            "hora_et": f"{hora:%Y-%m-%d %H:%M:%S}", "hora_col": f"{hora.tz_convert(COL):%H:%M}", "escrito_epoch": time.time(),
+            "pid": os.getpid(), "ciclos": self.ciclos, "iniciado": f"{self.iniciado:%Y-%m-%d %H:%M}", "modo": self.modo,
+            "cuenta": {"login": info.login, "servidor": info.servidor, "tipo": info.tipo, "balance": info.balance,
+                       "equity": info.equity, "moneda": info.moneda, "algo_trading": info.algo_trading},
+            "pnl_dia": q.pnl_dia, "cerrados_hoy": len(q.cerrados),
+            "limites": {"riesgo_por_operacion": self.guardia.lim.riesgo_por_operacion_usd,
+                        "max_perdida_diaria": self.guardia.lim.max_perdida_diaria_usd,
+                        "piso_cuenta": self.guardia.lim.piso_cuenta, "max_operaciones_dia": self.guardia.lim.max_operaciones_dia},
+            "kill_switch": self.guardia.kill_switch_activo(), "pausa": self.guardia.pausa_activa(),
+            "piso_tocado": self.guardia.piso_tocado,
+            "posiciones": [{"ticket": p.ticket, "simbolo": p.simbolo, "direccion": "long" if p.direccion > 0 else "short",
+                            "volumen": p.volumen, "precio": p.precio, "sl": p.sl, "tp": p.tp,
+                            "desde": f"{p.hora_apertura:%H:%M}", "no_realizado": p.no_realizado} for p in q.posiciones],
+            "agentes": agentes, "senales_recientes": list(self.senales), "ultimo_error": self.ultimo_error,
+            "journal": str(self.journal.carpeta) if self.journal.carpeta else None,
+        }
+        self.estado_path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.estado_path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(estado, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+        os.replace(tmp, self.estado_path)
+        return estado
+
+    def correr(self, intervalo_s: int = 60, max_ciclos: int | None = None) -> list[dict]:
         """En vivo: un ciclo por minuto, alineado al cierre de barra (segundo 2 de cada minuto)."""
         n = 0
         try:
@@ -237,30 +373,27 @@ class Agente:
                 time.sleep(max(1.0, espera))
         except KeyboardInterrupt:
             log.warning("interrupción manual: cerrando posiciones de Hermes")
-            for p in self.broker.posiciones(self.ca.simbolo_broker):
+            for p in self.broker.posiciones(None):
                 self.broker.cerrar(p, "interrupcion")
-        return self.resumen()
+        return [ag.resumen() for ag in self.agentes]
 
-    def resumen(self) -> dict:
-        hora = self.reloj()
-        cerrados = self.broker.cerrados_hoy(self.ca.simbolo_broker)
-        self._registrar_cerrados(hora, cerrados)
-        texto = resumen_sesion(cerrados, self.ca.contrato, self.val, self.ca.modo, self.n_bloqueadas)
-        self.journal.evento(hora, "resumen_sesion", texto=texto, ciclos=self.n_ciclos, ordenes=self.n_ordenes)
-        log.info(texto)
-        return {"texto": texto, "ciclos": self.n_ciclos, "ordenes": self.n_ordenes, "bloqueadas": self.n_bloqueadas,
-                "cerrados": cerrados, "carpeta": self.journal.carpeta}
+    def replay(self, pasos: int | None = None) -> list[dict]:
+        n = 0
+        while (pasos is None or n < pasos) and self.broker.avanzar():
+            self.ciclo()
+            n += 1
+        return [ag.resumen() for ag in self.agentes]
 
 
 # ----------------------------------------------------------- fábrica --
 def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: str, clasif: str = "reglas",
               firma: str = "apex_50k_intraday", corrida: Path | None = None, journal_raiz: Path | None = None,
-              barras_historia: int | None = None, reloj=None) -> Agente:
+              barras_historia: int | None = None, reloj=None, guardia: Guardia | None = None,
+              journal: Journal | None = None, params: dict | None = None) -> Agente:
     """Arma agente + guardia + vigilante + journal desde la config y la corrida vigente."""
     from ..core.prop_sim import contratos_desde_config
     from ..core.strategies import SIN_REGIMEN
     from ..senal import cargar_validacion
-    from .guardia import Limites
 
     specs = contratos_desde_config(c.contratos)
     if contrato not in specs:
@@ -269,7 +402,8 @@ def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: s
         raise SystemExit(f"Estrategia desconocida: {estrategia}. Opciones: {list(ESTRATEGIAS)}")
     clasif = "ninguno" if estrategia in SIN_REGIMEN else clasif
     val, ent = cargar_validacion(contrato, clasif, estrategia, corrida)
-    params = ent.get("params") or {k: v[0] for k, v in c.grilla(estrategia).items()}
+    if params is None:
+        params = ent.get("params") or {k: v[0] for k, v in c.grilla(estrategia).items()}
     params = {k: v for k, v in params.items() if k != "dummy"}
     ag_cfg = c.agente
     lim = Limites.desde_config(ag_cfg)
@@ -280,4 +414,4 @@ def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: s
                       barras_historia=int(barras_historia or ag_cfg["barras_historia"]), max_bars=max_bars,
                       rth=(c.hermes["rth_inicio"], c.hermes["rth_fin"]))
     vig = Vigilante(specs[contrato], lim, val, modo, max_bars=max_bars)
-    return Agente(broker, c, ca, Guardia(lim), vig, Journal(journal_raiz), val, reloj=reloj)
+    return Agente(broker, c, ca, guardia or Guardia(lim), vig, journal or Journal(journal_raiz), val, reloj=reloj)

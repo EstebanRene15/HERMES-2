@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hermes-quant"
-version = "1.4.1"
+version = "1.5.0"
 description = "Hermes — copiloto cuantitativo para micro futuros CME (investigación + agente de ejecución MT5)"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -22,6 +22,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=7", "pytest-cov>=4", "ruff>=0.4"]
 mt5 = ["MetaTrader5>=5.0.45"]
+orbe = ["anthropic>=1.0"]
 
 [project.scripts]
 hermes = "hermes.cli:main"

@@ -1,6 +1,6 @@
 """
 Hermes — hermes/cli.py
-CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte | ejecutar
+CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte | ejecutar | orbe
 
 Hermes investiga y, desde v1.4, ejecuta vía MT5 (`hermes ejecutar`). En qué cuenta
 (demo o real) lo decide Esteban (rules-changed 2026-10-26). Gastar créditos de
@@ -110,7 +110,10 @@ def _p_reporte(sub):
 
 def _p_ejecutar(sub):
     p = sub.add_parser("ejecutar", help="Agente de ejecución: ciclo por barra con guardia y vigilante (MT5 o simulado)")
-    p.add_argument("--estrategia", default="opening_range")
+    p.add_argument("--cartera", default=None,
+                   help='"auto" (celdas con mejor evidencia archivada) o lista "estrategia:CONTRATO,..." (default: [agente.cartera] de la config)')
+    p.add_argument("--ranking", action="store_true", help="Solo imprime la selección de celdas y termina")
+    p.add_argument("--estrategia", default=None, help="Atajo: una sola celda explícita (ignora --cartera)")
     p.add_argument("--contrato", default="MES")
     p.add_argument("--clasif", default="reglas", choices=["reglas", "gmm", "ninguno"])
     p.add_argument("--modo", default=None, choices=["observar", "senal", "tuberia"],
@@ -123,7 +126,13 @@ def _p_ejecutar(sub):
     p.add_argument("--historia", type=int, default=None, help="barras cerradas que se piden al broker por ciclo")
     p.add_argument("--firma", default="apex_50k_intraday")
     p.add_argument("--corrida", default=None, help="Carpeta de output con validaciones.json (default: la vigente)")
-    p.add_argument("--journal", default=None, help="Carpeta raíz del journal (default: output/demo)")
+    p.add_argument("--journal", default=None, help="Carpeta raíz del journal (default: output/agente)")
+
+
+def _p_orbe(sub):
+    p = sub.add_parser("orbe", help="Orbe flotante: estado del agente, pensamientos, control y chat")
+    p.add_argument("--modo", default=None, choices=["observar", "senal", "tuberia"], help="modo con el que el orbe lanza al agente")
+    p.add_argument("--cartera", default=None, help="cartera que el orbe pasa al agente al iniciarlo")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -132,7 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"hermes {__version__}")
     ap.add_argument("--log", default=None, help="Archivo de log adicional")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar):
+    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar, _p_orbe):
         f(sub)
     a = ap.parse_args(argv)
     # Windows con stdout redirigido usa cp1252: los símbolos (→, ≥, ✗) romperían el comando al final
@@ -199,6 +208,9 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "ejecutar":
             from .ejecucion.cli import main_ejecutar
             return main_ejecutar(a, c)
+        if a.cmd == "orbe":
+            from .ejecucion.orbe import lanzar
+            return lanzar(c, a.modo, a.cartera)
     except FileNotFoundError as e:
         print(f"\n  ✗ {e}", file=sys.stderr)
         return 3

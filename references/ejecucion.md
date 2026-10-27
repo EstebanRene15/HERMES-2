@@ -172,3 +172,23 @@ lo activa si lo pides de forma inequívoca.
 Requiere `ANTHROPIC_API_KEY` **con créditos** en la cuenta de la API. Si falta saldo o red, la cabecera
 del orbe dice `Claude OFF (motivo)` y Hermes responde con la capa determinista (comandos cortos:
 `estado`, `posiciones`, `pausar`, `reanudar`, `kill`…).
+
+## El orbe mínimo (v1.7.3)
+
+Sin ventanas. **Clic** en la esfera: aparece una barra de una línea; escribe y Enter (Esc la cierra).
+La respuesta sale como una **viñeta** junto al orbe y se desvanece sola (clic para cerrarla). **Clic
+derecho**: menú corto (estado, pausar, reanudar, iniciar/detener agente, voz, kill, salir). Arrastra
+la esfera donde quieras. Con la voz activa, di «hermes» y la frase: la respuesta llega hablada y en
+viñeta. Mientras Claude piensa, el orbe late y la viñeta muestra «…».
+
+## Qué puede hacer Claude desde el orbe (y qué no)
+
+Puede: leer el estado real, pensamientos, señales, trades, ranking, límites, auditorías; pausar,
+reanudar, iniciar/detener el agente; kill switch solo con petición inequívoca; **buscar en la web y
+leer páginas** (noticias, calendario macro, documentación); leer y listar archivos del repo; anotar
+lo que dictes en `state/notas.md`; correr `ranking`, `mejora` (sin backtests) y `reporte`.
+
+No puede: abrir o cerrar posiciones sueltas, cambiar límites, config o código, escribir fuera de las
+notas, correr otros comandos. Tampoco tiene lo que es exclusivo del producto claude.ai / Claude
+Desktop (Cowork, conectores de Gmail, Drive y Calendar, memoria de la app): la API no lo expone.
+Requiere créditos en la cuenta de la API; cada búsqueda web también cuesta.

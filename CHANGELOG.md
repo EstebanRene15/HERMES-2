@@ -1,5 +1,20 @@
 # CHANGELOG — Hermes
 
+## v1.7.3 — 2026-10-27
+
+### Orbe mínimo (barra + viñeta) y conversación con todas las capacidades de la API
+- Orbe sin ventanas ni pestañas: clic = barra de una línea para escribir; cada respuesta es una viñeta
+  flotante con cola junto al orbe que se desvanece sola; clic derecho = menú corto (estado, pausar,
+  reanudar, iniciar/detener, voz, kill, salir). Las llamadas a Claude corren en un hilo: la interfaz no
+  se congela; el orbe late mientras piensa.
+- Conversación: además de las herramientas del agente, Claude dispone de búsqueda web y lectura de
+  páginas (herramientas de servidor `web_search_20260209` / `web_fetch_20260209`, con `pause_turn`
+  manejado), lectura y listado de archivos del repo (solo lectura, nunca `.venv`/`.git`), notas
+  dictadas (`state/notas.md`) y un subconjunto seguro de comandos de Hermes (ranking, mejora sin
+  pilotos, reporte). Lo que la API no tiene y por tanto Hermes tampoco: Cowork, conectores de
+  Gmail/Drive/Calendar y la memoria del producto claude.ai; se dice en la guía en vez de simularlo.
+- Suite 204 → 208 pruebas.
+
 ## v1.7.2 — 2026-10-27
 
 ### Conversación en lenguaje natural con Claude como cerebro; Algo Trading encendido

@@ -41,7 +41,9 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
     duros de `[agente.limites]`: riesgo 0,25 %, día 1 %, piso 5 %), `vigilante.py` (lectura en tiempo real),
     `agente.py` (ciclo por barra + `Cartera` multi-celda + `estado.json`), `seleccion.py` (cartera "auto":
     celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control,
-    chat y voz), `cerebro.py` (Claude: veto previo a la orden + auditoría diaria; requiere ANTHROPIC_API_KEY),
+    chat y voz; interfaz mínima: barra + viñeta), `conversacion.py` (lenguaje natural con Claude + herramientas:
+    agente, web, archivos del repo, notas, comandos seguros), `cerebro.py` (Claude: veto previo a la orden +
+    auditoría diaria; requiere ANTHROPIC_API_KEY con créditos),
     `voz.py` (edge-tts + Vosk), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
     `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
   - Cuenta actual (2026-10-26): BlackBullMarkets-Demo 937447, 10.000 USD. Sin micros CME: MES→US500.f,

@@ -1,15 +1,22 @@
 """
 Hermes — ejecucion/conversacion.py
 Hablar con Hermes en lenguaje natural: Claude es el cerebro de la conversación y actúa con
-herramientas (consultar estado, pensamientos, señales, trades, ranking, auditorías; pausar,
-reanudar, kill switch, iniciar/detener el agente). Bucle manual de uso de herramientas (sin
-dependencia beta, probable con un cliente falso).
+herramientas. Bucle manual de uso de herramientas (sin dependencia beta, probable con un
+cliente falso), con herramientas de servidor (búsqueda web y lectura de páginas) y locales.
 
-Lo que Claude puede y no puede hacer desde aquí:
-  puede   leer todo lo que el orbe ve; pausar/reanudar; detener o iniciar el agente; activar el
-          kill switch SOLO si Esteban lo pide con claridad.
-  no puede abrir ni cerrar posiciones una a una, cambiar límites, tocar la config ni el código.
-          Si Esteban pide eso, lo dice y explica el camino (rules-changed.md).
+Herramientas locales (todas devuelven texto):
+  estado del agente, pensamientos, señales, trades de hoy, ranking, límites, auditorías;
+  pausar, reanudar, kill switch (solo con petición inequívoca), iniciar/detener el agente;
+  leer archivos y listar carpetas DENTRO del repo (solo lectura), escribir notas de Esteban en
+  state/notas.md, correr un subconjunto seguro de comandos de Hermes (ranking, mejora sin pilotos,
+  reporte, sesiones ya archivadas).
+Herramientas de servidor (corren en Anthropic): web_search_20260209 y web_fetch_20260209
+(noticias, calendario macro, documentación). Con web_search no se declara code_execution aparte.
+
+Lo que Claude NO puede hacer desde aquí: abrir ni cerrar posiciones una a una, cambiar límites,
+tocar la config ni el código, escribir fuera de state/notas.md, correr comandos fuera de la lista.
+Las funciones del producto claude.ai/Claude Desktop (Cowork, conectores de Gmail/Drive/Calendar,
+memoria de la app) no existen en la API: esto es lo más cercano que la API permite.
 
 Si no hay clave, no hay créditos o no hay red, `responder` devuelve "" y el orbe cae a la capa
 determinista. Cada turno gasta créditos de la API (regla 2: lo autorizó Esteban el 2026-10-27).
@@ -18,6 +25,8 @@ determinista. Cada turno gasta créditos de la API (regla 2: lo autorizó Esteba
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
 import time
 from pathlib import Path
 
@@ -31,21 +40,29 @@ SISTEMA = (
     "Eres Hermes, el copiloto cuantitativo y agente algorítmico de Esteban Aldana (ingeniero financiero, Bogotá). "
     "Conversas en español, natural y breve, como un trader profesional que vigila un bot: respondes a lo que te "
     "preguntan con los números del estado, sin rodeos ni listas largas. Usa las herramientas para leer el estado "
-    "real antes de afirmar algo y para actuar cuando Esteban lo pide. Reglas duras que no rompes: nunca prometes "
-    "rentabilidad; ninguna celda ha pasado la puerta de Fase 1 (p corregido ≥ 0,05), lo que opera es tubería y no "
-    "evidencia de edge, y lo recuerdas si viene al caso sin repetirlo en cada frase; no inventas datos; no puedes "
-    "abrir ni cerrar posiciones sueltas, cambiar límites, config ni código (si lo piden, explicas que eso va por "
-    "state/rules-changed.md o lo hace Esteban en MT5); el kill switch solo con una petición clara de cerrar todo. "
-    "Hora interna America/New_York; da también la hora de Colombia (ET − 1 h en horario de verano de EE. UU.). "
-    "Si una herramienta devuelve un error, dilo tal cual."
+    "real antes de afirmar algo y para actuar cuando Esteban lo pide; usa la búsqueda web para noticias, datos "
+    "macro o documentación cuando haga falta y cita la fuente en una palabra. Reglas duras que no rompes: nunca "
+    "prometes rentabilidad; ninguna celda ha pasado la puerta de Fase 1 (p corregido ≥ 0,05), lo que opera es "
+    "tubería y no evidencia de edge, y lo recuerdas si viene al caso sin repetirlo en cada frase; no inventas "
+    "datos; no puedes abrir ni cerrar posiciones sueltas, cambiar límites, config ni código (si lo piden, explicas "
+    "que eso va por state/rules-changed.md o lo hace Esteban en MT5); el kill switch solo con una petición clara "
+    "de cerrar todo. Hora interna America/New_York; da también la hora de Colombia (ET − 1 h en horario de verano "
+    "de EE. UU.). Si una herramienta devuelve un error, dilo tal cual. Tus respuestas se muestran en una viñeta "
+    "pequeña y se leen en voz alta: dos o tres frases, salvo que pidan detalle."
 )
+
+COMANDOS_PERMITIDOS = {
+    "ranking": ["ejecutar", "--ranking"],
+    "mejora": ["mejorar", "--sin-pilotos"],
+    "reporte": ["reporte"],
+}
 
 
 def _herramientas() -> list[dict]:
     def t(name, desc, props=None, req=None):
         return {"name": name, "description": desc, "strict": True,
                 "input_schema": {"type": "object", "properties": props or {}, "required": req or [], "additionalProperties": False}}
-    return [
+    locales = [
         t("ver_estado", "Estado actual del agente: cuenta, P&L del día, posiciones, qué celdas corren, qué dice la guardia y el vigilante."),
         t("ver_pensamientos", "Últimos pensamientos del vigilante de hoy (uno por minuto).", {"n": {"type": "integer", "description": "cuántos, 1-30"}}, ["n"]),
         t("ver_senales", "Señales recientes: cuáles se enviaron y cuáles se bloquearon y por qué."),
@@ -59,11 +76,26 @@ def _herramientas() -> list[dict]:
           {"confirmado": {"type": "boolean", "description": "true solo si Esteban lo pidió de forma inequívoca"}}, ["confirmado"]),
         t("iniciar_agente", "Lanzar el agente si no está corriendo.", {"modo": {"type": "string", "enum": ["observar", "tuberia", "senal"]}}, ["modo"]),
         t("detener_agente", "Detener el proceso del agente (las posiciones abiertas quedan en el broker con su stop/objetivo)."),
+        t("leer_archivo", "Lee un archivo de texto del repo de Hermes (solo lectura; ruta relativa a la raíz, p. ej. state/lessons.md, "
+          "references/ejecucion.md, output/agente/estado.json). Máximo 12.000 caracteres.",
+          {"ruta": {"type": "string"}}, ["ruta"]),
+        t("listar", "Lista una carpeta del repo (ruta relativa; '' = raíz).", {"ruta": {"type": "string"}}, ["ruta"]),
+        t("escribir_nota", "Anota algo que Esteban dicta (idea, observación, tarea) en state/notas.md con fecha y hora.",
+          {"texto": {"type": "string"}}, ["texto"]),
+        t("correr_hermes", "Corre un comando seguro de Hermes y devuelve su salida: 'ranking' (selección de celdas), 'mejora' "
+          "(auditoría de tubería + reselección, sin backtests), 'reporte' (regenera REPORTE_FASE1.md).",
+          {"comando": {"type": "string", "enum": sorted(COMANDOS_PERMITIDOS)}}, ["comando"]),
     ]
+    servidor = [
+        {"type": "web_search_20260209", "name": "web_search", "max_uses": 5},
+        {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 5},
+    ]
+    return locales + servidor
 
 
 class Conversacion:
-    def __init__(self, acciones, estado_fn, cfg: dict | None = None, cliente=None, journal_raiz: Path | None = None):
+    def __init__(self, acciones, estado_fn, cfg: dict | None = None, cliente=None, journal_raiz: Path | None = None,
+                 raiz: Path | None = None, con_web: bool = True):
         cfg = dict(cfg or {})
         self.acciones = acciones
         self.estado_fn = estado_fn
@@ -71,7 +103,9 @@ class Conversacion:
         self.effort = str(cfg.get("effort", "low"))
         self.max_turnos = int(cfg.get("max_turnos_historial", 24))
         self._cliente = cliente
-        self.journal_raiz = Path(journal_raiz) if journal_raiz else RAIZ / "output" / "agente"
+        self.raiz = Path(raiz) if raiz else RAIZ
+        self.journal_raiz = Path(journal_raiz) if journal_raiz else self.raiz / "output" / "agente"
+        self.con_web = con_web
         self.historial: list[dict] = []
         self.sin_credito = False
         self.ultimo_error: str | None = None
@@ -81,17 +115,29 @@ class Conversacion:
     def _client(self):
         if self._cliente is None:
             from .cerebro import cliente_anthropic
-            self._cliente = cliente_anthropic(timeout=90.0)
+            self._cliente = cliente_anthropic(timeout=120.0)
         return self._cliente
 
     def disponible(self) -> bool:
         import os
         return not self.sin_credito and (self._cliente is not None or bool(os.environ.get("ANTHROPIC_API_KEY")))
 
+    def herramientas(self) -> list[dict]:
+        hs = _herramientas()
+        return hs if self.con_web else [h for h in hs if "input_schema" in h]
+
     # ------------------------------------------------------- herramientas --
     def _hoy(self) -> Path | None:
         dias = sorted(p for p in self.journal_raiz.glob("????-??-??") if p.is_dir())
         return dias[-1] if dias else None
+
+    def _ruta_segura(self, rel: str) -> Path:
+        p = (self.raiz / (rel or ".")).resolve()
+        if self.raiz.resolve() not in (p, *p.parents):
+            raise PermissionError(f"fuera del repo: {rel}")
+        if any(part in (".venv", ".git") for part in p.parts):
+            raise PermissionError(f"carpeta reservada: {rel}")
+        return p
 
     def ejecutar(self, nombre: str, args: dict) -> str:
         from .journal import Journal
@@ -123,7 +169,7 @@ class Conversacion:
                 d = self._hoy()
                 if d and (d / "auditoria.md").exists():
                     out.append((d / "auditoria.md").read_text(encoding="utf-8")[:3000])
-                mej = sorted((RAIZ / "output" / "mejora").glob("????-??-??"))
+                mej = sorted((self.raiz / "output" / "mejora").glob("????-??-??"))
                 if mej and (mej[-1] / "informe.md").exists():
                     out.append((mej[-1] / "informe.md").read_text(encoding="utf-8")[:3000])
                 return "\n\n---\n\n".join(out) or "Sin auditoría ni informe de mejora todavía."
@@ -139,6 +185,32 @@ class Conversacion:
                 return self.acciones.iniciar(args.get("modo") or None)
             if nombre == "detener_agente":
                 return self.acciones.detener()
+            if nombre == "leer_archivo":
+                p = self._ruta_segura(str(args.get("ruta", "")))
+                if not p.is_file():
+                    return f"no existe: {args.get('ruta')}"
+                if p.suffix.lower() in (".parquet", ".png", ".pyc", ".zip", ".dbn"):
+                    return "archivo binario: no se lee"
+                return p.read_text(encoding="utf-8", errors="replace")[:12000]
+            if nombre == "listar":
+                p = self._ruta_segura(str(args.get("ruta", "")))
+                if not p.is_dir():
+                    return f"no es carpeta: {args.get('ruta')}"
+                items = sorted(p.iterdir(), key=lambda x: (x.is_file(), x.name))
+                return "\n".join(("[d] " if x.is_dir() else "    ") + x.name for x in items[:200]) or "(vacía)"
+            if nombre == "escribir_nota":
+                p = self.raiz / "state" / "notas.md"
+                p.parent.mkdir(parents=True, exist_ok=True)
+                with open(p, "a", encoding="utf-8") as f:
+                    f.write(f"- {time.strftime('%Y-%m-%d %H:%M')}: {str(args.get('texto', '')).strip()}\n")
+                return f"nota guardada en {p.relative_to(self.raiz)}"
+            if nombre == "correr_hermes":
+                cmd = str(args.get("comando", ""))
+                if cmd not in COMANDOS_PERMITIDOS:
+                    return f"comando no permitido: {cmd}"
+                r = subprocess.run([sys.executable, "-X", "utf8", "-m", "hermes.cli", *COMANDOS_PERMITIDOS[cmd]],
+                                   cwd=str(self.raiz), capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
+                return ((r.stdout or "") + ("\n[stderr]\n" + r.stderr if r.stderr else ""))[-8000:] or "(sin salida)"
         except Exception as ex:  # noqa: BLE001
             return f"error en {nombre}: {type(ex).__name__}: {ex}"
         return f"herramienta desconocida: {nombre}"
@@ -157,15 +229,19 @@ class Conversacion:
         mensajes = self.historial[-self.max_turnos:] + [{"role": "user", "content": contexto}]
         client = self._client()
         try:
-            for _ in range(6):
+            for _ in range(8):
                 resp = client.messages.create(
-                    model=self.modelo, max_tokens=1200, output_config={"effort": self.effort},
+                    model=self.modelo, max_tokens=2000, output_config={"effort": self.effort},
                     system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
-                    tools=_herramientas(), messages=mensajes,
+                    tools=self.herramientas(), messages=mensajes,
                 )
                 self.llamadas += 1
                 if resp.stop_reason == "refusal":
                     return "No puedo responder a eso."
+                if resp.stop_reason == "pause_turn":
+                    # herramienta de servidor a medias: se reenvía el turno tal cual
+                    mensajes.append({"role": "assistant", "content": resp.content})
+                    continue
                 if resp.stop_reason == "tool_use":
                     mensajes.append({"role": "assistant", "content": resp.content})
                     resultados = []
@@ -175,11 +251,12 @@ class Conversacion:
                             salida = self.ejecutar(b.name, args)
                             log.info(f"conversación → {b.name}({args}) → {salida[:80]!r}")
                             resultados.append({"type": "tool_result", "tool_use_id": b.id, "content": salida[:6000]})
+                    if not resultados:      # solo herramientas de servidor ya resueltas
+                        continue
                     mensajes.append({"role": "user", "content": resultados})
                     continue
                 texto_resp = "".join(b.text for b in resp.content if b.type == "text").strip()
                 self.historial = (mensajes + [{"role": "assistant", "content": texto_resp or "(sin texto)"}])[-self.max_turnos:]
-                # el primer user del historial debe ser texto plano para la próxima vuelta: ya lo es (contexto)
                 return texto_resp or "(sin texto)"
             return "Me quedé dando vueltas con las herramientas; pregúntamelo de otra forma."
         except anthropic.AuthenticationError:

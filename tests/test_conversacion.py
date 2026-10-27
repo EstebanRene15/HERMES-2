@@ -39,6 +39,7 @@ def _estado():
 
 def test_herramientas_son_estrictas_y_cubren_acciones():
     hs = _herramientas()
+    hs = [h for h in hs if "input_schema" in h]      # las de servidor (web) no llevan esquema local
     nombres = {h["name"] for h in hs}
     assert {"ver_estado", "pausar", "reanudar", "kill_switch", "iniciar_agente", "detener_agente", "ver_ranking"} <= nombres
     assert all(h["strict"] and h["input_schema"]["additionalProperties"] is False for h in hs)

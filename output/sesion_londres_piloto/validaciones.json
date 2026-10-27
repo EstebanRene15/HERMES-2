@@ -1,0 +1,137 @@
+{
+  "MES_reglas_vwap_reversion": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "vwap_reversion",
+    "n": 784,
+    "expectancy_R": -0.3543130003499902,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.5056172304169754,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0,
+      "banda_sd": 2.0
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MES_reglas_opening_range": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "opening_range",
+    "n": 629,
+    "expectancy_R": -0.2573447279386014,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.38181094474722505,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MES_reglas_liquidity_sweep": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "liquidity_sweep",
+    "n": 28,
+    "expectancy_R": -0.2611958797983677,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.35886929709805654,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MES_reglas_opening_range_5m": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "opening_range_5m",
+    "n": 497,
+    "expectancy_R": 0.017973451944078015,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.02513201029211247,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 2.0,
+      "rr": 1.5
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MNQ_reglas_vwap_reversion": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "vwap_reversion",
+    "n": 823,
+    "expectancy_R": -0.2524236773039641,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.275662850230066,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 1.5,
+      "banda_sd": 2.0
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MNQ_reglas_opening_range": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "opening_range",
+    "n": 631,
+    "expectancy_R": -0.1366139336387096,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.16416391269445552,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MNQ_reglas_liquidity_sweep": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "liquidity_sweep",
+    "n": 0,
+    "expectancy_R": null,
+    "p_corregido": null,
+    "exp_R_estres": null,
+    "p_corr_estres": null,
+    "veredicto": "NO PASA",
+    "params": {},
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  },
+  "MNQ_reglas_opening_range_5m": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "opening_range_5m",
+    "n": 500,
+    "expectancy_R": 0.014694219650104763,
+    "p_corregido": 1.0,
+    "exp_R_estres": 0.0034097358780693235,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.0,
+      "rr": 1.5
+    },
+    "corrida": "output\\sesion_londres_piloto",
+    "sesion": "londres"
+  }
+}

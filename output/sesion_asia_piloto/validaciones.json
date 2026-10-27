@@ -1,0 +1,134 @@
+{
+  "MES_reglas_vwap_reversion": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "vwap_reversion",
+    "n": 1017,
+    "expectancy_R": -0.48812896005993356,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.6984528762835548,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 1.5,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MES_reglas_opening_range": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "opening_range",
+    "n": 587,
+    "expectancy_R": -0.47237769579106104,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.6624768426687543,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 1.5
+    },
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MES_reglas_liquidity_sweep": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "liquidity_sweep",
+    "n": 0,
+    "expectancy_R": null,
+    "p_corregido": null,
+    "exp_R_estres": null,
+    "p_corr_estres": null,
+    "veredicto": "NO PASA",
+    "params": {},
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MES_reglas_opening_range_5m": {
+    "contrato": "MES",
+    "clasif": "reglas",
+    "estrategia": "opening_range_5m",
+    "n": 452,
+    "expectancy_R": -0.06391725912436994,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.11594317090698615,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 2.0,
+      "rr": 1.5
+    },
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MNQ_reglas_vwap_reversion": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "vwap_reversion",
+    "n": 917,
+    "expectancy_R": -0.24141345103111536,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.3141643060189016,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 2.0,
+      "banda_sd": 2.5
+    },
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MNQ_reglas_opening_range": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "opening_range",
+    "n": 580,
+    "expectancy_R": -0.20346281396742952,
+    "p_corregido": 1.0,
+    "exp_R_estres": -0.2588698688363847,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 1.5,
+      "rr": 3.0
+    },
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MNQ_reglas_liquidity_sweep": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "liquidity_sweep",
+    "n": 0,
+    "expectancy_R": null,
+    "p_corregido": null,
+    "exp_R_estres": null,
+    "p_corr_estres": null,
+    "veredicto": "NO PASA",
+    "params": {},
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  },
+  "MNQ_reglas_opening_range_5m": {
+    "contrato": "MNQ",
+    "clasif": "reglas",
+    "estrategia": "opening_range_5m",
+    "n": 435,
+    "expectancy_R": 0.01851755146839139,
+    "p_corregido": 1.0,
+    "exp_R_estres": 0.020343008539922422,
+    "p_corr_estres": 1.0,
+    "veredicto": "NO PASA",
+    "params": {
+      "atr_stop": 2.0,
+      "rr": 2.0
+    },
+    "corrida": "output\\sesion_asia_piloto",
+    "sesion": "asia"
+  }
+}

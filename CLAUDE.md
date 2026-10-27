@@ -40,14 +40,17 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
   - `hermes/ejecucion/` agente: `broker.py` (MT5 + simulado, specs del símbolo), `guardia.py` (límites
     duros de `[agente.limites]`: riesgo 0,25 %, día 1 %, piso 5 %), `vigilante.py` (lectura en tiempo real),
     `agente.py` (ciclo por barra + `Cartera` multi-celda + `estado.json`), `seleccion.py` (cartera "auto":
-    celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control
-    y chat), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
+    celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control,
+    chat y voz), `cerebro.py` (Claude: veto previo a la orden + auditoría diaria; requiere ANTHROPIC_API_KEY),
+    `voz.py` (edge-tts + Vosk), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
     `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
   - Cuenta actual (2026-10-26): BlackBullMarkets-Demo 937447, 10.000 USD. Sin micros CME: MES→US500.f,
     MNQ→USTEC.f (CFD sobre el futuro, 50/20 USD/pt/lote; otro instrumento). Límites 25/100/500 USD.
     Agente lanzado en modo tubería el 2026-10-26; Algo Trading del terminal lo enciende Esteban.
   - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
   - `hermes/exploracion_hf.py` Fase 1c (`hermes explorar --hf`): alta frecuencia a 1–5 min, cerrada con 0 candidatas (2026-10-26)
+  - `hermes/sesiones.py` Fase 1d (`hermes sesiones`, `hermes fase1 --sesion`): Globex por sesión; Londres/Asia cerradas con 0 candidatas
+  - `hermes/autoinvestigacion.py` (`hermes mejorar [--bucle]`): auditoría de tubería + reselección + mutaciones pre-registradas (solo exploración)
   - `hermes/core/` motor (engine, walkforward, regime, strategies, prop_sim, data, signal)
   - `hermes/datos.py` Databento (vista previa / `--confirmar --tope`) + validación/exclusiones
   - `hermes/fase1.py` matriz completa + prop + manifiesto · `hermes/reporte.py` REPORTE desde output/

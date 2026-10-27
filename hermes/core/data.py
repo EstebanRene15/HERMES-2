@@ -217,6 +217,57 @@ def preparar(path: str | Path, exclusiones: list[str] | None = None,
     return bars
 
 
+# ------------------------------------------------------------- sesiones --
+# Fase 1d (pre-registro 2026-10-26): sesiones de Globex en hora ET. Las estrategias asumen que la
+# sesión empieza a las 09:30 (ventanas "10:00–11:30", OR de los primeros 30 min, bloques de 5/15 min
+# contados desde 09:30). Para reutilizarlas en otra sesión se DESPLAZA el reloj de modo que el inicio
+# de la sesión caiga en 09:30 y toda la sesión quede en una misma fecha de calendario.
+SESIONES = {"ny": ("09:30", "15:59"), "londres": ("03:00", "09:29"), "asia": ("18:00", "02:59")}
+
+
+def _minutos(hhmm: str) -> int:
+    h, m = hhmm.split(":")
+    return int(h) * 60 + int(m)
+
+
+def desplazar_sesion(bars: pd.DataFrame, sesion: str) -> tuple[pd.DataFrame, tuple[str, str]]:
+    """Desplaza el índice para que la sesión empiece a las 09:30; devuelve (barras, ventana equivalente)."""
+    ini, fin = SESIONES[sesion]
+    desfase = (_minutos(RTH_INICIO) - _minutos(ini)) % (24 * 60)
+    dur = (_minutos(fin) - _minutos(ini)) % (24 * 60)
+    fin_eq = _minutos(RTH_INICIO) + dur
+    ventana = (RTH_INICIO, f"{fin_eq // 60:02d}:{fin_eq % 60:02d}")
+    b = bars.copy()
+    b.index = b.index + pd.Timedelta(minutes=desfase)
+    return b, ventana
+
+
+def preparar_sesion(path: str | Path, exclusiones: list[str] | None = None, cache_dir: Path | str | None = None,
+                    sesion: str = "ny", usar_cache: bool = True) -> pd.DataFrame:
+    """Como `preparar`, pero sobre la sesión indicada con el reloj desplazado (ver desplazar_sesion)."""
+    if sesion == "ny":
+        return preparar(path, exclusiones, cache_dir, usar_cache)
+    path = Path(path)
+    exclusiones = sorted(exclusiones or [])
+    cache_dir = Path(cache_dir) if cache_dir else None
+    clave = None
+    if cache_dir is not None and usar_cache:
+        firma = hashlib.sha256((hash_archivo(path) + json.dumps(exclusiones) + f"sesion-{sesion}"
+                                + f"v{VERSION_INDICADORES}").encode()).hexdigest()[:16]
+        clave = cache_dir / f"ind_{path.stem}_{firma}.parquet"
+        if clave.exists():
+            df = pd.read_parquet(clave)
+            df.index = pd.DatetimeIndex(df.index).tz_convert(TZ)
+            df.insert(5, "fecha", df.index.date)
+            return df
+    raw, ventana = desplazar_sesion(cargar_csv(path), sesion)
+    bars = excluir_dias(añadir_indicadores(filtrar_rth(raw, *ventana)), exclusiones)
+    if clave is not None:
+        cache_dir.mkdir(parents=True, exist_ok=True)
+        escribir_parquet_atomico(bars.drop(columns=["fecha"]), clave)
+    return bars
+
+
 def escribir_parquet_atomico(df: pd.DataFrame, destino: Path, **kw) -> None:
     """Escribe a un temporal y renombra: otro proceso nunca lee un Parquet a medias."""
     destino = Path(destino)

@@ -85,7 +85,7 @@ class Cuadro:
 
 class Agente:
     def __init__(self, broker: Broker, c: Config, ca: ConfigAgente, guardia: Guardia, vigilante: Vigilante,
-                 journal: Journal, validacion: Validacion, reloj=None):
+                 journal: Journal, validacion: Validacion, reloj=None, cerebro=None):
         self.broker = broker
         self.c = c
         self.ca = ca
@@ -94,6 +94,8 @@ class Agente:
         self.journal = journal
         self.val = validacion
         self.reloj = reloj or ahora_et
+        self.cerebro = cerebro                          # Claude como segunda cabeza (veto); None → solo determinista
+        self.pensamientos: deque[str] = deque(maxlen=30)
         self.reglas = PropRules.from_config(ca.firma)
         self.spec: Especificacion | None = None
         self._meta: dict[str, MetaOrden] = {}          # comentario → señal que originó la orden
@@ -225,6 +227,7 @@ class Agente:
 
         ver = self.vigilante.observar(hora, raw, bars, regimen, tick, info, q.cerrados, posiciones, senal, decision)
         self.journal.pensamiento(hora, ver, celda=self.nombre)
+        self.pensamientos.append(ver.resumen)
         log.info(f"[{self.nombre}] {ver.resumen}")
 
         enviada = False
@@ -233,7 +236,29 @@ class Agente:
                                 stop=senal.stop, objetivo=senal.objetivo, volumen=vol, riesgo_usd=senal.riesgo_usd,
                                 rr=senal.rr, regimen=senal.regimen, aprobada=senal.aprobada,
                                 guardia=decision.accion, vigilante=ver.accion, motivos=decision.motivos)
-            if decision.permitido and ver.accion == "continuar" and vol > 0:
+            veto = None
+            if decision.permitido and ver.accion == "continuar" and vol > 0 and self.cerebro is not None:
+                # Claude como segunda cabeza: puede vetar (pausar) esta entrada; nunca forzarla
+                try:
+                    veto = self.cerebro.segunda_opinion(
+                        f"{hora:%Y-%m-%d}",
+                        {"celda": self.nombre, "id": senal.id, "direccion": senal.direccion, "entrada": senal.entrada,
+                         "stop": senal.stop, "objetivo": senal.objetivo, "volumen": vol, "riesgo_usd": senal.riesgo_usd,
+                         "rr": senal.rr, "regimen": senal.regimen, "puerta": self.val.linea(), "modo": self.ca.modo},
+                        {"cuenta": asdict(info), "pnl_dia": q.pnl_dia, "posiciones": len(q.posiciones),
+                         "cerrados_hoy": len(q.cerrados), "spread_ticks": ctx.spread_ticks, "atraso": atraso,
+                         "limites": {"riesgo": self.guardia.lim.riesgo_por_operacion_usd,
+                                     "max_perdida_diaria": self.guardia.lim.max_perdida_diaria_usd,
+                                     "piso": self.guardia.lim.piso_cuenta}},
+                        list(self.pensamientos))
+                except Exception as e:  # noqa: BLE001 — el cerebro nunca tumba el ciclo
+                    log.warning(f"[{self.nombre}] cerebro falló: {type(e).__name__}: {e}")
+                    veto = None
+                if veto is not None:
+                    self.journal.evento(hora, "cerebro", celda=self.nombre, id=senal.id, accion=veto.accion, razon=veto.razon,
+                                        modelo=veto.modelo, tokens=[veto.tokens_in, veto.tokens_out])
+                    log.info(f"[{self.nombre}] cerebro ({veto.modelo}): {veto.accion.upper()} · {veto.razon}")
+            if decision.permitido and ver.accion == "continuar" and vol > 0 and (veto is None or veto.accion == "continuar"):
                 com = f"h:{senal.id}:{self.ca.modo[:3]}"
                 orden = Orden(sim, +1 if senal.direccion == "long" else -1, vol, senal.stop, senal.objetivo, com,
                               precio_esperado=senal.entrada)
@@ -292,6 +317,23 @@ class Cartera:
         self.iniciado = self.reloj()
         self.senales = deque(maxlen=12)
         self.ultimo_error: str | None = None
+        self.cerebro = next((ag.cerebro for ag in agentes if ag.cerebro is not None), None)
+        self._fecha_auditada: str | None = None
+        self._fecha_ciclo: str | None = None
+
+    def auditar(self, carpeta: Path | None, estado: dict | None = None) -> Path | None:
+        """Auditoría del día con el cerebro (si está activo). Una vez por fecha."""
+        if self.cerebro is None or carpeta is None:
+            return None
+        fecha = Path(carpeta).name
+        if fecha == self._fecha_auditada:
+            return None
+        self._fecha_auditada = fecha
+        try:
+            return self.cerebro.auditoria_diaria(Path(carpeta), estado)
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"auditoría diaria falló: {type(e).__name__}: {e}")
+            return None
 
     def ciclo(self) -> list[dict]:
         hora = self.reloj()
@@ -326,7 +368,15 @@ class Cartera:
                 log.exception(f"[{ag.nombre}] error en el ciclo")
                 self.journal.evento(hora, "error", celda=ag.nombre, error=self.ultimo_error)
         self.ciclos += 1
-        self.escribir_estado(hora, info, q)
+        estado = self.escribir_estado(hora, info, q)
+        # auditoría del día: tras el cierre forzado (una vez) o al cambiar la fecha
+        f = f"{hora:%Y-%m-%d}"
+        m = hora.hour * 60 + hora.minute
+        if self._fecha_ciclo and f != self._fecha_ciclo:
+            self.auditar(self.journal.raiz / self._fecha_ciclo, estado)
+        elif m >= 16 * 60 and self.journal.carpeta is not None:
+            self.auditar(self.journal.carpeta, estado)
+        self._fecha_ciclo = f
         return salidas
 
     def escribir_estado(self, hora: pd.Timestamp, info: InfoCuenta, q: Cuadro) -> dict:
@@ -408,7 +458,7 @@ class Cartera:
 def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: str, clasif: str = "reglas",
               firma: str = "apex_50k_intraday", corrida: Path | None = None, journal_raiz: Path | None = None,
               barras_historia: int | None = None, reloj=None, guardia: Guardia | None = None,
-              journal: Journal | None = None, params: dict | None = None) -> Agente:
+              journal: Journal | None = None, params: dict | None = None, cerebro=None) -> Agente:
     """Arma agente + guardia + vigilante + journal desde la config y la corrida vigente."""
     from ..core.prop_sim import contratos_desde_config
     from ..core.strategies import SIN_REGIMEN
@@ -436,4 +486,10 @@ def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: s
                                         if contrato in ag_cfg.get("spread_max_ticks", {}) else None))
     vig = Vigilante(specs[contrato], lim, val, modo, max_bars=max_bars)
     vig.max_spread_ticks = ca.max_spread_ticks
-    return Agente(broker, c, ca, guardia or Guardia(lim), vig, journal or Journal(journal_raiz), val, reloj=reloj)
+    if cerebro is None:
+        from .cerebro import cerebro_desde_config
+        cerebro = cerebro_desde_config(c)
+        if not cerebro.activo:
+            cerebro = None
+    return Agente(broker, c, ca, guardia or Guardia(lim), vig, journal or Journal(journal_raiz), val, reloj=reloj,
+                  cerebro=cerebro)

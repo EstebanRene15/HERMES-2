@@ -146,7 +146,7 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
            horizonte: int | None = None, vigente: bool = True, usar_cache: bool = True,
            comando: str = "hermes fase1", seed: int | None = None,
            desde: str | None = None, hasta: str | None = None,
-           min_trades_is: int | None = None) -> pd.DataFrame:
+           min_trades_is: int | None = None, sesion: str | None = None) -> pd.DataFrame:
     """
     archivos: {"MES": ruta, "MNQ": ruta}. La clave fija las specs del contrato
     con que se valora (ES/NQ se valoran como MES/MNQ: historia larga).
@@ -183,7 +183,7 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
               "dias_is": dias_is, "dias_oos": dias_oos, "estrategias": estrategias, "clasificadores": clasifs,
               "slippage": slip, "paths": paths or int(c.prop["paths"]),
               "horizonte": horizonte or int(c.prop["horizonte_dias"]), "desde": desde, "hasta": hasta,
-              "min_trades_is": min_trades_is,
+              "min_trades_is": min_trades_is, "sesion": sesion or "ny",
               "config": c.como_dict()}
     filas, extra, mem = [], {}, {}
     t0 = time.time()
@@ -194,7 +194,11 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
         path = Path(path)
         exclus = D.leer_exclusiones(c.ruta("exclusiones"), path)
         exclus_aplicadas[sym] = exclus
-        bars = D.preparar(path, exclus, cache_dir, rth=rth)
+        if sesion and sesion != "ny":
+            # Fase 1d: sesión de Globex con el reloj desplazado (ver core/data.desplazar_sesion)
+            bars = D.preparar_sesion(path, exclus, cache_dir, sesion=sesion, usar_cache=usar_cache)
+        else:
+            bars = D.preparar(path, exclus, cache_dir, rth=rth)
         bars, tramo = recortar_tramo(bars, desde, hasta, dias_is)
         extra[f"tramo_{sym}"] = tramo
         if desde or hasta:
@@ -321,7 +325,7 @@ def correr(archivos: dict[str, str | Path], out: str | Path, c: Config | None = 
             "n": int(v.n_oos), "expectancy_R": _f(v.exp_R_base), "p_corregido": _f(v.p_corr_base),
             "exp_R_estres": _f(v.exp_R_estres), "p_corr_estres": _f(v.p_corr_estres),
             "veredicto": v.veredicto, "params": json.loads(v.params_ultimo_pliegue or "{}"),
-            "corrida": str(out)}
+            "corrida": str(out), "sesion": sesion or "ny"}
     (out / "validaciones.json").write_text(json.dumps(validaciones, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     (out / "resumen.json").write_text(json.dumps(extra, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
     manifiesto.escribir(out, comando, params, datos={k: v for k, v in archivos.items()},

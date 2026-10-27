@@ -1,5 +1,19 @@
 # CHANGELOG — Hermes
 
+## v1.7.0 — 2026-10-26
+
+### Cerebro (Claude), voz, sesiones, auto-mejora (`state/rules-changed.md`, quinta entrada)
+- `cerebro.py`: Claude como segunda cabeza con veto previo a cada orden y auditoría diaria con propuestas
+  (`state/propuestas/`); `[cerebro]` y `[orbe] claude = true`. Requiere ANTHROPIC_API_KEY.
+- `voz.py` + orbe: TTS neural en español (edge-tts) con respaldo local, escucha continua con Vosk (offline)
+  y palabra de activación "hermes"; botón Voz; anuncios hablados de órdenes/cierres/kill/piso.
+- Fase 1d: `hermes sesiones` (mapa de calor Globex por hora × día y por sesión, PNG + CSV) y
+  `hermes fase1 --sesion londres|asia` (reloj desplazado a 09:30). Pilotos pre-registrados: 16 celdas,
+  1.200 variantes, 0 candidatas. `validaciones.json` lleva `sesion`; el selector excluye sesiones ≠ ny.
+- `hermes mejorar [--bucle]` (`autoinvestigacion.py`): auditoría de tubería, reselección, mutaciones de
+  grilla pre-registradas y probadas solo en exploración, informe diario. Primer ciclo: 0 pasan.
+- Cartera: auditoría diaria tras el cierre; errores del cerebro nunca tumban el ciclo. Suite 185 → 199.
+
 ## v1.6.0 — 2026-10-26
 
 ### Cuenta BlackBullMarkets-Demo 10.000 USD: arranque del agente (`state/rules-changed.md`, cuarta entrada)

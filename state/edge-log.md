@@ -633,3 +633,89 @@ si al CONDICIONAR (tamaño de barra, volumen, hora, régimen) alguna celda super
   perseguirlo: el costo (US$140–680) compraría una medición más fina del mismo hueco de 3 ticks,
   no una forma de cerrarlo.
 - **Variantes acumuladas del proyecto:** 5.488 (H1–H6) + 199 (Fase 1b) + 50 (H11) + 100 (H13–H14) + 72 (Fase 1c).
+
+## 2026-10-26 — PRE-REGISTRO Fase 1d: sesiones de Globex (mapa de calor y pilotos; escrito ANTES de correr)
+
+**Motivo.** Esteban pide "un mapa de calor de los movimientos en las diferentes sesiones y el
+backtesting en sesión de NY, asiática y de Londres". Los datos descargados cubren todo Globex
+(18:00 → 17:00 ET, ≈ 1.131 barras/día); hasta ahora todo se midió solo en RTH de NY.
+
+- **Sesiones (hora ET):** Asia 18:00 → 02:59 (abre Tokio 19:00), Londres 03:00 → 09:29, NY 09:30 → 15:59.
+- **Datos:** MES y MNQ 1 min, tramo de exploración 2019-05-06 → 2022-12-30. Confirmación 2023 → intocable.
+- **Mapa de calor (descriptivo, sin pruebas de hipótesis; `hermes sesiones`):** por hora ET × día de la
+  semana y por sesión: |retorno 1 min| medio en ticks, rango medio por barra, volumen medio, retorno
+  medio con signo (ticks) y su t por clúster de día, barras con |retorno| > costo RT. PNG + CSV en
+  `output/sesiones/`. Sirve para saber dónde hay movimiento relativo al costo; no para elegir
+  estrategias a mano (eso sería búsqueda múltiple).
+- **Pilotos por sesión (`hermes fase1 --sesion londres|asia --hasta 2022-12-30 --rapido --no-vigente`):**
+  el reloj se desplaza para que la sesión empiece a las 09:30 (lo que asumen las ventanas de las
+  estrategias) y toda la sesión queda en una fecha. Estrategias con ventanas relativas a la apertura:
+  `vwap_reversion`, `opening_range`, `liquidity_sweep`, `opening_range_5m` (clasificador por reglas;
+  gmm omitido). 4 estrategias × 2 contratos × 2 sesiones = **16 celdas**; variantes = grilla × pliegues
+  del motor (se registran). Walk-forward IS 120 / OOS 30, costos del motor (0,5 y 1,0 tick/lado).
+- **Criterio de rechazo (mismo de los pilotos anteriores, fijado antes de correr):** NO PASA si
+  expectancy OOS ≤ 0 en base o estrés, o Sharpe/trade < 0,10, o n_oos < 200. Solo una celda que
+  pase el piloto se pre-registra para confirmación 2023 →; y para operarse en vivo requeriría
+  además soporte de sesión en el agente (hoy opera RTH de NY) y una entrada de reglas.
+- **Lo que se espera (dicho antes de ver nada):** Asia tiene rangos pequeños frente al costo
+  (lección 37) → casi seguro NO PASA; Londres es la única con volumen comparable. Si todo falla,
+  es un resultado final para estas familias en estas sesiones.
+- **Lo que NO se hace:** mirar 2023 →; elegir celdas por el mapa de calor; relajar el criterio.
+
+## 2026-10-26 — PRE-REGISTRO automático (hermes mejorar): mutaciones de grilla, lote de 11 (24 variantes)
+
+Generadas por `hermes/autoinvestigacion.py` ANTES de correr. Piloto sobre el tramo de exploración (≤ 2022-12-30),
+walk-forward IS 120 / OOS 30, costos del motor, clasificador por reglas. Criterio de rechazo: NO PASA si expectancy
+OOS ≤ 0 en base o estrés, o n_oos < 200, o p corregido ≥ 0,05 (la puerta). Una mutación que pase el piloto se
+pre-registra para confirmación 2023 →; nada se aplica en vivo sin pasar la puerta y sin entrada de reglas.
+
+- mutación: liquidity_sweep atr_stop=0.5 (grilla base 4 combos; esta: 2)
+- mutación: liquidity_sweep atr_stop=2.0 (grilla base 4 combos; esta: 2)
+- mutación: liquidity_sweep rr=1.5 (grilla base 4 combos; esta: 2)
+- mutación: liquidity_sweep rr=3.5 (grilla base 4 combos; esta: 2)
+- mutación: opening_range atr_stop=0.5 (grilla base 6 combos; esta: 3)
+- mutación: opening_range atr_stop=2.0 (grilla base 6 combos; esta: 3)
+- mutación: opening_range rr=1.0 (grilla base 6 combos; esta: 2)
+- mutación: opening_range rr=3.5 (grilla base 6 combos; esta: 2)
+- mutación: opening_range_5m atr_stop=0.5 (grilla base 4 combos; esta: 2)
+- mutación: opening_range_5m atr_stop=2.5 (grilla base 4 combos; esta: 2)
+- mutación: opening_range_5m rr=1.0 (grilla base 4 combos; esta: 2)
+
+### Resultado del lote automático 2026-10-26 (`C:\Users\Fernando Sacristan\Desktop\Hernes\hermes-repo\output\mejora\2026-10-26\piloto`): 0 de 6 celdas PASAN; mejor: {'estrategia': 'liquidity_sweep', 'contrato': 'MNQ', 'n_oos': 185, 'exp_R_base': 0.04354025357193044, 'exp_R_estres': 0.024544281896458426, 'p_corr_base': 0.9999999997027151, 'veredicto': 'NO PASA'}
+
+### Resultado Fase 1d (corrido 2026-10-26; `output/sesiones`, `output/sesion_londres_piloto`, `output/sesion_asia_piloto`)
+
+**Mapa de calor (exploración 2019-05 → 2022-12, Globex completo):**
+
+| Contrato | Sesión | |ret 1 min| medio (ticks) | rango/barra (ticks) | volumen medio | share volumen | rango de sesión (ticks) | barras con |ret| > costo |
+|---|---|---|---|---|---|---|---|
+| MES | NY | 4,66 | 9,33 | 1.707 | 77 % | 186 | 70 % |
+| MES | Londres | 2,77 | 5,24 | 271 | 12 % | 111 | 55 % |
+| MES | Asia | 2,08 | 3,83 | 143 | 9 % | 96 | 45 % |
+| MNQ | NY | 19,0 | 38,5 | 1.546 | 72 % | 782 | 81 % |
+| MNQ | Londres | 10,3 | 20,2 | 344 | 16 % | 424 | 69 % |
+| MNQ | Asia | 7,5 | 14,3 | 165 | 11 % | 362 | 58 % |
+
+NY concentra tres cuartos del volumen y el doble de movimiento por barra que Londres; Asia mueve
+la mitad que Londres con una décima del volumen de NY. El retorno medio con signo es ≈ 0 en todas
+(MNQ Asia +0,037 ticks, t 2,2: no operable). PNG por hora × día en `output/sesiones/`.
+
+**Pilotos por sesión (16 celdas, 1.200 variantes, clasificador por reglas, reloj desplazado a 09:30):**
+
+| Sesión | Celda | n_oos | exp base | exp estrés | p corr | Veredicto |
+|---|---|---|---|---|---|---|
+| Londres | opening_range_5m / MNQ | 500 | +0,015R | +0,003R | 1,00 | NO PASA |
+| Londres | opening_range_5m / MES | 497 | +0,018R | −0,025R | 1,00 | NO PASA |
+| Londres | vwap_reversion / MES | 784 | −0,354R | −0,506R | 1,00 | NO PASA |
+| Londres | opening_range / MNQ | 631 | −0,137R | −0,164R | 1,00 | NO PASA |
+| Asia | opening_range_5m / MNQ | 435 | +0,019R | +0,020R | 1,00 | NO PASA |
+| Asia | vwap_reversion / MES | 1.017 | −0,488R | −0,699R | 1,00 | NO PASA |
+| Asia | opening_range / MES | 587 | −0,472R | −0,663R | 1,00 | NO PASA |
+| (resto) | liquidity_sweep en ambas sesiones | 0–28 | — | — | — | NO PASA (sin barridos: n < 200) |
+
+- **Candidatas al criterio de piloto: 0.** Lo mejor es opening_range_5m en MNQ (+0,02R en ambas
+  sesiones, p = 1): sub-tick. Las familias de reversión y ruptura pierden más fuera de NY que dentro
+  (−0,35 a −0,49R en MES): menos movimiento por barra con el mismo costo (lección 37).
+- **Veredicto: final** para estas cuatro familias en Londres y Asia. No se pre-registra confirmación
+  ni se añade soporte de sesión al agente (seguiría operando RTH de NY).
+- **Variantes acumuladas del proyecto:** 5.488 + 199 + 50 + 100 + 72 + 1.200 (Fase 1d) = **7.109**.

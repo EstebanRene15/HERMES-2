@@ -175,3 +175,13 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
     medirían con más precisión el mismo hueco de 3 ticks; no lo cierran. Solo se compran si una
     hipótesis los necesita para existir (p. ej. desequilibrio de libro), y esa hipótesis además
     requeriría una ruta de ejecución que Hermes no tiene.
+
+## 2026-10-26 — Lecciones de la Fase 1d y del bucle de mejora
+
+39. **Fuera de NY hay menos movimiento con el mismo peaje.** Londres mueve la mitad por barra que NY y Asia un
+    cuarto, con 12 % y 9 % del volumen; las familias de reversión y ruptura pierden más ahí (−0,35 a −0,49R en
+    MES). Buscar sesiones nuevas no cambia la ecuación costo/movimiento, la empeora.
+40. **El generador automático es una máquina de multiplicidad: hay que contarla.** Cada lote de mutaciones se
+    pre-registra con su número de variantes antes de correr y el acumulado del proyecto (7.109 + lotes
+    automáticos) se mantiene en el edge-log. Un bucle que "mejora" sin contar lo que prueba solo fabrica
+    falsos positivos.

@@ -108,3 +108,38 @@ Remove-Item state\PAUSA, state\KILL_SWITCH  # reanudar
 ≥ 5 sesiones en vivo sin `alerta datos`; ≥ 20 fills en `tuberia` con slippage real medio ≤ 1,0 tick;
 0 posiciones overnight; kill switch probado en vivo. Nada de esto dice si hay edge. Eso solo lo dice la
 puerta de Fase 1, y hoy ninguna celda la pasa.
+
+## Cerebro: Claude como segunda cabeza (v1.7)
+
+`[cerebro] activo = true`. Antes de cada orden, el agente le muestra a Claude la señal, el estado de la
+cuenta y los últimos pensamientos del vigilante y le pide `continuar` o `pausar`. Un `pausar` bloquea esa
+entrada (queda en `eventos.jsonl` como `cerebro`). Claude nunca puede forzar una orden, relajar la guardia
+ni cambiar límites. Al cierre (≥ 16:00 ET) escribe `output/agente/<fecha>/auditoria.md` y copia sus
+propuestas a `state/propuestas/<fecha>.md`, como texto para Esteban. Tope 60 llamadas/día.
+
+Requiere `ANTHROPIC_API_KEY` en el entorno (clave de la API de Anthropic, pago por uso; la cuenta de chat
+de Claude no sirve para esto). Sin ella el cerebro queda inactivo y lo avisa en el log una vez:
+
+```powershell
+[Environment]::SetEnvironmentVariable('ANTHROPIC_API_KEY', 'sk-ant-...', 'User')
+```
+
+## Voz (v1.7)
+
+`[voz] activa = true`. Al abrir el orbe, Hermes saluda y empieza a escuchar el micrófono. Di **«hermes»**
+y luego el comando (`estado`, `posiciones`, `por qué no opera`, `pausar`, `reanudar`, `cerrar todo`,
+`iniciar tubería`, `detener`…); responde hablando y por escrito. Las preguntas libres van a Claude si
+hay clave. Botón **Voz** para apagar/encender la escucha. Anuncia órdenes, cierres, kill y piso aunque
+nadie pregunte (`hablar_eventos`). TTS: edge-tts con voz `es-CO-GonzaloNeural` (requiere internet; sin
+ella cae a la voz local de Windows, en inglés). STT: Vosk offline, modelo en `datos/modelos/`.
+
+## Auto-mejora (v1.7)
+
+```powershell
+.\.venv\Scripts\hermes mejorar                 # un ciclo: auditoría de tubería, reselección, mutaciones, informe
+.\.venv\Scripts\hermes mejorar --bucle --hora 17:30   # cada día a las 17:30 ET
+```
+
+Informe en `output/mejora/<fecha>/informe.md`, línea resumen en `state/mejoras.md`. Las mutaciones
+quedan pre-registradas en `state/edge-log.md` antes de correr y solo se prueban en exploración
+(≤ 2022-12-30). Nada pasa a vivo sin la puerta de Fase 1.

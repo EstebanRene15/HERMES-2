@@ -1,0 +1,9 @@
+contrato,clasif,estrategia,familia,n_oos,exp_R_base,exp_usd_base,p_corr_base,n_oos_estres,exp_R_estres,p_corr_estres,variantes,pliegues,degradacion,exp_is_medio,exp_oos_medio,params_ultimo_pliegue,puerta_base,puerta_estres,veredicto,p_global_V8_base,p_global_V8_estres
+MES,reglas,vwap_reversion,original,1017,-0.48812896005993356,-11.184188790560475,1.0,1017,-0.6984528762835548,1.0,200,25,-0.02379294714065039,-0.5631514006463254,-0.5559981579689582,"{""atr_stop"": 1.5, ""rr"": 1.5, ""banda_sd"": 2.5}",False,False,NO PASA,1.0,1.0
+MES,reglas,opening_range,original,587,-0.47237769579106104,-14.781124361158437,1.0,587,-0.6624768426687543,1.0,150,25,-0.0525369486066356,-0.4606360736216839,-0.4848364873479087,"{""atr_stop"": 1.5, ""rr"": 1.5}",False,False,NO PASA,1.0,1.0
+MES,reglas,liquidity_sweep,original,0,,,,0,,,100,0,,,,{},False,False,NO PASA,,
+MES,reglas,opening_range_5m,reemplazo,452,-0.06391725912436994,-7.990973451327444,1.0,452,-0.11594317090698615,1.0,100,25,-0.15942404768382756,-0.0627577299945477,-0.07276282133372726,"{""atr_stop"": 2.0, ""rr"": 1.5}",False,False,NO PASA,1.0,1.0
+MNQ,reglas,vwap_reversion,original,917,-0.24141345103111536,-5.313326063249727,1.0,917,-0.3141643060189016,1.0,200,25,0.04949922974499099,-0.24283286368376739,-0.2308128239746505,"{""atr_stop"": 1.5, ""rr"": 2.0, ""banda_sd"": 2.5}",False,False,NO PASA,1.0,1.0
+MNQ,reglas,opening_range,original,580,-0.20346281396742952,-7.38758620689655,1.0,580,-0.2588698688363847,1.0,150,25,-0.20446840194243765,-0.177543581494879,-0.21384563387827388,"{""atr_stop"": 1.5, ""rr"": 3.0}",False,False,NO PASA,1.0,1.0
+MNQ,reglas,liquidity_sweep,original,0,,,,0,,,100,0,,,,{},False,False,NO PASA,,
+MNQ,reglas,opening_range_5m,reemplazo,435,0.01851755146839139,-9.723218390804602,1.0,435,0.020343008539922422,1.0,100,25,0.6093269321293328,0.08568592169648298,0.033475181902490776,"{""atr_stop"": 2.0, ""rr"": 2.0}",False,False,NO PASA,1.0,1.0

@@ -1,0 +1,140 @@
+{
+  "MES": {
+    "barras": 1283836,
+    "desde": "2019-05-05",
+    "hasta": "2022-12-30",
+    "costo_rt_ticks": 1.992,
+    "sesiones": [
+      {
+        "sesion": "ny",
+        "n_barras": 363481,
+        "abs_ret_ticks": 4.658130686335737,
+        "rango_ticks": 9.327194543868869,
+        "volumen_medio": 1706.9049413862072,
+        "volumen_share": 0.7692916697408347,
+        "ret_ticks": 0.005502350879413229,
+        "t_ret": 0.45056562852503707,
+        "ic_lo": -0.014847507620317196,
+        "ic_hi": 0.027211324262481136,
+        "share_gt_costo": 0.6987490405275654,
+        "rango_sesion_ticks": 185.94714587737843
+      },
+      {
+        "sesion": "londres",
+        "n_barras": 366363,
+        "abs_ret_ticks": 2.7654157215657693,
+        "rango_ticks": 5.243949307107978,
+        "volumen_medio": 270.5018437997287,
+        "volumen_share": 0.1228801735829916,
+        "ret_ticks": 0.0005786610547462489,
+        "t_ret": 0.08139578980577696,
+        "ic_lo": -0.01324271818785995,
+        "ic_hi": 0.013461485625331476,
+        "share_gt_costo": 0.5485379255001187,
+        "rango_sesion_ticks": 110.65575501583949
+      },
+      {
+        "sesion": "asia",
+        "n_barras": 501151,
+        "abs_ret_ticks": 2.075909256890638,
+        "rango_ticks": 3.8279261140853755,
+        "volumen_medio": 143.16867969933213,
+        "volumen_share": 0.08896447107488005,
+        "ret_ticks": 0.006357365344975866,
+        "t_ret": 1.3710239547944234,
+        "ic_lo": 0.0011088493807863084,
+        "ic_hi": 0.012677221974609413,
+        "share_gt_costo": 0.4445686030757197,
+        "rango_sesion_ticks": 95.91657866948258
+      },
+      {
+        "sesion": "otro",
+        "n_barras": 46343,
+        "abs_ret_ticks": 2.438879658200807,
+        "rango_ticks": 4.810111559458818,
+        "volumen_medio": 328.27848866063914,
+        "volumen_share": 0.01886368560129367,
+        "ret_ticks": 0.025095483676067582,
+        "t_ret": 1.2822319113571212,
+        "ic_lo": -0.008775751775667084,
+        "ic_hi": 0.057654078489280024,
+        "share_gt_costo": 0.4824029519021211,
+        "rango_sesion_ticks": 30.625545851528383
+      }
+    ],
+    "png": [
+      "C:\\Users\\Fernando Sacristan\\Desktop\\Hernes\\hermes-repo\\output\\sesiones\\MES_mapa_abs_ret_ticks.png",
+      "C:\\Users\\Fernando Sacristan\\Desktop\\Hernes\\hermes-repo\\output\\sesiones\\MES_mapa_volumen.png",
+      "C:\\Users\\Fernando Sacristan\\Desktop\\Hernes\\hermes-repo\\output\\sesiones\\MES_mapa_share_gt_costo.png"
+    ]
+  },
+  "MNQ": {
+    "barras": 1284894,
+    "desde": "2019-05-05",
+    "hasta": "2022-12-30",
+    "costo_rt_ticks": 3.48,
+    "sesiones": [
+      {
+        "sesion": "ny",
+        "n_barras": 363466,
+        "abs_ret_ticks": 19.031218876043425,
+        "rango_ticks": 38.53041549966159,
+        "volumen_medio": 1545.8476336163492,
+        "volumen_share": 0.7165464605281033,
+        "ret_ticks": 0.012746721839181657,
+        "t_ret": 0.24749973455105764,
+        "ic_lo": -0.06838147325211553,
+        "ic_hi": 0.10942063680173914,
+        "share_gt_costo": 0.8131682193107471,
+        "rango_sesion_ticks": 782.3213530655391
+      },
+      {
+        "sesion": "londres",
+        "n_barras": 366814,
+        "abs_ret_ticks": 10.32504211943928,
+        "rango_ticks": 20.21786245890288,
+        "volumen_medio": 344.40133691734775,
+        "volumen_share": 0.16111078344997054,
+        "ret_ticks": -0.02342331535873767,
+        "t_ret": -0.8478657643057168,
+        "ic_lo": -0.07357592071407333,
+        "ic_hi": 0.023408970066113085,
+        "share_gt_costo": 0.6860316127519669,
+        "rango_sesion_ticks": 423.5881731784583
+      },
+      {
+        "sesion": "asia",
+        "n_barras": 503486,
+        "abs_ret_ticks": 7.462759639791375,
+        "rango_ticks": 14.334559451504113,
+        "volumen_medio": 165.1168592572584,
+        "volumen_share": 0.10602119530759427,
+        "ret_ticks": 0.03706359263216852,
+        "t_ret": 2.1778709626614186,
+        "ic_lo": 0.011561530117779748,
+        "ic_hi": 0.06018544919909699,
+        "share_gt_costo": 0.5838652911898246,
+        "rango_sesion_ticks": 361.7676874340021
+      },
+      {
+        "sesion": "otro",
+        "n_barras": 46172,
+        "abs_ret_ticks": 9.029325132114701,
+        "rango_ticks": 17.869163129169195,
+        "volumen_medio": 277.1846140518063,
+        "volumen_share": 0.01632156071433185,
+        "ret_ticks": 0.09235034219873517,
+        "t_ret": 1.0663346680859436,
+        "ic_lo": -0.0649941351182626,
+        "ic_hi": 0.23732907139139636,
+        "share_gt_costo": 0.6114311704063069,
+        "rango_sesion_ticks": 121.14082969432314
+      }
+    ],
+    "png": [
+      "C:\\Users\\Fernando Sacristan\\Desktop\\Hernes\\hermes-repo\\output\\sesiones\\MNQ_mapa_abs_ret_ticks.png",
+      "C:\\Users\\Fernando Sacristan\\Desktop\\Hernes\\hermes-repo\\output\\sesiones\\MNQ_mapa_volumen.png",
+      "C:\\Users\\Fernando Sacristan\\Desktop\\Hernes\\hermes-repo\\output\\sesiones\\MNQ_mapa_share_gt_costo.png"
+    ]
+  }
+}

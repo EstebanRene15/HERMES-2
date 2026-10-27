@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.6.0"
+version = "1.7.0"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -66,11 +66,33 @@ MNQ = "USTEC.f"
 
 [orbe]
 # Orbe flotante (hermes orbe). Lee [agente].estado; escribe state/PAUSA y state/KILL_SWITCH.
-# `claude = true` manda las preguntas libres del chat a la API de Claude con el estado como
-# contexto: gasta créditos (regla 2), por eso viene apagado. Requiere ANTHROPIC_API_KEY en el entorno.
-claude = false
+# `claude = true` (pedido de Esteban 2026-10-26: "intégrale como cerebro esta cuenta de Claude") manda
+# las preguntas libres del chat a la API de Claude con el estado como contexto. Gasta créditos por
+# llamada; requiere ANTHROPIC_API_KEY en el entorno (sin ella, el orbe responde solo lo determinista).
+claude = true
 modelo = "claude-opus-5-5"
 refresco_s = 2
+
+[cerebro]
+# Claude como segunda cabeza del agente (hermes/ejecucion/cerebro.py): veta entradas (pausar) y
+# escribe la auditoría diaria con propuestas en state/propuestas/. Nunca fuerza órdenes, nunca cambia
+# límites, nunca edita código. Sin ANTHROPIC_API_KEY queda inactivo aunque esté en true.
+activo = true
+modelo = "claude-opus-5-5"
+effort = "low"
+max_llamadas_dia = 60
+
+[voz]
+# Voz del orbe (hermes/ejecucion/voz.py): Hermes habla con edge-tts (voz neural en español, servicio
+# gratuito de Microsoft Edge, requiere internet; sin ella cae a la voz local de Windows, en inglés) y
+# escucha el micrófono con Vosk (modelo español offline en datos/modelos/). Palabra de activación: "hermes".
+activa = true
+palabra = "hermes"
+voz_edge = "es-CO-GonzaloNeural"
+tasa = "+5%"
+modelo_vosk = "datos/modelos/vosk-model-small-es-0.42"
+hablar_eventos = true       # anuncia órdenes, cierres, kill y alertas aunque nadie pregunte
+ventana_s = 6.0
 
 [agente.cartera]
 # "auto": por contrato, la celda archivada con mejor evidencia (hermes/ejecucion/seleccion.py):

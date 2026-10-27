@@ -79,6 +79,11 @@ hipótesis diaria o de baja frecuencia que de verdad necesite 2010→, no por H8
 2019–2022: 0 candidatas; la predictibilidad existe (MNQ 1 min t ≈ 10) pero vale 0,5 ticks contra
 3,5 de costo. Memo en `references/alta_frecuencia.md`. No se compran datos de tick.
 
+**Fase 1d (2026-10-26): sesiones de Globex, cerrada.** Mapa de calor (`output/sesiones`) y pilotos de
+Londres y Asia (16 celdas, 1.200 variantes): 0 candidatas; fuera de NY hay menos movimiento con el mismo
+costo. **Bucle de auto-mejora** (`hermes mejorar`): mutaciones pre-registradas por lote, solo exploración;
+primer ciclo 0 pasan.
+
 **Qué sigue (propuesta, sin correr).** El catálogo intradía con base económica y
 n ≥ 200 en micros está agotado: tres familias de momentum/ruptura, dos de reversión,
 eventos y microestructura, todas ≤ 0 o sub-tick. Antes de otra hipótesis conviene

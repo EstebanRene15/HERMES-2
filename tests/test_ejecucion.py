@@ -476,7 +476,7 @@ def test_config_agente_sin_solo_demo_modo_default_observar_y_orbe_apagado():
     d = cfg().agente
     assert "solo_demo" not in d and d["modo_default"] == "observar" and d["broker"] == "mt5"
     assert d["cartera"]["estrategias"] == "auto" and d["simbolos"]["MNQ"] == "USTEC.f" and d["simbolos"]["MES"] == "US500.f"
-    assert cfg().raw["orbe"]["claude"] is False
+    assert cfg().raw["orbe"]["claude"] is True
 
 
 def test_mt5_tz_auto_mide_el_desfase_del_servidor():

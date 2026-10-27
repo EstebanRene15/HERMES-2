@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import os
+import queue
 import subprocess
 import sys
 import time
@@ -295,6 +296,16 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
     refresco = int(float(o_cfg.get("refresco_s", 2)) * 1000)
     historial: list[dict] = []
 
+    # voz: Hermes habla las respuestas y escucha el micrófono con palabra de activación
+    v_cfg = dict(c.raw.get("voz", {}))
+    voz_activa = bool(v_cfg.get("activa", False))
+    hablar_eventos = bool(v_cfg.get("hablar_eventos", True))
+    from .voz import Escucha, Voz, normalizar
+    voz = Voz(v_cfg) if voz_activa else None
+    pendientes_voz: queue.Queue = queue.Queue()
+    escucha = Escucha(lambda cmd: pendientes_voz.put(cmd), v_cfg) if voz_activa else None
+    anunciado = {"ordenes": None, "cerrados": None, "kill": None, "piso": None}
+
     raiz = tk.Tk()
     raiz.title("Hermes")
     raiz.overrideredirect(True)
@@ -399,6 +410,13 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
             else:
                 r = ("No entendí. " + AYUDA + " (Claude está apagado: [orbe].claude = false o sin ANTHROPIC_API_KEY.)")
         escribir("Hermes", r)
+        if voz is not None:
+            voz.hablar(r.split("\n")[0][:300] if len(r) > 300 else r)
+
+    def enviar_texto(q: str):
+        entrada.delete(0, "end")
+        entrada.insert(0, q)
+        enviar()
 
     entrada.bind("<Return>", enviar)
 
@@ -415,6 +433,21 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
                     ("Pausar", acciones.pausar), ("Reanudar", acciones.reanudar)):
         tk.Button(botones, text=txt, command=accion_btn(fn), bg="#1f2937", fg="#e5e7eb", relief="flat", padx=8).pack(side="left", padx=3)
     tk.Button(botones, text="KILL", command=confirmar_kill, bg="#7f1d1d", fg="#fee2e2", relief="flat", padx=8).pack(side="left", padx=3)
+
+    def alternar_voz():
+        if escucha is None:
+            escribir("Hermes", "Voz apagada en la config ([voz] activa = false).")
+            return
+        if escucha.estado == "escuchando":
+            escribir("Hermes", escucha.detener())
+        else:
+            msg = escucha.iniciar()
+            escribir("Hermes", msg)
+            if voz is not None and escucha.estado == "escuchando":
+                voz.hablar("Te escucho. Di Hermes y luego el comando.")
+
+    if voz_activa:
+        tk.Button(botones, text="Voz", command=alternar_voz, bg="#1e3a8a", fg="#dbeafe", relief="flat", padx=8).pack(side="left", padx=3)
     tk.Button(botones, text="Ocultar", command=lambda: panel.withdraw(), bg="#1f2937", fg="#e5e7eb", relief="flat", padx=8).pack(side="right", padx=3)
 
     def alternar_panel():
@@ -427,10 +460,38 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
         else:
             panel.withdraw()
 
+    def anunciar(e: dict | None):
+        """Avisos hablados cuando cambia algo que importa (órdenes, cierres, kill, piso)."""
+        if voz is None or not hablar_eventos or not e:
+            return
+        n_ord = sum(int(a.get("ordenes") or 0) for a in e.get("agentes", []))
+        n_cer = int(e.get("cerrados_hoy") or 0)
+        if anunciado["ordenes"] is None:
+            anunciado.update(ordenes=n_ord, cerrados=n_cer, kill=bool(e.get("kill_switch")), piso=bool(e.get("piso_tocado")))
+            return
+        if n_ord > anunciado["ordenes"]:
+            s = (e.get("senales_recientes") or [{}])[0]
+            voz.hablar(f"Orden enviada: {s.get('direccion', '')} en {s.get('celda', '').split('→')[-1]} a {s.get('entrada', '')}, volumen {s.get('volumen', '')}.")
+        if n_cer > anunciado["cerrados"]:
+            voz.hablar(f"Posición cerrada. Resultado del día {_fmt_usd(e.get('pnl_dia'))} dólares.")
+        if bool(e.get("kill_switch")) and not anunciado["kill"]:
+            voz.hablar("Kill switch activo. Cierro todo y no abro más.")
+        if bool(e.get("piso_tocado")) and not anunciado["piso"]:
+            voz.hablar("Piso de cuenta tocado. Me detengo hasta tu decisión.")
+        anunciado.update(ordenes=n_ord, cerrados=n_cer, kill=bool(e.get("kill_switch")), piso=bool(e.get("piso_tocado")))
+
     def refrescar():
         e = leer_estado(estado_path)
         estado_act["e"] = e
         dibujar()
+        anunciar(e)
+        try:
+            while True:
+                cmd = pendientes_voz.get_nowait()
+                escribir("Hermes", f"(oído: «{cmd}»)")
+                enviar_texto(normalizar(cmd))
+        except queue.Empty:
+            pass
         estado_lbl.configure(text=resumen_estado(e)[:1800])
         cab.configure(text=f"Hermes · agente {'corriendo' if acciones.corriendo() else 'detenido'} · Claude {'ON' if usar_claude else 'OFF'}")
         raiz.after(refresco, refrescar)
@@ -441,6 +502,10 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
         raiz.destroy()
 
     escribir("Hermes", "Orbe listo. " + AYUDA)
+    if escucha is not None:
+        escribir("Hermes", escucha.iniciar())
+    if voz is not None:
+        voz.hablar("Hermes en línea. Di Hermes y luego el comando.")
     refrescar()
     raiz.mainloop()
     return 0

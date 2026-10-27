@@ -38,6 +38,7 @@ class Celda:
     veredicto: str
     params: dict
     corrida: str
+    sesion: str = "ny"         # Fase 1d: londres / asia corren con el reloj desplazado; en vivo solo ny
     motivo: str = ""           # por qué está o no está entre las candidatas
 
     @property
@@ -73,7 +74,7 @@ def leer_celdas(raiz_output: Path | None = None) -> list[Celda]:
                 p_base=float(ent.get("p_corregido") if ent.get("p_corregido") is not None else 1.0),
                 p_estres=float(ent.get("p_corr_estres") if ent.get("p_corr_estres") is not None else 1.0),
                 veredicto=str(ent.get("veredicto", "")), params=dict(ent.get("params") or {}),
-                corrida=str(ent.get("corrida", f.parent.name)),
+                corrida=str(ent.get("corrida", f.parent.name)), sesion=str(ent.get("sesion", "ny")),
             ))
     return out
 
@@ -86,6 +87,8 @@ def seleccionar(celdas: list[Celda], contratos: tuple[str, ...] = ("MES", "MNQ")
             c.motivo = "excluida: estrategia no definida en el motor"
         elif c.clasif == "gmm":
             c.motivo = "excluida: gmm no se opera en vivo"
+        elif c.sesion != "ny":
+            c.motivo = f"excluida: sesión {c.sesion} no soportada en vivo (el agente opera RTH de NY)"
         elif c.pasa:
             c.motivo = "PASA: candidata de pleno derecho"
         elif c.candidata_tuberia:

@@ -1,0 +1,47 @@
+{
+  "hermes": "1.6.0",
+  "motor": "1.4",
+  "comando": "hermes sesiones --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet",
+  "fecha_et": "2026-10-26T21:42:38-04:00",
+  "fecha_col": "2026-10-26T20:42:38-05:00",
+  "git": {
+    "commit": "50e8519948423931911bd6feaea9ef55e34898c5",
+    "sucio": true,
+    "rama": "main"
+  },
+  "python": "3.12.15",
+  "plataforma": "Windows-11-10.0.26200-SP0",
+  "paquetes": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "pyarrow": "25.0.1",
+    "databento": "0.87.0"
+  },
+  "parametros": {
+    "archivos": {
+      "MES": "datos/mes_1m.parquet",
+      "MNQ": "datos/mnq_1m.parquet"
+    },
+    "hasta": "2022-12-30"
+  },
+  "semillas": {
+    "bootstrap": 0
+  },
+  "datos": {
+    "MES": {
+      "ruta": "datos\\mes_1m.parquet",
+      "sha256": "d868cbb2c545f4a669ff5bd5c5793580388c76dc0fe260fce9338344360215a7",
+      "bytes": 40830094
+    },
+    "MNQ": {
+      "ruta": "datos\\mnq_1m.parquet",
+      "sha256": "42f48f197fca69d07579dcbfe19a6414622a46b1377a40cfc37813d153803608",
+      "bytes": 45295178
+    }
+  },
+  "extra": {
+    "duracion_s": 4.5
+  }
+}

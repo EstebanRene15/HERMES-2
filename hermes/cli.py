@@ -48,6 +48,8 @@ def _p_fase1(sub):
     p.add_argument("--seed", type=int, default=None)
     p.add_argument("--desde", default=None, help="Primer día OOS (las dias_is sesiones previas son IS de calentamiento)")
     p.add_argument("--hasta", default=None, help="Última sesión incluida")
+    p.add_argument("--sesion", default=None, choices=["ny", "londres", "asia"],
+                   help="Fase 1d: sesión de Globex con el reloj desplazado a 09:30 (default: ny = RTH)")
     p.add_argument("--rapido", action="store_true", help="Omite GMM (para pruebas)")
     p.add_argument("--no-vigente", action="store_true", help="No apuntar output/vigente.json a esta corrida")
     p.add_argument("--sin-cache", action="store_true")
@@ -137,13 +139,31 @@ def _p_orbe(sub):
     p.add_argument("--cartera", default=None, help="cartera que el orbe pasa al agente al iniciarlo")
 
 
+def _p_sesiones(sub):
+    p = sub.add_parser("sesiones", help="Fase 1d: mapa de calor del movimiento por sesión de Globex (descriptivo, exploración ≤ 2022-12-30)")
+    p.add_argument("--mes", required=True)
+    p.add_argument("--mnq", required=True)
+    from .exploracion import HASTA_EXPLORACION
+    p.add_argument("--hasta", default=HASTA_EXPLORACION)
+    p.add_argument("--out", default=str(RAIZ / "output" / "sesiones"))
+
+
+def _p_mejorar(sub):
+    p = sub.add_parser("mejorar", help="Bucle de auto-mejora: auditoría de tubería, reselección, mutaciones pre-registradas (piloto ≤ 2022-12-30), informe")
+    p.add_argument("--bucle", action="store_true", help="Repite cada día a --hora (ET); sin esto corre un ciclo y termina")
+    p.add_argument("--hora", default="17:30")
+    p.add_argument("--max-variantes", type=int, default=24, help="Tope de variantes nuevas por ciclo (acota la búsqueda múltiple)")
+    p.add_argument("--sin-pilotos", action="store_true", help="Solo auditoría, reselección e informe; no corre backtests")
+    p.add_argument("--out", default=None)
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="hermes", description=__doc__,
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--version", action="version", version=f"hermes {__version__}")
     ap.add_argument("--log", default=None, help="Archivo de log adicional")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar, _p_orbe):
+    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar, _p_orbe, _p_sesiones, _p_mejorar):
         f(sub)
     a = ap.parse_args(argv)
     # Windows con stdout redirigido usa cp1252: los símbolos (→, ≥, ✗) romperían el comando al final
@@ -169,7 +189,7 @@ def main(argv: list[str] | None = None) -> int:
                    contratos=a.contratos, dias_is=a.dias_is, dias_oos=a.dias_oos, paths=a.paths,
                    horizonte=a.horizonte, vigente=not a.no_vigente, usar_cache=not a.sin_cache,
                    comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]), seed=a.seed,
-                   desde=a.desde, hasta=a.hasta)
+                   desde=a.desde, hasta=a.hasta, sesion=a.sesion)
             return 0
         if a.cmd == "explorar":
             from .exploracion import correr as explorar
@@ -223,6 +243,26 @@ def main(argv: list[str] | None = None) -> int:
         if a.cmd == "orbe":
             from .ejecucion.orbe import lanzar
             return lanzar(c, a.modo, a.cartera)
+        if a.cmd == "mejorar":
+            from .autoinvestigacion import bucle, ciclo
+            kw = dict(c=c, max_variantes=a.max_variantes, correr_pilotos=not a.sin_pilotos,
+                      raiz_out=Path(a.out) if a.out else None)
+            if a.bucle:
+                bucle(a.hora, **kw)
+            else:
+                inf = ciclo(**kw)
+                print(f"\n  informe: output/mejora/{inf['fecha']}/informe.md · trades {inf['tuberia']['n_trades']} · "
+                      f"mutaciones {len(inf['mutaciones'])} · piloto {inf.get('piloto')}")
+            return 0
+        if a.cmd == "sesiones":
+            from .sesiones import correr as sesiones
+            try:
+                sesiones({"MES": a.mes, "MNQ": a.mnq}, a.out, c, hasta=a.hasta,
+                         comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]))
+            except ValueError as e:
+                print(f"\n  ✗ {e}", file=sys.stderr)
+                return 4
+            return 0
     except FileNotFoundError as e:
         print(f"\n  ✗ {e}", file=sys.stderr)
         return 3

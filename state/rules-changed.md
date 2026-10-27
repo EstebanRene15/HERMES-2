@@ -344,3 +344,33 @@ Formato:
 - **Evidencia:** decisión de diseño de Esteban; los porcentajes son los de la tercera entrada,
   escalados. Nada de esto es evidencia de edge (regla 9).
 - **Aprobado por:** Esteban Aldana, en chat, 2026-10-26.
+
+## 2026-10-26 (quinta entrada) — Claude como cerebro, voz, sesiones y bucle de auto-mejora (v1.7)
+- **Pedido de Esteban:** "intégrale como cerebro esta cuenta de Claude… mapa de calor por sesiones… backtesting
+  en NY, asiática y Londres… voz por comando y escucha activa… agente capaz de auto-mejorarse, que se audite y
+  que se vuelva autogenerativo".
+- **Cerebro (`hermes/ejecucion/cerebro.py`, `[cerebro] activo = true`):** Claude (`claude-opus-5-5`, effort low)
+  da una segunda opinión ANTES de cada orden: puede vetar (pausar) la entrada; nunca forzarla, nunca relajar
+  la guardia, nunca cambiar límites ni código. Al cierre escribe la auditoría del día (`auditoria.md`) y sus
+  propuestas en `state/propuestas/` como texto para Esteban. Tope 60 llamadas/día. **Requiere ANTHROPIC_API_KEY**
+  (clave de la API, pago por uso; no es la cuenta de chat): sin ella queda inactivo y el agente sigue con la capa
+  determinista. `[orbe] claude = true`: las preguntas libres del orbe van a Claude con el estado como contexto.
+  Cada llamada gasta créditos: lo autoriza este pedido (regla 2).
+- **Voz (`hermes/ejecucion/voz.py`, `[voz] activa = true`):** Hermes habla con edge-tts (voz neural es-CO,
+  servicio gratuito de Edge, requiere internet; respaldo local en inglés) y escucha el micrófono con Vosk
+  (modelo español offline, 58 MB en `datos/modelos/`, nada sale de la máquina). Palabra de activación "hermes";
+  anuncia órdenes, cierres, kill y piso.
+- **Sesiones (Fase 1d, `hermes sesiones`, `hermes fase1 --sesion`):** mapa de calor y pilotos de Londres y Asia
+  pre-registrados y corridos: 0 candidatas (edge-log). `[agente]` sigue operando RTH de NY; el selector excluye
+  celdas de otra sesión.
+- **Auto-mejora (`hermes mejorar`, `hermes/autoinvestigacion.py`):** cada ciclo audita la tubería (slippage real,
+  bloqueos, alertas), reselecciona la cartera por evidencia, genera mutaciones de grilla vecinas (tope 24 variantes
+  por ciclo), las PRE-REGISTRA en el edge-log antes de correr, las prueba solo en exploración (≤ 2022-12-30) y
+  escribe `output/mejora/<fecha>/informe.md` + línea en `state/mejoras.md`. Lo que NO hace, y es deliberado:
+  no genera ni modifica código, no toca 2023 →, no cambia límites, no promueve nada a vivo sin pasar la puerta.
+  Primer ciclo 2026-10-26: 11 mutaciones, 6 celdas, 0 pasan.
+- **Límite de diseño declarado:** "autogenerativo" aquí significa generar y probar hipótesis dentro del método,
+  no reescribirse. Un agente que cambia su propio código de ejecución sin revisión no se audita: se rompe. Si
+  Esteban quiere que Claude proponga estrategias nuevas, llegan como texto en `state/propuestas/` y se
+  pre-registran a mano.
+- **Aprobado por:** Esteban Aldana, en chat, 2026-10-26.

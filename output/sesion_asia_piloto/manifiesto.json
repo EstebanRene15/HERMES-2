@@ -1,0 +1,593 @@
+{
+  "hermes": "1.6.0",
+  "motor": "1.4",
+  "comando": "hermes fase1 --mes datos/mes_1m.parquet --mnq datos/mnq_1m.parquet --sesion asia --hasta 2022-12-30 --rapido --no-vigente --estrategias vwap_reversion opening_range liquidity_sweep opening_range_5m --out output/sesion_asia_piloto",
+  "fecha_et": "2026-10-26T21:43:36-04:00",
+  "fecha_col": "2026-10-26T20:43:36-05:00",
+  "git": {
+    "commit": "50e8519948423931911bd6feaea9ef55e34898c5",
+    "sucio": true,
+    "rama": "main"
+  },
+  "python": "3.12.15",
+  "plataforma": "Windows-11-10.0.26200-SP0",
+  "paquetes": {
+    "numpy": "2.5.3",
+    "pandas": "3.0.6",
+    "scipy": "1.18.1",
+    "scikit-learn": "1.9.1",
+    "pyarrow": "25.0.1",
+    "databento": "0.87.0"
+  },
+  "parametros": {
+    "archivos": {
+      "MES": "datos/mes_1m.parquet",
+      "MNQ": "datos/mnq_1m.parquet"
+    },
+    "contratos": 4,
+    "dias_is": 120,
+    "dias_oos": 30,
+    "estrategias": [
+      "vwap_reversion",
+      "opening_range",
+      "liquidity_sweep",
+      "opening_range_5m"
+    ],
+    "clasificadores": [
+      "reglas"
+    ],
+    "slippage": {
+      "base": 0.5,
+      "estres": 1.0
+    },
+    "paths": 1000,
+    "horizonte": 60,
+    "desde": null,
+    "hasta": "2022-12-30",
+    "min_trades_is": 30,
+    "sesion": "asia",
+    "config": {
+      "hermes": {
+        "version": "1.6.0",
+        "motor": "1.4",
+        "tz": "America/New_York",
+        "tz_reporte": "America/Bogota",
+        "rth_inicio": "09:30",
+        "rth_fin": "15:59"
+      },
+      "ejecucion": {
+        "redondeo_tick": true,
+        "trade_through": true
+      },
+      "agente": {
+        "broker": "mt5",
+        "tz_broker": "auto",
+        "magic": 20261026,
+        "desviacion_ticks": 20,
+        "barras_historia": 12000,
+        "intervalo_s": 60,
+        "modo_default": "observar",
+        "balance_referencia": 10000.0,
+        "estado": "output/agente/estado.json",
+        "limites": {
+          "riesgo_por_operacion_usd": 25.0,
+          "max_perdida_diaria_usd": 100.0,
+          "max_perdida_total_usd": 500.0,
+          "max_volumen": 10.0,
+          "max_operaciones_dia": 4,
+          "max_posiciones_cuenta": 2,
+          "max_spread_ticks": 4.0,
+          "ventana": [
+            "09:30",
+            "15:30"
+          ],
+          "cierre_forzado": "15:55",
+          "kill_switch": "state/KILL_SWITCH",
+          "pausa": "state/PAUSA",
+          "max_barras_sin_datos": 2,
+          "max_slippage_real_ticks": 4.0
+        },
+        "spread_max_ticks": {
+          "MES": 6.0,
+          "MNQ": 16.0
+        },
+        "simbolos": {
+          "MES": "US500.f",
+          "MNQ": "USTEC.f"
+        },
+        "cartera": {
+          "estrategias": "auto"
+        }
+      },
+      "orbe": {
+        "claude": false,
+        "modelo": "claude-opus-5-5",
+        "refresco_s": 2
+      },
+      "puerta": {
+        "min_n_oos": 200,
+        "max_p": 0.05,
+        "exigir_estres": true
+      },
+      "costos": {
+        "slippage_base": 0.5,
+        "slippage_estres": 1.0
+      },
+      "contratos": {
+        "MES": {
+          "point_value": 5.0,
+          "tick_size": 0.25,
+          "round_turn_cost": 1.24
+        },
+        "MNQ": {
+          "point_value": 2.0,
+          "tick_size": 0.25,
+          "round_turn_cost": 1.24
+        },
+        "MGC": {
+          "point_value": 10.0,
+          "tick_size": 0.1,
+          "round_turn_cost": 1.34
+        }
+      },
+      "walkforward": {
+        "dias_is": 120,
+        "dias_oos": 30,
+        "min_trades_is": 30,
+        "contratos": 4,
+        "max_bars": 60,
+        "seed": 0
+      },
+      "regimen": {
+        "ventana": 30,
+        "gmm_componentes": 3,
+        "gmm_n_init": 5,
+        "min_barras_percentil": 200
+      },
+      "prop": {
+        "firmas": [
+          "topstep_50k_combine",
+          "apex_50k_intraday",
+          "mffu_50k_rapid_eod"
+        ],
+        "paths": 1000,
+        "horizonte_dias": 60,
+        "bloque_dias": 5,
+        "min_trades": 100,
+        "tamanos": [
+          1,
+          2,
+          3,
+          4,
+          6,
+          8,
+          10
+        ]
+      },
+      "datos": {
+        "carpeta": "datos",
+        "cache": "datos/cache",
+        "exclusiones": "datos/exclusiones.json",
+        "min_barras_rth": 300
+      },
+      "databento": {
+        "dataset": "GLBX.MDP3",
+        "schema": "ohlcv-1m"
+      },
+      "estrategias": {
+        "vwap_reversion": {
+          "familia": "original",
+          "requiere_regimen": true,
+          "max_bars": 60,
+          "grilla": {
+            "atr_stop": [
+              1.0,
+              1.5
+            ],
+            "rr": [
+              1.5,
+              2.0
+            ],
+            "banda_sd": [
+              2.0,
+              2.5
+            ]
+          }
+        },
+        "opening_range": {
+          "familia": "original",
+          "requiere_regimen": true,
+          "max_bars": 60,
+          "grilla": {
+            "atr_stop": [
+              1.0,
+              1.5
+            ],
+            "rr": [
+              1.5,
+              2.0,
+              3.0
+            ]
+          }
+        },
+        "liquidity_sweep": {
+          "familia": "original",
+          "requiere_regimen": true,
+          "max_bars": 60,
+          "grilla": {
+            "atr_stop": [
+              1.0,
+              1.5
+            ],
+            "rr": [
+              2.0,
+              3.0
+            ]
+          }
+        },
+        "momentum_intradia": {
+          "familia": "reemplazo",
+          "requiere_regimen": false,
+          "max_bars": 60,
+          "grilla": {
+            "dummy": [
+              0
+            ]
+          }
+        },
+        "opening_range_5m": {
+          "familia": "reemplazo",
+          "requiere_regimen": true,
+          "max_bars": 120,
+          "grilla": {
+            "atr_stop": [
+              1.0,
+              2.0
+            ],
+            "rr": [
+              1.5,
+              2.0
+            ]
+          }
+        },
+        "vwap_target": {
+          "familia": "reemplazo",
+          "requiere_regimen": false,
+          "max_bars": 60,
+          "grilla": {
+            "atr_stop": [
+              1.0,
+              1.5
+            ],
+            "banda_sd": [
+              2.0,
+              2.5
+            ]
+          }
+        },
+        "momentum_cierre": {
+          "familia": "ronda3",
+          "requiere_regimen": false,
+          "requiere_tramo": true,
+          "max_bars": 60,
+          "grilla": {
+            "umbral_atr": [
+              0.5
+            ],
+            "stop_atr": [
+              0.5
+            ]
+          }
+        },
+        "compresion_15m": {
+          "familia": "ronda4",
+          "requiere_regimen": false,
+          "requiere_tramo": true,
+          "max_bars": 390,
+          "grilla": {
+            "rr": [
+              3.0
+            ],
+            "min_rango_atr5": [
+              0.5
+            ]
+          }
+        },
+        "vwap_pullback": {
+          "familia": "ronda4",
+          "requiere_regimen": false,
+          "requiere_tramo": true,
+          "max_bars": 390,
+          "grilla": {
+            "rr": [
+              3.0
+            ],
+            "buffer_atr5": [
+              0.1
+            ],
+            "min_riesgo_atr5": [
+              0.25
+            ]
+          }
+        }
+      },
+      "confirmacion": {
+        "exploracion_hasta": "2022-12-30",
+        "desde": "2023-01-03"
+      }
+    }
+  },
+  "semillas": {
+    "walkforward": 0,
+    "gmm": 0,
+    "bootstrap_prop": "0..paths-1",
+    "permutacion": 0
+  },
+  "datos": {
+    "MES": {
+      "ruta": "datos\\mes_1m.parquet",
+      "sha256": "d868cbb2c545f4a669ff5bd5c5793580388c76dc0fe260fce9338344360215a7",
+      "bytes": 40830094
+    },
+    "MNQ": {
+      "ruta": "datos\\mnq_1m.parquet",
+      "sha256": "42f48f197fca69d07579dcbfe19a6414622a46b1377a40cfc37813d153803608",
+      "bytes": 45295178
+    }
+  },
+  "extra": {
+    "resumen": {
+      "tramo_MES": {
+        "desde": null,
+        "hasta": "2022-12-30",
+        "sesiones_antes": 1820,
+        "oos_desde_efectivo": "2019-10-29",
+        "sesiones": 897,
+        "primera_sesion": "2019-05-06",
+        "ultima_sesion": "2022-12-30"
+      },
+      "datos_MES": {
+        "archivo": "datos\\mes_1m.parquet",
+        "barras": 480223,
+        "desde": "2019-05-06",
+        "hasta": "2022-12-30",
+        "dias": 897,
+        "dias_excluidos": 102
+      },
+      "tramo_MNQ": {
+        "desde": null,
+        "hasta": "2022-12-30",
+        "sesiones_antes": 1819,
+        "oos_desde_efectivo": "2019-10-29",
+        "sesiones": 897,
+        "primera_sesion": "2019-05-06",
+        "ultima_sesion": "2022-12-30"
+      },
+      "datos_MNQ": {
+        "archivo": "datos\\mnq_1m.parquet",
+        "barras": 480973,
+        "desde": "2019-05-06",
+        "hasta": "2022-12-30",
+        "dias": 897,
+        "dias_excluidos": 103
+      },
+      "total_variantes_backtest": 1100,
+      "total_variantes_con_estres": 2200,
+      "celdas_seleccion": 8,
+      "nota_multiplicidad": "p_corr = Šidák sobre grilla×pliegues de cada celda (manda). p_global_V8 = Bonferroni adicional × celdas de selección (referencia, NO aplicada). El estrés es chequeo de robustez, no selección.",
+      "exclusiones_aplicadas": {
+        "MES": [
+          "2019-05-27",
+          "2019-06-17",
+          "2019-07-03",
+          "2019-07-04",
+          "2019-09-02",
+          "2019-09-16",
+          "2019-11-28",
+          "2019-11-29",
+          "2019-12-16",
+          "2019-12-24",
+          "2020-01-20",
+          "2020-02-17",
+          "2020-02-27",
+          "2020-02-28",
+          "2020-03-16",
+          "2020-05-05",
+          "2020-05-25",
+          "2020-06-15",
+          "2020-06-30",
+          "2020-07-01",
+          "2020-07-03",
+          "2020-09-07",
+          "2020-09-14",
+          "2020-11-26",
+          "2020-11-27",
+          "2020-12-14",
+          "2020-12-24",
+          "2021-01-18",
+          "2021-02-15",
+          "2021-03-15",
+          "2021-05-31",
+          "2021-06-14",
+          "2021-07-05",
+          "2021-09-06",
+          "2021-09-13",
+          "2021-11-25",
+          "2021-11-26",
+          "2021-12-13",
+          "2022-01-17",
+          "2022-02-21",
+          "2022-03-14",
+          "2022-05-30",
+          "2022-06-13",
+          "2022-06-20",
+          "2022-07-04",
+          "2022-09-05",
+          "2022-09-14",
+          "2022-11-24",
+          "2022-11-25",
+          "2022-12-14",
+          "2023-01-16",
+          "2023-02-20",
+          "2023-03-15",
+          "2023-05-29",
+          "2023-06-14",
+          "2023-06-19",
+          "2023-07-03",
+          "2023-07-04",
+          "2023-09-04",
+          "2023-09-13",
+          "2023-11-23",
+          "2023-11-24",
+          "2023-12-13",
+          "2024-01-15",
+          "2024-02-19",
+          "2024-03-13",
+          "2024-05-27",
+          "2024-06-19",
+          "2024-07-03",
+          "2024-07-04",
+          "2024-09-02",
+          "2024-09-18",
+          "2024-11-28",
+          "2024-11-29",
+          "2024-12-18",
+          "2024-12-24",
+          "2025-01-20",
+          "2025-02-17",
+          "2025-03-19",
+          "2025-05-26",
+          "2025-06-18",
+          "2025-06-19",
+          "2025-07-03",
+          "2025-07-04",
+          "2025-09-01",
+          "2025-09-17",
+          "2025-09-24",
+          "2025-11-27",
+          "2025-11-28",
+          "2025-12-17",
+          "2025-12-24",
+          "2026-01-19",
+          "2026-02-16",
+          "2026-03-16",
+          "2026-03-18",
+          "2026-04-10",
+          "2026-05-25",
+          "2026-06-17",
+          "2026-06-19",
+          "2026-07-03",
+          "2026-09-07",
+          "2026-09-16"
+        ],
+        "MNQ": [
+          "2019-05-27",
+          "2019-06-19",
+          "2019-07-03",
+          "2019-07-04",
+          "2019-09-02",
+          "2019-09-16",
+          "2019-11-28",
+          "2019-11-29",
+          "2019-12-16",
+          "2019-12-24",
+          "2020-01-20",
+          "2020-02-17",
+          "2020-02-27",
+          "2020-02-28",
+          "2020-03-16",
+          "2020-05-05",
+          "2020-05-25",
+          "2020-06-17",
+          "2020-06-30",
+          "2020-07-01",
+          "2020-07-03",
+          "2020-09-07",
+          "2020-09-16",
+          "2020-11-26",
+          "2020-11-27",
+          "2020-12-14",
+          "2020-12-24",
+          "2021-01-18",
+          "2021-02-15",
+          "2021-03-17",
+          "2021-05-31",
+          "2021-06-14",
+          "2021-07-05",
+          "2021-09-06",
+          "2021-09-13",
+          "2021-11-25",
+          "2021-11-26",
+          "2021-12-13",
+          "2022-01-17",
+          "2022-02-21",
+          "2022-03-16",
+          "2022-05-30",
+          "2022-06-15",
+          "2022-06-20",
+          "2022-07-04",
+          "2022-09-05",
+          "2022-09-14",
+          "2022-11-24",
+          "2022-11-25",
+          "2022-12-14",
+          "2023-01-16",
+          "2023-02-20",
+          "2023-03-15",
+          "2023-05-29",
+          "2023-06-14",
+          "2023-06-19",
+          "2023-07-03",
+          "2023-07-04",
+          "2023-09-04",
+          "2023-09-13",
+          "2023-11-23",
+          "2023-11-24",
+          "2023-12-14",
+          "2024-01-15",
+          "2024-02-19",
+          "2024-03-13",
+          "2024-05-27",
+          "2024-06-19",
+          "2024-07-03",
+          "2024-07-04",
+          "2024-09-02",
+          "2024-09-18",
+          "2024-11-28",
+          "2024-11-29",
+          "2024-12-19",
+          "2024-12-24",
+          "2025-01-20",
+          "2025-02-17",
+          "2025-03-20",
+          "2025-05-26",
+          "2025-06-18",
+          "2025-06-19",
+          "2025-07-03",
+          "2025-07-04",
+          "2025-09-01",
+          "2025-09-17",
+          "2025-09-18",
+          "2025-09-24",
+          "2025-11-27",
+          "2025-11-28",
+          "2025-12-18",
+          "2025-12-24",
+          "2026-01-19",
+          "2026-02-16",
+          "2026-03-16",
+          "2026-03-19",
+          "2026-04-10",
+          "2026-05-25",
+          "2026-06-17",
+          "2026-06-19",
+          "2026-07-03",
+          "2026-09-07",
+          "2026-09-17"
+        ]
+      },
+      "duracion_s": 19.2,
+      "duracion_total_s": 29.2
+    }
+  }
+}

@@ -17,6 +17,9 @@ output/*
 !output/fase1_micro/
 !output/exploracion/
 !output/exploracion_hf/
+!output/sesiones/
+!output/sesion_londres_piloto/
+!output/sesion_asia_piloto/
 !output/graficos/
 !output/ronda3_piloto/
 !output/graficos_ronda3/
@@ -34,3 +37,9 @@ output/fase1_micro/*.log
 output/agente/
 output/demo/
 state/KILL_SWITCH
+# propuestas del cerebro (texto generado): se revisan, no se versionan
+state/propuestas/
+output/sesion_londres_piloto/trades_*.csv
+output/sesion_asia_piloto/trades_*.csv
+output/sesion_*_piloto/*.log
+output/sesion_*_piloto_stdout.txt

@@ -159,3 +159,16 @@ La clave está guardada en `ANTHROPIC_API_KEY` (ámbito usuario). El cerebro y e
 necesitan **saldo** en console.anthropic.com → Plans & Billing; sin saldo la API responde "credit
 balance too low", el cerebro lo registra una vez y el agente sigue con la capa determinista. Cada
 llamada gasta créditos: con el tope de 60 llamadas/día y effort bajo, una sesión normal son centavos.
+
+## Hablar con Hermes (v1.7.2)
+
+Escribe o di lo que quieras en el orbe, en lenguaje natural: "¿cómo vamos?", "¿por qué no has
+entrado?", "frena un rato", "sigue", "¿qué pensaste en los últimos diez minutos?", "cierra todo ya",
+"arranca en modo observar". Claude entiende la petición, lee el estado real con herramientas y actúa.
+Lo que no puede hacer desde la conversación: abrir o cerrar una posición suelta, cambiar límites,
+config o código (te dirá que eso va por `state/rules-changed.md` o por tu MT5). El kill switch solo
+lo activa si lo pides de forma inequívoca.
+
+Requiere `ANTHROPIC_API_KEY` **con créditos** en la cuenta de la API. Si falta saldo o red, la cabecera
+del orbe dice `Claude OFF (motivo)` y Hermes responde con la capa determinista (comandos cortos:
+`estado`, `posiciones`, `pausar`, `reanudar`, `kill`…).

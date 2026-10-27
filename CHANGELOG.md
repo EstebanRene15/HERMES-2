@@ -1,5 +1,19 @@
 # CHANGELOG — Hermes
 
+## v1.7.2 — 2026-10-27
+
+### Conversación en lenguaje natural con Claude como cerebro; Algo Trading encendido
+- `conversacion.py`: todo lo que Esteban escribe o dice al orbe va a Claude (`claude-opus-5-5`, effort
+  bajo, bucle manual de herramientas): Claude lee el estado real (estado, pensamientos, señales, trades,
+  ranking, límites, auditorías) y actúa (pausar, reanudar, iniciar/detener el agente, kill switch solo
+  con petición inequívoca). No puede abrir/cerrar posiciones sueltas ni cambiar límites, config o código.
+  Sin clave/créditos/red cae a la capa determinista y lo dice en la cabecera del orbe.
+- Hermes encendió el **Algo Trading** del terminal MT5 (Ctrl+E sobre la ventana, verificado con
+  `terminal_info().trade_allowed = True`) a las 12:10 ET por pedido explícito ("ponlo a operar ya"):
+  desde ese ciclo la guardia deja pasar órdenes (`operar`, sin motivos de bloqueo).
+- La cuenta de la API sigue **sin créditos** (400 "credit balance too low"): la conversación con Claude
+  queda lista y se activa sola cuando haya saldo. Suite 199 → 204 pruebas.
+
 ## v1.7.1 — 2026-10-27
 
 ### Clave de la API, certificados, persistencia de procesos

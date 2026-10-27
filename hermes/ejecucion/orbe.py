@@ -294,6 +294,9 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
                         modo or str(ag_cfg.get("modo_default", "observar")), cartera, estado_path=estado_path)
     usar_claude = bool(o_cfg.get("claude", False)) and bool(os.environ.get("ANTHROPIC_API_KEY"))
     modelo = str(o_cfg.get("modelo", "claude-opus-5-5"))
+    # Conversación en lenguaje natural: Claude razona y actúa con herramientas; sin clave/créditos → determinista
+    from .conversacion import Conversacion
+    conversacion = Conversacion(acciones, lambda: leer_estado(estado_path), {"modelo": modelo, **dict(c.raw.get("cerebro", {}))}) if usar_claude else None
     refresco = int(float(o_cfg.get("refresco_s", 2)) * 1000)
     historial: list[dict] = []
 
@@ -394,7 +397,15 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
         entrada.delete(0, "end")
         escribir("Esteban", q)
         e = estado_act["e"]
-        r = responder(q, e, acciones)
+        r = ""
+        if conversacion is not None and conversacion.disponible():
+            # lenguaje natural: Claude entiende, razona y actúa con herramientas
+            escribir("Hermes", "…")
+            r = conversacion.responder(q)
+            if not r and conversacion.ultimo_error:
+                escribir("Hermes", f"(Claude no disponible: {conversacion.ultimo_error}; respondo con la capa determinista)")
+        if not r:
+            r = responder(q, e, acciones)
         if not r:
             if usar_claude:
                 escribir("Hermes", "…")
@@ -494,7 +505,8 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
         except queue.Empty:
             pass
         estado_lbl.configure(text=resumen_estado(e)[:1800])
-        cab.configure(text=f"Hermes · agente {'corriendo' if acciones.corriendo() else 'detenido'} · Claude {'ON' if usar_claude else 'OFF'}")
+        claude_txt = "OFF" if conversacion is None else ("ON" if conversacion.disponible() else f"OFF ({conversacion.ultimo_error or 'sin créditos'})")
+        cab.configure(text=f"Hermes · agente {'corriendo' if acciones.corriendo() else 'detenido'} · Claude {claude_txt}")
         raiz.after(refresco, refrescar)
 
     def salir():

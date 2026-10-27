@@ -12,17 +12,29 @@ ANTHROPIC_API_KEY). Dos usos, los dos con veto pero sin mando:
                                y propuestas (texto) que van a state/propuestas/ para que Esteban
                                o `hermes mejorar` las conviertan en pre-registros. Nunca edita código.
 
+  lectura(contexto)         → v1.8: cada `lectura_cada_min` durante la sesión activa, Claude lee el
+                               mercado como el humano que vigila el bot: sesgo, confianza, si deja
+                               entrar señales nuevas hasta la próxima lectura y qué posiciones de
+                               Hermes cerraría (solo reducir riesgo; nunca abre ni agranda).
+  briefing(sesion)          → v1.8: al abrir cada sesión, calendario macro y noticias con búsqueda
+                               web; ventanas a evitar (p. ej. ±10 min de un dato de alto impacto).
+
 Sin credenciales o con `activo = false`, todo devuelve None y el agente sigue con la capa
-determinista. Cada llamada gasta créditos: tope diario `max_llamadas_dia`.
+determinista. Cada llamada gasta créditos de la API (no de la suscripción de Claude): el gasto en
+USD se registra en output/agente/cerebro_gasto.json y se corta en `presupuesto_usd_dia` y
+`presupuesto_usd_total` ([cerebro] en hermes.toml). Tope adicional: `max_llamadas_dia`.
 """
 
 from __future__ import annotations
 
 import json
 import os
+import threading
 import time
 from dataclasses import dataclass
 from pathlib import Path
+
+import pandas as pd
 
 from ..config import RAIZ
 from ..log import get
@@ -40,6 +52,36 @@ SISTEMA = (
 )
 
 
+_ultima_revision_clave = 0.0
+
+
+def refrescar_clave(cada_s: float = 60.0) -> bool:
+    """
+    Toma ANTHROPIC_API_KEY del entorno de usuario de Windows (HKCU\\Environment) si cambió desde que arrancó
+    el proceso. Así Esteban configura la clave (scripts/configurar_clave_api.cmd) y el agente y el orbe la usan
+    sin reiniciarse. La clave nunca se escribe en archivos ni en logs. Devuelve True si la clave cambió.
+    """
+    global _ultima_revision_clave
+    ahora = time.monotonic()
+    if ahora - _ultima_revision_clave < cada_s:
+        return False
+    _ultima_revision_clave = ahora
+    if os.name != "nt":
+        return False
+    try:
+        import winreg
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
+            valor, _ = winreg.QueryValueEx(k, "ANTHROPIC_API_KEY")
+    except OSError:
+        return False
+    valor = str(valor or "").strip()
+    if valor and valor != os.environ.get("ANTHROPIC_API_KEY", ""):
+        os.environ["ANTHROPIC_API_KEY"] = valor
+        log.info("ANTHROPIC_API_KEY nueva tomada del entorno de usuario")
+        return True
+    return False
+
+
 def cliente_anthropic(timeout: float = 60.0):
     """
     Cliente de la API con el contexto SSL de certifi. En esta máquina el `truststore` de Windows que
@@ -53,6 +95,72 @@ def cliente_anthropic(timeout: float = 60.0):
 
     ctx = ssl.create_default_context(cafile=certifi.where())
     return anthropic.Anthropic(timeout=timeout, http_client=anthropic.DefaultHttpxClient(verify=ctx))
+
+
+# ------------------------------------------------------------- gasto (USD) --
+# Precios de la API por millón de tokens (entrada, salida, lectura de caché), octubre 2026.
+# La escritura de caché cuesta 1,25 × la entrada. Búsqueda web: 10 USD por 1.000 búsquedas.
+PRECIOS = {
+    "claude-opus-5-5": (4.00, 20.00, 0.20),
+    "claude-sonnet-5-5": (2.00, 10.00, 0.20),
+    "claude-haiku-5-5": (0.10, 0.50, 0.01),
+    "claude-fable-5-1": (10.00, 50.00, 0.25),
+}
+USD_BUSQUEDA_WEB = 0.01
+GASTO_PATH = RAIZ / "output" / "agente" / "cerebro_gasto.json"
+_lock_gasto = threading.Lock()
+
+
+def _u(usage, campo: str) -> int:
+    return int(getattr(usage, campo, 0) or 0) if usage is not None else 0
+
+
+def costo_usd(modelo: str, usage) -> float:
+    pin, pout, pcache = PRECIOS.get(modelo, PRECIOS["claude-opus-5-5"])
+    stu = getattr(usage, "server_tool_use", None)
+    busquedas = int(getattr(stu, "web_search_requests", 0) or 0) if stu is not None else 0
+    return ((_u(usage, "input_tokens") * pin + _u(usage, "cache_creation_input_tokens") * pin * 1.25
+             + _u(usage, "cache_read_input_tokens") * pcache + _u(usage, "output_tokens") * pout) / 1e6
+            + busquedas * USD_BUSQUEDA_WEB)
+
+
+def _fecha_operativa() -> str:
+    return f"{pd.Timestamp.now(tz='America/New_York') + pd.Timedelta(hours=6):%Y-%m-%d}"
+
+
+def leer_gasto(path: Path | None = None) -> dict:
+    p = Path(path) if path else GASTO_PATH
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {"total_usd": 0.0, "dias": {}, "por_origen": {}, "llamadas": 0}
+
+
+def registrar_gasto(modelo: str, usage, origen: str, path: Path | None = None) -> float:
+    """Suma el costo de una respuesta al registro compartido (agente y orbe). Devuelve el costo en USD."""
+    usd = costo_usd(modelo, usage)
+    p = Path(path) if path else GASTO_PATH
+    with _lock_gasto:
+        g = leer_gasto(p)
+        f = _fecha_operativa()
+        g["total_usd"] = round(float(g.get("total_usd", 0.0)) + usd, 6)
+        g.setdefault("dias", {})[f] = round(float(g["dias"].get(f, 0.0)) + usd, 6)
+        g.setdefault("por_origen", {})[origen] = round(float(g["por_origen"].get(origen, 0.0)) + usd, 6)
+        g["llamadas"] = int(g.get("llamadas", 0)) + 1
+        g["actualizado"] = time.strftime("%Y-%m-%d %H:%M:%S")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(g, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, p)
+    return usd
+
+
+def _json_de(texto: str) -> dict | None:
+    try:
+        ini, fin = texto.find("{"), texto.rfind("}")
+        return json.loads(texto[ini:fin + 1]) if ini >= 0 and fin > ini else None
+    except ValueError:
+        return None
 
 
 @dataclass
@@ -71,6 +179,18 @@ class Cerebro:
         self.modelo = str(cfg.get("modelo", "claude-opus-5-5"))
         self.max_llamadas_dia = int(cfg.get("max_llamadas_dia", 60))
         self.effort = str(cfg.get("effort", "low"))
+        self.presupuesto_dia = float(cfg.get("presupuesto_usd_dia", 3.0))
+        self.presupuesto_total = float(cfg.get("presupuesto_usd_total", 100.0))
+        self.lectura_cada_min = int(cfg.get("lectura_cada_min", 20))
+        self.briefing_activo = bool(cfg.get("briefing", True))
+        self.briefing_busquedas = int(cfg.get("briefing_busquedas", 3))
+        self.effort_briefing = str(cfg.get("effort_briefing", "medium"))
+        self.puede_bloquear = bool(cfg.get("puede_bloquear", True))
+        self.puede_cerrar = bool(cfg.get("puede_cerrar", True))
+        self.gasto_path = Path(cfg["gasto_path"]) if cfg.get("gasto_path") else GASTO_PATH
+        self._clave_invalida = False
+        self._aviso_presupuesto: str | None = None
+        self._cliente_inyectado = cliente is not None
         self._cliente = cliente
         self._llamadas: dict[str, int] = {}
         self._aviso_sin_credenciales = False
@@ -78,7 +198,10 @@ class Cerebro:
 
     # ------------------------------------------------------------ infra --
     def disponible(self) -> bool:
-        if not self.activo or self._sin_credito:
+        if self.activo and refrescar_clave() and not self._cliente_inyectado:
+            # clave nueva: se reintenta todo (créditos cargados, clave rotada)
+            self._cliente, self._clave_invalida, self._sin_credito = None, False, False
+        if not self.activo or self._sin_credito or self._clave_invalida:
             return False
         if self._cliente is not None:
             return True
@@ -102,19 +225,57 @@ class Cerebro:
         self._llamadas[hoy] = n + 1
         return True
 
-    def _preguntar(self, pregunta: str, contexto: str, max_tokens: int = 800) -> tuple[str, int, int]:
+    def gasto(self) -> dict:
+        g = leer_gasto(self.gasto_path)
+        dia = float(g.get("dias", {}).get(_fecha_operativa(), 0.0))
+        return {"dia_usd": round(dia, 4), "total_usd": round(float(g.get("total_usd", 0.0)), 4),
+                "presupuesto_dia": self.presupuesto_dia, "presupuesto_total": self.presupuesto_total,
+                "llamadas": int(g.get("llamadas", 0))}
+
+    def presupuesto_ok(self, tipo: str = "veto") -> bool:
+        """Lecturas y briefings paran al 85 % del día; veto y auditoría siguen hasta el 100 %."""
+        g = self.gasto()
+        motivo = None
+        if g["total_usd"] >= self.presupuesto_total:
+            motivo = f"presupuesto total agotado ({g['total_usd']:.2f}/{self.presupuesto_total:.0f} USD)"
+        elif g["dia_usd"] >= self.presupuesto_dia:
+            motivo = f"presupuesto del día agotado ({g['dia_usd']:.2f}/{self.presupuesto_dia:.2f} USD)"
+        elif tipo in ("lectura", "briefing") and g["dia_usd"] >= 0.85 * self.presupuesto_dia:
+            motivo = f"85 % del presupuesto del día usado ({g['dia_usd']:.2f} USD): sin lecturas hasta mañana"
+        if motivo and motivo != self._aviso_presupuesto:
+            log.warning(f"cerebro: {motivo}")
+            self._aviso_presupuesto = motivo
+        return motivo is None
+
+    def _preguntar(self, pregunta: str, contexto: str, max_tokens: int = 800, effort: str | None = None,
+                   herramientas: list | None = None, origen: str = "veto") -> tuple[str, int, int]:
         import anthropic
         client = self._client()
+        mensajes = [{"role": "user", "content": contexto + "\n\n" + pregunta}]
+        ti = to = 0
         try:
-            resp = client.beta.messages.create(
-                model=self.modelo, max_tokens=max_tokens,
-                betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-                output_config={"effort": self.effort},
-                system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
-                messages=[{"role": "user", "content": contexto + "\n\n" + pregunta}],
-            )
+            for _ in range(4):                 # pause_turn de las herramientas de servidor (búsqueda web)
+                kw = {"tools": herramientas} if herramientas else {}
+                resp = client.beta.messages.create(
+                    model=self.modelo, max_tokens=max_tokens,
+                    betas=["server-side-fallback-2026-07-01"], fallbacks="default",
+                    output_config={"effort": effort or self.effort},
+                    system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
+                    messages=mensajes, **kw,
+                )
+                try:
+                    registrar_gasto(self.modelo, resp.usage, origen, self.gasto_path)
+                except Exception as e:  # noqa: BLE001 — el registro nunca tumba la llamada
+                    log.warning(f"cerebro: no se pudo registrar el gasto: {e}")
+                ti += _u(resp.usage, "input_tokens")
+                to += _u(resp.usage, "output_tokens")
+                if resp.stop_reason != "pause_turn":
+                    break
+                mensajes = mensajes + [{"role": "assistant", "content": resp.content}]
         except anthropic.AuthenticationError:
-            log.error("cerebro: ANTHROPIC_API_KEY inválida")
+            self._clave_invalida = True
+            log.error("cerebro: ANTHROPIC_API_KEY inválida o revocada (console.anthropic.com → API Keys); "
+                      "sigo con la capa determinista")
             return "", 0, 0
         except anthropic.RateLimitError:
             log.warning("cerebro: rate limit; sin opinión esta vez")
@@ -132,21 +293,20 @@ class Cerebro:
             return "", 0, 0
         if resp.stop_reason == "refusal":
             return "", 0, 0
-        texto = "".join(b.text for b in resp.content if b.type == "text").strip()
-        u = resp.usage
-        return texto, int(getattr(u, "input_tokens", 0) or 0), int(getattr(u, "output_tokens", 0) or 0)
+        texto = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
+        return texto, ti, to
 
     # ------------------------------------------------------ segunda opinión --
     def segunda_opinion(self, hoy: str, senal: dict, estado: dict, pensamientos: list[str]) -> Opinion | None:
         """Veto previo a la orden. Respuesta JSON estricta; cualquier fallo → None (no bloquea, no fuerza)."""
-        if not self.disponible() or not self._cupo(hoy):
+        if not self.disponible() or not self.presupuesto_ok("veto") or not self._cupo(hoy):
             return None
         contexto = ("SEÑAL A PUNTO DE ENVIARSE:\n" + json.dumps(senal, ensure_ascii=False, default=str) +
                     "\n\nESTADO DE LA CUENTA Y DEL AGENTE:\n" + json.dumps(estado, ensure_ascii=False, default=str)[:9000] +
                     "\n\nÚLTIMOS PENSAMIENTOS DEL VIGILANTE:\n" + "\n".join(pensamientos[-12:]))
         pregunta = ('Decide si esta entrada debe seguir ("continuar") o vetarse ("pausar") según riesgo, contexto de '
                     'mercado, costos y reglas. Responde SOLO con JSON: {"accion": "continuar"|"pausar", "razon": "<una frase>"}.')
-        texto, ti, to = self._preguntar(pregunta, contexto, max_tokens=300)
+        texto, ti, to = self._preguntar(pregunta, contexto, max_tokens=1500, origen="veto")
         if not texto:
             return None
         try:
@@ -163,7 +323,7 @@ class Cerebro:
         """Informe del día a partir del journal. Devuelve la ruta del .md o None."""
         carpeta = Path(carpeta)
         hoy = carpeta.name
-        if not self.disponible() or not self._cupo(hoy):
+        if not self.disponible() or not self.presupuesto_ok("auditoria") or not self._cupo(hoy):
             return None
         from .journal import Journal
         ev = Journal.leer(carpeta, "eventos.jsonl")
@@ -179,7 +339,7 @@ class Cerebro:
                     "## Qué pasó (números), ## Tubería (slippage real vs modelo 0,5/1,0 tick, latencia, bloqueos de la guardia y por qué), "
                     "## Riesgo (uso del límite diario, racha, tamaño), ## Propuestas (cada una como hipótesis falsable o cambio de regla "
                     "para state/rules-changed.md; nunca 'operar más'). Recuerda: nada de esto es evidencia de edge.")
-        texto, ti, to = self._preguntar(pregunta, contexto, max_tokens=1200)
+        texto, ti, to = self._preguntar(pregunta, contexto, max_tokens=4000, effort=self.effort_briefing, origen="auditoria")
         if not texto:
             return None
         p = carpeta / "auditoria.md"
@@ -189,6 +349,69 @@ class Cerebro:
         (prop / f"{hoy}.md").write_text(f"# Propuestas del cerebro {hoy}\n\nFuente: {p}\n\n{texto}\n", encoding="utf-8")
         log.info(f"auditoría del día escrita: {p}")
         return p
+
+
+    # ------------------------------------------------------------ lectura --
+    def lectura(self, hoy: str, contexto: dict) -> dict | None:
+        """Lectura de mercado durante la sesión. Devuelve el JSON normalizado o None."""
+        if not self.disponible() or not self.presupuesto_ok("lectura") or not self._cupo(hoy):
+            return None
+        txt = ("CONTEXTO EN VIVO (números del motor y del broker; no inventes otros):\n"
+               + json.dumps(contexto, ensure_ascii=False, default=str)[:12000])
+        pregunta = (
+            "Eres la parte humana que vigila al bot. Lee el mercado y el estado del agente y decide para los próximos "
+            f"{self.lectura_cada_min} minutos. Responde SOLO con JSON: "
+            '{"sesgo": "alcista"|"bajista"|"neutral", "confianza": <0..1>, "permitir_entradas": true|false, '
+            '"cerrar": [<tickets de posiciones de Hermes que cerrarías ya>], "razon": "<una frase con números>", '
+            '"lectura": "<2-3 frases: qué ves, qué esperas, riesgos>", "vigilar": "<qué cambiaría tu lectura>"}. '
+            "permitir_entradas=false solo con un motivo concreto (evento macro inminente, spread anómalo, datos rotos, "
+            "mercado sin liquidez, pérdida del día cerca del límite). Cerrar solo para reducir riesgo con motivo concreto; "
+            "nunca abres, agrandas ni mueves stops.")
+        texto, ti, to = self._preguntar(pregunta, txt, max_tokens=2500, origen="lectura")
+        d = _json_de(texto) if texto else None
+        if not d:
+            if texto:
+                log.warning(f"cerebro: lectura no parseable: {texto[:120]!r}")
+            return None
+        cerrar = [int(x) for x in (d.get("cerrar") or []) if str(x).lstrip("-").isdigit()]
+        return {"sesgo": str(d.get("sesgo", "neutral"))[:20], "confianza": float(d.get("confianza") or 0.0),
+                "permitir_entradas": bool(d.get("permitir_entradas", True)) or not self.puede_bloquear,
+                "cerrar": cerrar if self.puede_cerrar else [], "razon": str(d.get("razon", ""))[:300],
+                "lectura": str(d.get("lectura", ""))[:600], "vigilar": str(d.get("vigilar", ""))[:300],
+                "modelo": self.modelo, "tokens": [ti, to]}
+
+    # ----------------------------------------------------------- briefing --
+    def briefing(self, hoy: str, sesion: str, hora_txt: str, contexto: dict) -> dict | None:
+        """Apertura de sesión con búsqueda web: calendario, noticias y ventanas a evitar."""
+        if not self.briefing_activo or not self.disponible() or not self.presupuesto_ok("briefing") or not self._cupo(hoy):
+            return None
+        herramientas = [{"type": "web_search_20260209", "name": "web_search", "max_uses": self.briefing_busquedas}]
+        txt = (f"ABRE LA SESIÓN {sesion.upper()} · {hora_txt}.\nESTADO:\n"
+               + json.dumps(contexto, ensure_ascii=False, default=str)[:6000])
+        pregunta = (
+            "Busca en la web el calendario económico de las próximas 8 horas y las noticias que muevan NAS100/SPX500 "
+            "(datos de EE. UU., Europa, China/Japón, bancos centrales, resultados grandes). Después responde con un "
+            'JSON (puede ir después de tu texto): {"eventos": [{"hora_et": "HH:MM", "evento": "...", "impacto": '
+            '"alto"|"medio"|"bajo"}], "evitar": [{"desde": "HH:MM", "hasta": "HH:MM", "motivo": "..."}], '
+            '"sesgo": "alcista"|"bajista"|"neutral", "resumen": "<3-4 frases con lo importante y fuentes>"}. '
+            "En `evitar` pon solo ventanas ET alrededor de datos de alto impacto (±10 min). Si no encuentras nada "
+            "fiable, eventos vacío: no inventes horas.")
+        texto, ti, to = self._preguntar(pregunta, txt, max_tokens=6000, effort=self.effort_briefing,
+                                        herramientas=herramientas, origen="briefing")
+        d = _json_de(texto) if texto else None
+        if not d:
+            return None
+        evitar = []
+        for v in d.get("evitar") or []:
+            try:
+                desde, hasta = str(v["desde"])[:5], str(v["hasta"])[:5]
+                int(desde[:2]), int(desde[3:5]), int(hasta[:2]), int(hasta[3:5])
+                evitar.append({"desde": desde, "hasta": hasta, "motivo": str(v.get("motivo", ""))[:120]})
+            except (KeyError, ValueError, TypeError):
+                continue
+        return {"sesion": sesion, "eventos": list(d.get("eventos") or [])[:20], "evitar": evitar,
+                "sesgo": str(d.get("sesgo", "neutral"))[:20], "resumen": str(d.get("resumen", ""))[:1200],
+                "texto": texto[:4000], "modelo": self.modelo, "tokens": [ti, to]}
 
 
 def cerebro_desde_config(c) -> Cerebro:

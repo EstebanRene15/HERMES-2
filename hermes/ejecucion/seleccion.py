@@ -79,16 +79,17 @@ def leer_celdas(raiz_output: Path | None = None) -> list[Celda]:
     return out
 
 
-def seleccionar(celdas: list[Celda], contratos: tuple[str, ...] = ("MES", "MNQ")) -> tuple[dict[str, Celda], list[Celda]]:
-    """Devuelve ({contrato: celda elegida}, ranking completo con motivo)."""
+def seleccionar(celdas: list[Celda], contratos: tuple[str, ...] = ("MES", "MNQ"),
+                sesion: str = "ny") -> tuple[dict[str, Celda], list[Celda]]:
+    """Devuelve ({contrato: celda elegida}, ranking completo con motivo) para UNA sesión (v1.8: asia/londres/ny)."""
     elegidas: dict[str, Celda] = {}
     for c in celdas:
         if c.estrategia not in ESTRATEGIAS:
             c.motivo = "excluida: estrategia no definida en el motor"
         elif c.clasif == "gmm":
             c.motivo = "excluida: gmm no se opera en vivo"
-        elif c.sesion != "ny":
-            c.motivo = f"excluida: sesión {c.sesion} no soportada en vivo (el agente opera RTH de NY)"
+        elif c.sesion != sesion:
+            c.motivo = f"otra sesión ({c.sesion})"
         elif c.pasa:
             c.motivo = "PASA: candidata de pleno derecho"
         elif c.candidata_tuberia:
@@ -109,9 +110,11 @@ def seleccionar(celdas: list[Celda], contratos: tuple[str, ...] = ("MES", "MNQ")
     return elegidas, ranking
 
 
-def tabla(ranking: list[Celda], elegidas: dict[str, Celda]) -> str:
-    lineas = ["Ranking de celdas archivadas (output/*/validaciones.json):"]
+def tabla(ranking: list[Celda], elegidas: dict[str, Celda], sesion: str | None = None) -> str:
+    lineas = ["Ranking de celdas archivadas (output/*/validaciones.json)" + (f" · sesión {sesion}:" if sesion else ":")]
     for c in ranking:
+        if sesion and c.sesion != sesion:
+            continue
         marca = "→ " if any(e is c for e in elegidas.values()) else "  "
         lineas.append(marca + c.fila())
     if not any(c.motivo.startswith("PASA") for c in ranking):

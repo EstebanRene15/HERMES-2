@@ -342,3 +342,66 @@ def sintetico(
 
     df = pd.DataFrame(filas, columns=["dt", "open", "high", "low", "close", "volume"])
     return df.set_index("dt").sort_index()
+
+
+# ------------------------------------------------- sesiones en vivo (v1.8) --
+# Día operativo de Globex: empieza a las 18:00 ET (apertura de Asia) y termina a las 17:00 ET.
+INICIO_DIA_OPERATIVO = "18:00"
+
+
+def desfase_sesion(sesion: str) -> int:
+    """Minutos que hay que sumar al reloj para que la sesión empiece a las 09:30 (0 para ny)."""
+    ini, _ = SESIONES[sesion]
+    return (_minutos(RTH_INICIO) - _minutos(ini)) % (24 * 60)
+
+
+def ventana_equivalente(sesion: str) -> tuple[str, str]:
+    """Ventana de la sesión en el reloj desplazado (empieza 09:30)."""
+    ini, fin = SESIONES[sesion]
+    dur = (_minutos(fin) - _minutos(ini)) % (24 * 60)
+    fin_eq = _minutos(RTH_INICIO) + dur
+    return RTH_INICIO, f"{fin_eq // 60:02d}:{fin_eq % 60:02d}"
+
+
+def minutos_en_sesion(hora: pd.Timestamp, sesion: str) -> int | None:
+    """Minutos transcurridos desde el inicio de la sesión, o None si `hora` (ET) está fuera de ella."""
+    ini, fin = SESIONES[sesion]
+    m = hora.hour * 60 + hora.minute
+    rel = (m - _minutos(ini)) % (24 * 60)
+    dur = (_minutos(fin) - _minutos(ini)) % (24 * 60)
+    return rel if rel <= dur else None
+
+
+def sesion_de(hora: pd.Timestamp, activas=None) -> str | None:
+    """Sesión (ny / londres / asia) a la que pertenece `hora` ET; None entre el cierre de NY y Asia."""
+    for s in (activas or SESIONES):
+        if s in SESIONES and minutos_en_sesion(hora, s) is not None:
+            return s
+    return None
+
+
+def inicio_sesion(hora: pd.Timestamp, sesion: str) -> pd.Timestamp:
+    """Timestamp ET del inicio de la sesión que contiene (o precede a) `hora`."""
+    ini, _ = SESIONES[sesion]
+    m = hora.hour * 60 + hora.minute
+    rel = (m - _minutos(ini)) % (24 * 60)
+    return (hora - pd.Timedelta(minutes=rel)).floor("min")
+
+
+def inicio_dia_operativo(hora: pd.Timestamp) -> pd.Timestamp:
+    """18:00 ET más reciente: los límites diarios cuentan desde ahí (día de Globex)."""
+    base = hora.normalize() + pd.Timedelta(minutes=_minutos(INICIO_DIA_OPERATIVO))
+    return base if hora >= base else base - pd.Timedelta(days=1)
+
+
+def etiqueta_fase(hora: pd.Timestamp) -> str:
+    """Nombre legible del tramo: preaperturas incluidas (solo informativo para el vigilante y el cerebro)."""
+    m = hora.hour * 60 + hora.minute
+    if 8 * 60 <= m < 9 * 60 + 30:
+        return "preapertura NY"
+    if 2 * 60 <= m < 3 * 60:
+        return "preapertura Londres"
+    if 17 * 60 <= m < 18 * 60:
+        return "preapertura Asia (mercado cerrado)"
+    s = sesion_de(hora)
+    return {"ny": "NY", "londres": "Londres", "asia": "Asia"}.get(s or "", "entre sesiones")

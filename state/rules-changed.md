@@ -374,3 +374,37 @@ Formato:
   Esteban quiere que Claude proponga estrategias nuevas, llegan como texto en `state/propuestas/` y se
   pre-registran a mano.
 - **Aprobado por:** Esteban Aldana, en chat, 2026-10-26.
+
+## 2026-10-27 — Sesiones Asia / Londres / NY en vivo y Claude como cerebro con presupuesto (v1.8)
+- **Antes:** el agente operaba solo la RTH de NY: entradas 09:30–15:30 ET, cierre forzado 15:55,
+  arranque efectivo a las 09:30. Máximo 4 operaciones por día calendario. Pérdida diaria contada
+  desde la medianoche ET. 12.000 barras de historia. El cerebro (Claude) solo vetaba entradas y
+  auditaba al cierre, con tope de 60 llamadas al día y sin tope en dólares.
+- **Después:**
+  - Tres sesiones en vivo ([agente.sesiones], horas ET): Asia 18:00–02:30 entradas, cierre 02:55;
+    Londres 03:00–09:00, cierre 09:25; NY 09:30–15:30, cierre 15:55. Nada pasa de una sesión a la
+    siguiente; entre 16:00 y 18:00 no queda nada abierto. Las preaperturas quedan dentro: la de
+    Londres (02:00–03:00) en Asia y la de NY (08:00–09:30) en Londres.
+  - Celda por sesión con el mismo criterio de selección de siempre (candidata de tubería: exp > 0
+    en base y estrés, n ≥ 200): Asia y Londres → opening_range_5m MNQ (Fase 1d, NO PASA, p = 1,0);
+    NY → vwap_pullback MNQ (NO PASA, p = 0,996). El reloj se desplaza en vivo como en el backtest.
+  - Día operativo de 18:00 a 18:00 ET: pérdida diaria (100 USD, sin cambio), tope de operaciones y
+    journal cuentan desde la apertura de Asia. `max_operaciones_dia` 4 → 10 por día operativo y
+    nuevo `max_operaciones_sesion` = 4. Riesgo por operación (25 USD), pérdida diaria (100 USD) y
+    piso de cuenta (9.500 USD) NO cambian.
+  - `barras_historia` 12.000 → 40.000: el CFD cotiza ~23 h/día y con 12.000 barras solo había ~9
+    sesiones de cada tipo para los percentiles, que piden ≥ 20.
+  - Cerebro: lectura de mercado cada 20 min durante la sesión activa, briefing con búsqueda web al
+    abrir cada sesión, veto previo a cada orden y auditoría diaria. La lectura puede suspender
+    entradas nuevas hasta la siguiente lectura y cerrar posiciones de Hermes (solo reducir riesgo);
+    las ventanas `evitar` del briefing bloquean entradas. Nunca abre, agranda ni mueve stops, ni
+    toca límites, config o código. Presupuesto: 3 USD por día operativo (lecturas y briefings paran
+    al 85 %) y 100 USD en total; tope de llamadas 60 → 250 por día.
+- **Evidencia:** pedido explícito de Esteban el 2026-10-27 ("debe ser capaz de operar en cualquier
+  sesión de NY, Londres, Asiática, preaperturas"; "tengo 100 USD en tokens para la API, debe gastarlas
+  de ahí"; "que el procesamiento y cálculo se apoye mucho en el cerebro de Hermes y que sea Claude").
+  El 2026-10-27 el agente no tuvo una sola señal en NY (220 ciclos, ATR en el percentil 11–20).
+  Ninguna de las tres celdas pasa la puerta: todo sigue en modo tubería y nada de esto es evidencia
+  de edge (regla 9). El cierre por sesión mantiene el "nunca overnight" en espíritu: ninguna
+  posición cruza la pausa de Globex ni el cambio de sesión.
+- **Aprobado por:** Esteban (chat 2026-10-27).

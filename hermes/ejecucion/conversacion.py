@@ -103,9 +103,11 @@ class Conversacion:
         self.effort = str(cfg.get("effort", "low"))
         self.max_turnos = int(cfg.get("max_turnos_historial", 24))
         self._cliente = cliente
+        self._inyectado = cliente is not None
         self.raiz = Path(raiz) if raiz else RAIZ
         self.journal_raiz = Path(journal_raiz) if journal_raiz else self.raiz / "output" / "agente"
         self.con_web = con_web
+        self.gasto_path = self.journal_raiz / "cerebro_gasto.json"   # mismo registro que el agente (v1.8)
         self.historial: list[dict] = []
         self.sin_credito = False
         self.ultimo_error: str | None = None
@@ -120,6 +122,10 @@ class Conversacion:
 
     def disponible(self) -> bool:
         import os
+
+        from .cerebro import refrescar_clave
+        if refrescar_clave() and not self._inyectado:
+            self._cliente, self.sin_credito = None, False      # clave nueva: se reintenta
         return not self.sin_credito and (self._cliente is not None or bool(os.environ.get("ANTHROPIC_API_KEY")))
 
     def herramientas(self) -> list[dict]:
@@ -231,11 +237,17 @@ class Conversacion:
         try:
             for _ in range(8):
                 resp = client.messages.create(
-                    model=self.modelo, max_tokens=2000, output_config={"effort": self.effort},
+                    model=self.modelo, max_tokens=8000, output_config={"effort": self.effort},
                     system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
                     tools=self.herramientas(), messages=mensajes,
                 )
                 self.llamadas += 1
+                if getattr(resp, "usage", None) is not None:
+                    try:
+                        from .cerebro import registrar_gasto
+                        registrar_gasto(self.modelo, resp.usage, "orbe", self.gasto_path)
+                    except Exception:  # noqa: BLE001 — el registro nunca tumba la conversación
+                        pass
                 if resp.stop_reason == "refusal":
                     return "No puedo responder a eso."
                 if resp.stop_reason == "pause_turn":

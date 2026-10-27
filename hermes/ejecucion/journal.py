@@ -40,7 +40,7 @@ class Journal:
         self.carpeta: Path | None = None
 
     def _abrir(self, hora: pd.Timestamp) -> Path:
-        fecha = f"{hora:%Y-%m-%d}"
+        fecha = fecha_operativa(hora)
         if fecha != self._fecha:
             self._fecha = fecha
             self.carpeta = self.raiz / fecha
@@ -85,6 +85,11 @@ class Journal:
         if not p.exists():
             return []
         return [json.loads(ln) for ln in p.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def fecha_operativa(hora: pd.Timestamp) -> str:
+    """Día de Globex: de 18:00 a 18:00 ET. La sesión de Asia de esta noche cuenta para mañana."""
+    return f"{(pd.Timestamp(hora) + pd.Timedelta(hours=6)):%Y-%m-%d}"
 
 
 def ahora_et() -> pd.Timestamp:

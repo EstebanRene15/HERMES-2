@@ -46,6 +46,8 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
     auditoría diaria; requiere ANTHROPIC_API_KEY con créditos),
     `voz.py` (edge-tts + Vosk), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
     `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
+  - v1.8: opera Asia / Londres / NY (`[agente.sesiones]`, celda por sesión, día operativo 18:00→18:00 ET);
+    cerebro con lectura cada 20 min, briefing web por sesión y presupuesto en USD (`output/agente/cerebro_gasto.json`).
   - Cuenta actual (2026-10-26): BlackBullMarkets-Demo 937447, 10.000 USD. Sin micros CME: MES→US500.f,
     MNQ→USTEC.f (CFD sobre el futuro, 50/20 USD/pt/lote; otro instrumento). Límites 25/100/500 USD.
     Agente lanzado en modo tubería el 2026-10-26; Algo Trading del terminal lo enciende Esteban.

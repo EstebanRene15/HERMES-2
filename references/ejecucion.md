@@ -192,3 +192,32 @@ No puede: abrir o cerrar posiciones sueltas, cambiar límites, config o código,
 notas, correr otros comandos. Tampoco tiene lo que es exclusivo del producto claude.ai / Claude
 Desktop (Cowork, conectores de Gmail, Drive y Calendar, memoria de la app): la API no lo expone.
 Requiere créditos en la cuenta de la API; cada búsqueda web también cuesta.
+
+## Sesiones y cerebro (v1.8)
+
+Hermes opera las tres sesiones de Globex, cada una con su propia celda y su propio cierre (horas ET,
+Bogotá una hora menos mientras Nueva York esté en horario de verano):
+
+| Sesión | Entradas | Cierre | Celda |
+|---|---|---|---|
+| Asia | 18:00–02:30 | 02:55 | opening_range_5m MNQ |
+| Londres (incluye preapertura NY 08:00–09:30) | 03:00–09:00 | 09:25 | opening_range_5m MNQ |
+| NY | 09:30–15:30 | 15:55 | vwap_pullback MNQ |
+
+Ninguna pasa la puerta: es modo tubería. El día operativo va de 18:00 a 18:00 ET; el journal de la
+fecha D contiene Asia de la noche anterior, Londres y NY.
+
+**Claude como cerebro.** Durante la sesión activa Claude lee el mercado cada 20 minutos, abre cada
+sesión con un briefing que busca en la web el calendario y las noticias, veta o deja pasar cada
+orden y audita el día. Puede suspender entradas y cerrar posiciones de Hermes para reducir riesgo;
+no puede abrir, agrandar, mover stops ni cambiar límites. Todo queda en `eventos.jsonl` (tipos
+`lectura`, `briefing`, `cerebro`) y en `briefing_<sesion>.md`.
+
+**Presupuesto.** Cada llamada se cobra a la cuenta de la API (console.anthropic.com), no a la
+suscripción Claude Max. El gasto se registra en `output/agente/cerebro_gasto.json`. Tope de 3 USD por
+día operativo (las lecturas paran al 85 %) y 100 USD en total; con esos topes los 100 USD rinden
+al menos 6–7 semanas de mercado aunque se llegue al tope cada día. Se ajusta en `[cerebro]` de `config/hermes.toml` (cambio de reglas).
+
+**La clave.** Doble clic en `scripts\configurar_clave_api.cmd`: pide la clave oculta (empieza por
+`sk-ant-api03-`), la guarda en el entorno de usuario y la prueba. El agente y el orbe la toman solos
+en menos de un minuto.

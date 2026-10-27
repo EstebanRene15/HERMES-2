@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.7.3"
+version = "1.8.0"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -30,7 +30,7 @@ broker = "mt5"
 tz_broker = "auto"          # se mide contra el reloj del servidor al primer tick (BlackBull: UTC+3 el 2026-10-26)
 magic = 20261026            # identificador de las órdenes de Hermes en MT5
 desviacion_ticks = 20       # tolerancia de precio al enviar a mercado (en puntos mínimos del símbolo)
-barras_historia = 12000     # ≈ 30 sesiones RTH: los indicadores con percentil expansivo necesitan ≥ 20
+barras_historia = 40000     # el CFD cotiza ~23 h/día: 40.000 barras ≈ 30 días ≈ 30 sesiones de cada tipo (percentiles necesitan ≥ 20)
 intervalo_s = 60            # un ciclo por barra de 1 minuto
 modo_default = "observar"   # observar | senal | tuberia
 balance_referencia = 10000.0
@@ -41,15 +41,27 @@ riesgo_por_operacion_usd = 25.0    # 0,25 % de 10k: manda el sizing (volumen = r
 max_perdida_diaria_usd = 100.0     # 1 %: al tocarla se cierra todo y no se abre más ese día
 max_perdida_total_usd = 500.0      # 5 % desde balance_referencia: piso de la cuenta 9.500, bloquea hasta decisión de Esteban
 max_volumen = 10.0                 # lotes por orden (tope duro, además del sizing; máximo del broker en US500.f/USTEC.f)
-max_operaciones_dia = 4
+max_operaciones_dia = 10           # día operativo 18:00→18:00 ET (Asia + Londres + NY)
+max_operaciones_sesion = 4         # v1.8: tope por sesión
 max_posiciones_cuenta = 2          # posiciones abiertas simultáneas en toda la cuenta (una por símbolo)
 max_spread_ticks = 4.0             # general, en ticks del contrato Hermes (0,25 pts); por contrato en [agente.spread_max_ticks]
-ventana = ["09:30", "15:30"]       # ET: no se abren posiciones fuera de la ventana
+ventana = ["09:30", "15:30"]       # ET: ventana única (compatibilidad); con [agente.sesiones] manda la de cada sesión
 cierre_forzado = "15:55"           # ET: se cierra todo lo abierto (nunca overnight)
 kill_switch = "state/KILL_SWITCH"  # existe → cerrar todo y bloquear
 pausa = "state/PAUSA"              # existe → no abrir nuevas (lo abierto sigue con su stop/objetivo)
 max_barras_sin_datos = 2           # atraso tolerado entre la última barra cerrada y el reloj
 max_slippage_real_ticks = 4.0      # CFD: el spread (~1 pt) ya supera el modelo de 1 tick; se mide y se reporta, pausa solo por encima de 1 pt
+
+[agente.sesiones]
+# v1.8 (rules-changed 2026-10-27, pedido de Esteban: "operar en cualquier sesión de NY, Londres, Asia,
+# preaperturas"). Horas ET. Cada agente pertenece a una sesión: entra entre `inicio` y `fin_entradas`
+# y cierra lo suyo en `cierre`; nada pasa de una sesión a la siguiente. Las preaperturas quedan dentro:
+# preapertura de Londres (02:00–03:00) en Asia y preapertura de NY (08:00–09:30) en Londres.
+# 16:00–18:00 ET no hay sesión (pausa de Globex): nada abierto.
+activas = ["asia", "londres", "ny"]
+asia = { inicio = "18:00", fin_entradas = "02:30", cierre = "02:55" }
+londres = { inicio = "03:00", fin_entradas = "09:00", cierre = "09:25" }
+ny = { inicio = "09:30", fin_entradas = "15:30", cierre = "15:55" }
 
 [agente.spread_max_ticks]
 # Tope de spread por contrato, en ticks del contrato Hermes (0,25 pts). US500.f ≈ 4 ticks (1 pt) fuera
@@ -80,7 +92,18 @@ refresco_s = 2
 activo = true
 modelo = "claude-opus-5-5"
 effort = "low"
-max_llamadas_dia = 60
+max_llamadas_dia = 250
+# v1.8: el cerebro razona durante toda la sesión (pedido de Esteban 2026-10-27), con presupuesto en USD.
+# Precios de la API (2026-10): Opus 5.5 4/20 USD por millón de tokens de entrada/salida, búsqueda web
+# 0,01 USD. El gasto se registra en output/agente/cerebro_gasto.json (agente + orbe) y en state/gastos.
+presupuesto_usd_dia = 3.0          # al 85 % se dejan las lecturas periódicas; veto y auditoría siguen hasta el 100 %
+presupuesto_usd_total = 100.0      # créditos cargados por Esteban; al llegar, el cerebro se apaga solo
+lectura_cada_min = 20              # lectura de mercado de Claude durante la sesión activa
+briefing = true                    # al abrir cada sesión: calendario y noticias con búsqueda web
+briefing_busquedas = 3
+effort_briefing = "medium"
+puede_bloquear = true              # la lectura puede suspender entradas nuevas hasta la siguiente lectura
+puede_cerrar = true                # la lectura puede cerrar una posición abierta de Hermes (solo reducir riesgo)
 
 [voz]
 # Voz del orbe (hermes/ejecucion/voz.py): Hermes habla con edge-tts (voz neural en español, servicio

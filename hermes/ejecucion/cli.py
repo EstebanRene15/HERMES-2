@@ -30,25 +30,40 @@ from .seleccion import leer_celdas, seleccionar, tabla
 log = get("ejecutar")
 
 
-def celdas_de_cartera(c: Config, spec_cartera: str | None, contratos=("MES", "MNQ")) -> tuple[list[tuple[str, str, str, dict | None, Path | None]], str]:
-    """[(estrategia, contrato, clasif, params|None, corrida|None)], texto del ranking (si fue auto)."""
+def sesiones_activas(c: Config) -> list[str]:
+    return [str(s) for s in (c.agente.get("sesiones") or {}).get("activas", ["ny"])]
+
+
+def celdas_de_cartera(c: Config, spec_cartera: str | None, contratos=("MES", "MNQ"),
+                      sesiones: list[str] | None = None) -> tuple[list[tuple], str]:
+    """[(estrategia, contrato, clasif, params|None, corrida|None, sesion)], texto del ranking (si fue auto).
+
+    v1.8: una selección por sesión activa (asia / londres / ny) con el mismo criterio de evidencia.
+    """
     spec = spec_cartera or str(c.agente["cartera"]["estrategias"])
+    sesiones = sesiones or sesiones_activas(c)
     if spec.strip().lower() == "auto":
-        elegidas, ranking = seleccionar(leer_celdas(), tuple(contratos))
-        txt = tabla(ranking, elegidas)
-        out = []
-        for e in elegidas.values():
-            corrida = Path(e.corrida)
-            corrida = corrida if corrida.is_absolute() else RAIZ / corrida
-            out.append((e.estrategia, e.contrato, e.clasif, e.params, corrida if (corrida / "validaciones.json").exists() else None))
-        return out, txt
+        out, txts = [], []
+        celdas = leer_celdas()
+        for ses in sesiones:
+            elegidas, ranking = seleccionar(celdas, tuple(contratos), sesion=ses)
+            txts.append(tabla(ranking, elegidas, ses))
+            if not elegidas:
+                txts.append(f"  sesión {ses}: ninguna candidata → el agente no opera esa sesión (resultado válido)")
+            for e in elegidas.values():
+                corrida = Path(e.corrida)
+                corrida = corrida if corrida.is_absolute() else RAIZ / corrida
+                out.append((e.estrategia, e.contrato, e.clasif, e.params,
+                            corrida if (corrida / "validaciones.json").exists() else None, ses))
+        return out, "\n".join(txts)
     out = []
     for item in spec.split(","):
         item = item.strip()
         if not item:
             continue
+        item, _, ses = item.partition("@")
         est, _, con = item.partition(":")
-        out.append((est.strip(), (con or "MES").strip().upper(), "reglas", None, None))
+        out.append((est.strip(), (con or "MES").strip().upper(), "reglas", None, None, (ses or "ny").strip().lower()))
     return out, "cartera explícita: " + spec
 
 
@@ -89,10 +104,10 @@ def main_ejecutar(a, c: Config) -> int:
 
     corrida_cli = Path(a.corrida) if a.corrida else None
     if a.estrategia:   # celda única explícita (atajo)
-        celdas, txt = [(a.estrategia, a.contrato, a.clasif, None, corrida_cli)], f"celda única: {a.estrategia}/{a.contrato}"
+        celdas, txt = [(a.estrategia, a.contrato, a.clasif, None, corrida_cli, "ny")], f"celda única: {a.estrategia}/{a.contrato}"
     else:
-        celdas, txt = celdas_de_cartera(c, a.cartera)
-        celdas = [(e, k, cl, p, corrida_cli or co) for e, k, cl, p, co in celdas]
+        celdas, txt = celdas_de_cartera(c, a.cartera, sesiones=(["ny"] if tipo == "simulado" else None))
+        celdas = [(e, k, cl, p, corrida_cli or co, s) for e, k, cl, p, co, s in celdas]
     print(f"\n  HERMES ejecutar · modo {modo.upper()} · broker {tipo}")
     print("  " + txt.replace("\n", "\n  "))
     if not celdas:
@@ -103,7 +118,7 @@ def main_ejecutar(a, c: Config) -> int:
     print("  Kill switch: state/KILL_SWITCH cierra todo y bloquea · Pausa: state/PAUSA no abre nuevas.\n")
 
     if tipo == "simulado":
-        est, con, cla, params, corrida = celdas[0]
+        est, con, cla, params, corrida, _ses = celdas[0]
         if con not in specs:
             raise SystemExit(f"Contrato desconocido: {con}")
         broker = _broker_simulado(a, c, specs[con], historia, con)
@@ -123,9 +138,9 @@ def main_ejecutar(a, c: Config) -> int:
               f" · Algo Trading {'ACTIVO' if info.algo_trading else 'APAGADO (las órdenes serán rechazadas)'}\n")
         try:
             agentes: list[Agente] = []
-            for est, con, cla, params, corrida in celdas:
+            for est, con, cla, params, corrida, ses in celdas:
                 ag = construir(c, broker, est, con, modo, cla, a.firma, corrida,
-                               barras_historia=historia, guardia=guardia, journal=journal, params=params)
+                               barras_historia=historia, guardia=guardia, journal=journal, params=params, sesion=ses)
                 sp = broker.especificacion(ag.ca.simbolo_broker)
                 print(f"  {ag.nombre}: '{sp.descripcion}' · {sp.valor_punto_lote:g} USD/pt/lote · vol {sp.vol_min:g}..{sp.vol_max:g} paso {sp.vol_step:g}"
                       f" · {'OPERABLE' if sp.operable else 'NO OPERABLE en este broker'}")

@@ -1,5 +1,25 @@
 # CHANGELOG — Hermes
 
+## v1.8.0 — 2026-10-27
+
+### Sesiones Asia / Londres / NY en vivo y Claude como cerebro con presupuesto
+- El agente opera las tres sesiones de Globex con la celda de mejor evidencia de cada una (Asia y
+  Londres: opening_range_5m MNQ; NY: vwap_pullback MNQ; todas NO PASA, modo tubería). Fuera de NY el
+  reloj se desplaza en vivo igual que en el backtest de Fase 1d. Cada sesión tiene su ventana de
+  entradas y su cierre; nada pasa de una sesión a otra ni queda abierto entre 16:00 y 18:00 ET.
+- Día operativo de 18:00 a 18:00 ET para límites, operaciones y journal (`output/agente/<fecha>/`
+  ahora agrupa Asia de la víspera + Londres + NY).
+- Cerebro: lectura de mercado cada 20 min (sesgo, si deja entrar, qué cerraría), briefing con
+  búsqueda web al abrir cada sesión (calendario, noticias, ventanas a evitar), veto y auditoría.
+  Corre en un hilo aparte: el ciclo de cada minuto no espera a la API.
+- Gasto de la API en USD registrado por llamada (agente y orbe) en `output/agente/cerebro_gasto.json`,
+  con tope diario (3 USD) y total (100 USD); visible en `estado.json` y en el orbe.
+- La clave de la API se toma en caliente del entorno de usuario de Windows: `scripts\configurar_clave_api.cmd`
+  la pide oculta, la guarda, la prueba y Hermes la usa sin reiniciar.
+- Límites: riesgo 25 USD, pérdida diaria 100 USD y piso 9.500 USD sin cambios; operaciones 10 por día
+  operativo y 4 por sesión. Historia 40.000 barras. Entrada en `state/rules-changed.md`.
+- Suite 208 → 223 pruebas.
+
 ## v1.7.3 — 2026-10-27
 
 ### Orbe mínimo (barra + viñeta) y conversación con todas las capacidades de la API

@@ -245,8 +245,8 @@ class BrokerSimulado:
         return Fill(True, pos.ticket, salida, self.ahora)
 
     def cerrados_hoy(self, simbolo: str | None = None) -> list[TradeCerrado]:
-        hoy = self.ahora.date()
-        return [t for t in self._cerrados if t.hora_salida.date() == hoy]
+        hoy = (self.ahora + pd.Timedelta(hours=6)).date()           # día operativo 18:00→18:00 ET
+        return [t for t in self._cerrados if (t.hora_salida + pd.Timedelta(hours=6)).date() == hoy]
 
     # ------------------------------------------------------------ motor --
     def _cerrar_en(self, salida: float, hora: pd.Timestamp, motivo: str) -> None:
@@ -476,7 +476,8 @@ class BrokerMT5:
     def cerrados_hoy(self, simbolo: str | None = None) -> list[TradeCerrado]:
         """Reconstruye los trades del día a partir de los deals (entrada + salida por posición)."""
         m = self.mt5
-        hoy = pd.Timestamp.now(tz=ET).normalize()
+        from ..core.data import inicio_dia_operativo
+        hoy = inicio_dia_operativo(pd.Timestamp.now(tz=ET))          # día operativo: desde las 18:00 ET
         desde = hoy.tz_convert(self.tz_broker).tz_localize(None).to_pydatetime()
         deals = m.history_deals_get(desde, datetime.now()) or []
         por_pos: dict[int, list] = {}

@@ -1,0 +1,101 @@
+{
+  "tramo_exploracion_hasta": "2022-12-30",
+  "datos": {
+    "MES": {
+      "barras": 349395,
+      "desde": "2019-05-06",
+      "hasta": "2022-12-30",
+      "dias": 896
+    },
+    "MNQ": {
+      "barras": 349373,
+      "desde": "2019-05-06",
+      "hasta": "2022-12-30",
+      "dias": 896
+    }
+  },
+  "n_pruebas": 72,
+  "umbral_t": 3.5,
+  "umbral_ticks_neto": 1.0,
+  "costo_rt_ticks_1_contrato": {
+    "MES": 1.992,
+    "MNQ": 3.48,
+    "MGC": 2.34
+  },
+  "descriptivo": {
+    "MES": {
+      "barras": 348499,
+      "abs_ret_1m_ticks": {
+        "media": 4.6636948743038,
+        "p50": 3.0,
+        "p75": 6.0,
+        "p90": 11.0,
+        "p95": 15.0,
+        "p99": 27.0
+      },
+      "share_barras_abs_ret_gt_costo": 0.7033621330333802,
+      "costo_rt_ticks_futuro": 1.992,
+      "costo_rt_ticks_cfd_spread": 1.2,
+      "p_minima_objetivo_simetrico": {
+        "k2": {
+          "futuro": 0.998,
+          "cfd": 0.8
+        },
+        "k4": {
+          "futuro": 0.749,
+          "cfd": 0.65
+        },
+        "k8": {
+          "futuro": 0.6245,
+          "cfd": 0.575
+        },
+        "k16": {
+          "futuro": 0.56225,
+          "cfd": 0.5375
+        },
+        "k32": {
+          "futuro": 0.531125,
+          "cfd": 0.51875
+        }
+      }
+    },
+    "MNQ": {
+      "barras": 348477,
+      "abs_ret_1m_ticks": {
+        "media": 19.075353610137828,
+        "p50": 12.0,
+        "p75": 25.0,
+        "p90": 44.0,
+        "p95": 61.0,
+        "p99": 106.0
+      },
+      "share_barras_abs_ret_gt_costo": 0.8174886721361811,
+      "costo_rt_ticks_futuro": 3.48,
+      "costo_rt_ticks_cfd_spread": 3.6,
+      "p_minima_objetivo_simetrico": {
+        "k2": {
+          "futuro": 1.37,
+          "cfd": 1.4
+        },
+        "k4": {
+          "futuro": 0.935,
+          "cfd": 0.95
+        },
+        "k8": {
+          "futuro": 0.7175,
+          "cfd": 0.725
+        },
+        "k16": {
+          "futuro": 0.60875,
+          "cfd": 0.6125
+        },
+        "k32": {
+          "futuro": 0.554375,
+          "cfd": 0.55625
+        }
+      }
+    }
+  },
+  "candidatas": 0,
+  "duracion_s": 7.7
+}

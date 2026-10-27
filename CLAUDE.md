@@ -46,6 +46,7 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
   - Cuenta actual (2026-10-26): MetaQuotes-Demo 100.000 USD. Sin micros CME: MES→US500, MNQ→USTEC (CFD,
     otro instrumento). Esos símbolos NO eran operables en esa demo y el Algo Trading estaba apagado.
   - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
+  - `hermes/exploracion_hf.py` Fase 1c (`hermes explorar --hf`): alta frecuencia a 1–5 min, cerrada con 0 candidatas (2026-10-26)
   - `hermes/core/` motor (engine, walkforward, regime, strategies, prop_sim, data, signal)
   - `hermes/datos.py` Databento (vista previa / `--confirmar --tope`) + validación/exclusiones
   - `hermes/fase1.py` matriz completa + prop + manifiesto · `hermes/reporte.py` REPORTE desde output/

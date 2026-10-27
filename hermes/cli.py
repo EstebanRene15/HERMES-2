@@ -62,6 +62,8 @@ def _p_explorar(sub):
     p.add_argument("--forzar-holdout", action="store_true",
                    help="Permite --hasta posterior a 2022-12-30 (invade la confirmación; registrar en edge-log)")
     p.add_argument("--out", default=str(RAIZ / "output" / "exploracion"))
+    p.add_argument("--hf", action="store_true",
+                   help="Fase 1c: continuación/reversión a 1-5 min condicionada, neta de costos (72 pruebas; salida output/exploracion_hf)")
 
 
 def _p_analizar(sub):
@@ -171,6 +173,16 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if a.cmd == "explorar":
             from .exploracion import correr as explorar
+            if a.hf:
+                from .exploracion_hf import correr as explorar_hf
+                out_hf = a.out if Path(a.out).resolve() != (RAIZ / "output" / "exploracion").resolve() else str(RAIZ / "output" / "exploracion_hf")
+                try:
+                    explorar_hf({"MES": a.mes, "MNQ": a.mnq}, out_hf, c, hasta=a.hasta,
+                                comando="hermes " + " ".join(argv if argv is not None else sys.argv[1:]))
+                except ValueError as e:
+                    print(f"\n  ✗ {e}", file=sys.stderr)
+                    return 4
+                return 0
             out_x = a.out
             if a.forzar_holdout and Path(a.out).resolve() == (RAIZ / "output" / "exploracion").resolve():
                 out_x = str(RAIZ / "output" / "exploracion_holdout")   # nunca pisar el mapa pre-registrado

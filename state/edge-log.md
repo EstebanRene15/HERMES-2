@@ -570,3 +570,66 @@ medio 49.2), MNQ 2.24/día (26.5 pts; ATR_d 207). Primer regreso al VWAP tras ex
   (expectancy > 0) sin que nada haya pasado la puerta.
 - **Veredicto:** H13 y H14 **NO PASAN** (cribadas en piloto). Cerradas.
 - **Variantes acumuladas del proyecto:** 5.488 (H1–H6) + 199 (Fase 1b) + 50 (H11) + 100 (H13–H14).
+
+## 2026-10-26 — PRE-REGISTRO Fase 1c: ¿hay sitio para alta frecuencia? (escrito ANTES de correr)
+
+**Motivo.** Esteban pide "realizar el research para hacerlo de alta frecuencia". Hermes
+no tiene datos de tick ni ruta de ejecución sub-minuto (el agente corre un ciclo por
+barra de 1 min contra MT5; el servidor demo son CFD con spread de 0,3–0,9 pts). Lo que
+sí se puede responder con lo que hay, a costo cero y sin tocar el holdout, es si existe
+predictibilidad explotable a 1–5 minutos neta de costos. La Fase 1b ya midió la
+autocorrelación cruda a 1 min: MNQ ρ₁ = +0,027 (t 15,8), continuación +0,51 ticks brutos
+vs. 3,48 ticks de costo RT → neto −2,97; MES ρ₁ = +0,008, +0,005 ticks. Esta ronda mira
+si al CONDICIONAR (tamaño de barra, volumen, hora, régimen) alguna celda supera el costo.
+
+- **Datos:** MES y MNQ 1 min, RTH, tramo de exploración 2019-05-06 → 2022-12-30. El
+  tramo de confirmación 2023 → no se toca.
+- **Costos:** los del motor: comisión 1,24 USD RT + 0,5 tick por lado → MES 1,99 ticks RT,
+  MNQ 3,48 ticks RT (1 contrato). Se reporta además el costo del proxy CFD de la cuenta
+  actual (spread US500 0,30 pts ≈ 1,2 ticks; USTEC 0,9 pts ≈ 3,6 ticks) como referencia.
+- **Lista cerrada de pruebas (`hermes explorar --hf`, `hermes/exploracion_hf.py`):**
+  continuación operable a horizonte h ∈ {1, 2, 3, 5} barras (entrada al cierre de la
+  barra t en la dirección de su retorno, salida al cierre de t+h, eventos no solapados),
+  condicionada a 9 estados: incondicional; |r_t| ≥ 2σ y ≥ 3σ (σ = desviación móvil de 60
+  barras, rezagada); volumen relativo ≥ 2; primeros 30 min; últimos 30 min; régimen
+  tendencia / rango / expansión (clasificador por reglas). 4 × 9 × 2 contratos = **72 pruebas**.
+  Signo negativo = reversión (también operable, con la misma lectura). Más un bloque
+  descriptivo sin pruebas: distribución del |retorno| a 1 min en ticks y la tasa de acierto
+  mínima p* = ½ + costo/(2k) que exige un objetivo/stop simétrico de k ticks.
+- **Criterio (mismo que Fase 1b):** candidata si |t| ≥ 3,5 (clúster por día) **y** efecto
+  neto ≥ +1 tick por operación tras el costo RT. Si hay candidata, se pre-registra un piloto
+  (H15) con criterio de rechazo antes de correrlo. Si no la hay, el resultado es final:
+  **no hay alta frecuencia viable con barras de 1 min y costos de participante tomador**, y
+  cualquier HF de verdad requeriría datos de tick (vista previa de costo Databento, sin
+  comprar), colocación y una ruta de ejecución que Hermes no tiene.
+- **Lo que NO se hace:** mirar 2023 →; comprar datos; ajustar umbrales después de ver la tabla.
+
+### Resultado Fase 1c (corrido 2026-10-26, `output/exploracion_hf`, 72 pruebas, 896 días por contrato)
+
+- **Candidatas: 0.** Ninguna celda cumple |t| ≥ 3,5 **y** neto ≥ +1 tick.
+- **Lo más significativo (y por qué no sirve):** MNQ continuación incondicional a 1 min
+  +0,52 ticks brutos (t 9,9; n 338.362) → neto **−2,96** ticks; MNQ con barra ≥ 2σ a 1 min +1,77
+  ticks (t 6,4) → neto −1,72; MNQ primeros 30 min a 1 min +1,59 (t 5,7) → neto −1,89. En MES la
+  señal a 1 min es nula (+0,005 ticks) y a 2–5 min hay reversión pequeña (−0,08 a −0,15 ticks,
+  t −4 a −5) que tampoco cubre el costo. La predictibilidad existe y es estadísticamente clara,
+  pero es **7 veces menor que el costo** de un participante tomador.
+- **Lo mejor neto (y por qué no sirve):** MNQ primeros 30 min a 5 min: +3,77 brutos, neto **+0,29**
+  ticks, t 2,6 (n 5.371): ni significativo ni ≥ 1 tick. Es además la misma familia que H2/H5
+  (apertura), ya cribada.
+- **Descriptivo:** |retorno 1 min| mediana 3 ticks (MES) / 12 ticks (MNQ); p90 11 / 44. Costo RT
+  futuro 1,99 / 3,48 ticks; spread del proxy CFD de la cuenta actual 1,2 / 3,6 ticks (solo el
+  spread, sin comisión). Tasa de acierto mínima con objetivo/stop simétrico: MES k=4 ticks 75 %,
+  k=8 62 %, k=16 56 %; MNQ k=8 72 %, k=16 61 %. Ninguna celda del scan se acerca a eso.
+- **Lead-lag a 1 min (Fase 1b, ítem 6, ya archivado):** MES→MNQ k=+1 ρ 0,021 (t 12,6); operable:
+  MNQ en la dirección del retorno previo de MES +0,42 ticks brutos vs. 3,48 de costo. Mismo patrón.
+- **Datos de tick (vista previa Databento, gratis, nada comprado):** MES trades 2022: US$139,76
+  (5,4 GB); MES trades 2019-05→2022-12: US$313,02 (12 GB); MNQ trades 2022: US$244,21; tbbo MES
+  2022: US$232,94; mbp-1 MES 2022: US$293,02 (175 GB); mbp-1 MES 2019→2022: US$678,13 (405 GB).
+- **Veredicto: final.** No hay alta frecuencia viable con barras de 1 min y costos de tomador, ni
+  en futuros micro ni, peor, en los CFD de la demo (spread ≥ costo del futuro). La microestructura
+  que un HFT captura (0,5 ticks por barra en MNQ) solo es rentable con rebates de maker, cola de
+  prioridad y latencia de microsegundos: nada de eso existe en la ruta Databento-1m → Hermes → MT5
+  (un ciclo por minuto, mercado contra spread). **Hermes NO recomienda comprar datos de tick** para
+  perseguirlo: el costo (US$140–680) compraría una medición más fina del mismo hueco de 3 ticks,
+  no una forma de cerrarlo.
+- **Variantes acumuladas del proyecto:** 5.488 (H1–H6) + 199 (Fase 1b) + 50 (H11) + 100 (H13–H14) + 72 (Fase 1c).

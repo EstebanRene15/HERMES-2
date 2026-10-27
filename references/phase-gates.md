@@ -75,6 +75,10 @@ Pendientes: decisión de Esteban sobre el conteo de multiplicidad (sigue sin cam
 nada: ningún p sin corregir baja de 0.4); ES/NQ (US$41.07) solo si aparece una
 hipótesis diaria o de baja frecuencia que de verdad necesite 2010→, no por H8.
 
+**Fase 1c (2026-10-26): alta frecuencia, cerrada.** 72 pruebas pre-registradas a 1–5 min sobre
+2019–2022: 0 candidatas; la predictibilidad existe (MNQ 1 min t ≈ 10) pero vale 0,5 ticks contra
+3,5 de costo. Memo en `references/alta_frecuencia.md`. No se compran datos de tick.
+
 **Qué sigue (propuesta, sin correr).** El catálogo intradía con base económica y
 n ≥ 200 en micros está agotado: tres familias de momentum/ruptura, dos de reversión,
 eventos y microestructura, todas ≤ 0 o sub-tick. Antes de otra hipótesis conviene

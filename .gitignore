@@ -16,6 +16,7 @@ output/*
 !output/calibracion/
 !output/fase1_micro/
 !output/exploracion/
+!output/exploracion_hf/
 !output/graficos/
 !output/ronda3_piloto/
 !output/graficos_ronda3/

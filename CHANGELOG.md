@@ -1,5 +1,18 @@
 # CHANGELOG — Hermes
 
+## v1.5.1 — 2026-10-26
+
+### Fase 1c — ¿alta frecuencia? (pre-registrada y corrida; 0 candidatas; veredicto final)
+- Pedido de Esteban: "el research para hacerlo de alta frecuencia". Pre-registro en
+  `state/edge-log.md` ANTES de correr; `hermes explorar --hf` (`hermes/exploracion_hf.py`): 72
+  pruebas de continuación/reversión operable a 1–5 min condicionada (tamaño de barra, volumen,
+  hora, régimen) sobre el tramo de exploración 2019–2022, netas de costos; bloque descriptivo
+  (|retorno| a 1 min, costo futuro vs. spread CFD, tasa de acierto mínima).
+- Resultado (`output/exploracion_hf`): ninguna celda ≥ +1 tick neto con |t| ≥ 3,5. La señal más
+  fuerte (MNQ 1 min, t 9,9) vale 0,52 ticks contra 3,48 de costo. Vista previa Databento de datos
+  de tick (gratis): US$140–680 según schema y tramo; **no se recomienda comprar**.
+- Memo: `references/alta_frecuencia.md`. Lecciones 36–38. Suite 179 → 181 pruebas.
+
 ## v1.5.0 — 2026-10-26
 
 ### Gestión de cuenta de 100k, cartera automática, orbe (`state/rules-changed.md`, tercera entrada)

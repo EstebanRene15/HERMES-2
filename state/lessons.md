@@ -160,3 +160,18 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
     → vigilante → orden. Si el vigilante solo comentara después, sería un diario, no una
     supervisión. `pausar` bloquea la entrada de esa barra; `detener` (atraso > 30 min o spread
     5× el máximo) la de todas hasta que el contexto cambie.
+
+## 2026-10-26 — Lecciones de la Fase 1c (alta frecuencia)
+
+36. **Significativo no es operable.** La continuación a 1 min en MNQ tiene t ≈ 10 (n 338 mil) y
+    vale 0,5 ticks; el costo de ida y vuelta es 3,5. Un efecto puede ser real, enorme en t y
+    económicamente nulo para quien paga spread y comisión. La columna que manda es el neto en
+    ticks, no la t.
+37. **El costo relativo crece al acortar el horizonte.** A 1 min el |retorno| mediano de MES es
+    3 ticks y el costo 2: hay que acertar el 75 % con objetivo de 4 ticks. A 60 min el mismo costo
+    es el 5 % del movimiento. Acortar horizonte no "da más oportunidades": da más veces el mismo
+    peaje. La alta frecuencia es un negocio de costo cero (maker, rebates, prioridad), no de señal.
+38. **Antes de comprar datos más finos, preguntar qué hueco cierran.** Los datos de tick (US$140–680)
+    medirían con más precisión el mismo hueco de 3 ticks; no lo cierran. Solo se compran si una
+    hipótesis los necesita para existir (p. ej. desequilibrio de libro), y esa hipótesis además
+    requeriría una ruta de ejecución que Hermes no tiene.

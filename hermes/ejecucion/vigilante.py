@@ -70,6 +70,7 @@ class Vigilante:
         self.val = validacion
         self.modo = modo
         self.max_bars = max_bars
+        self.max_spread_ticks: float | None = None     # tope por contrato; None → el general de los límites
         self.eventos = cargar_eventos() if eventos is None else eventos
 
     # ------------------------------------------------------------ piezas --
@@ -123,8 +124,9 @@ class Vigilante:
         if tick is None:
             return 0.0
         st = tick.spread / self.contrato.tick_size
-        if st > self.lim.max_spread_ticks:
-            obs.append(Observacion("alerta", "spread", f"spread {st:.1f} ticks > máx {self.lim.max_spread_ticks:.1f}: no se entra"))
+        tope = self.lim.max_spread_ticks if self.max_spread_ticks is None else self.max_spread_ticks
+        if st > tope:
+            obs.append(Observacion("alerta", "spread", f"spread {st:.1f} ticks > máx {tope:.1f}: no se entra"))
         else:
             obs.append(Observacion("info", "spread", f"spread {st:.1f} ticks"))
         return st
@@ -223,7 +225,7 @@ class Vigilante:
         self._puerta(obs)
 
         alertas = [o for o in obs if o.nivel == "alerta"]
-        if atraso > 30 or st > 5 * self.lim.max_spread_ticks:
+        if atraso > 30 or st > 5 * (self.lim.max_spread_ticks if self.max_spread_ticks is None else self.max_spread_ticks):
             accion = "detener"
         elif alertas:
             accion = "pausar"

@@ -62,6 +62,7 @@ class ConfigAgente:
     barras_historia: int = 12000
     max_bars: int = 60
     rth: tuple[str, str] = ("09:30", "15:59")
+    max_spread_ticks: float | None = None     # tope de spread para este contrato ([agente.spread_max_ticks])
 
 
 @dataclass
@@ -207,7 +208,7 @@ class Agente:
                        posiciones_cuenta=len(q.posiciones), spread_ticks=tick.spread / self.ca.contrato.tick_size,
                        volumen_pedido=vol, barras_sin_datos=atraso, puerta_aprobada=self.val.aprobada,
                        hay_senal=senal is not None, operable=(self.spec.operable if self.spec else True),
-                       algo_trading=info.algo_trading)
+                       algo_trading=info.algo_trading, max_spread_ticks=self.ca.max_spread_ticks)
         decision = self.guardia.evaluar(ctx)
 
         if decision.cerrar and posiciones:
@@ -294,8 +295,20 @@ class Cartera:
 
     def ciclo(self) -> list[dict]:
         hora = self.reloj()
-        info = self.broker.cuenta()
-        q = Cuadro(info, self.broker.posiciones(None), self.broker.cerrados_hoy(None))
+        try:
+            info = self.broker.cuenta()
+            q = Cuadro(info, self.broker.posiciones(None), self.broker.cerrados_hoy(None))
+        except Exception as e:  # noqa: BLE001 — sin cuenta no hay ciclo; se reintenta (y reconecta) en el siguiente
+            self.ultimo_error = f"cuenta: {type(e).__name__}: {e}"
+            log.exception("no se pudo leer la cuenta del broker; reintento en el próximo ciclo")
+            self.journal.evento(hora, "error", celda="cartera", error=self.ultimo_error)
+            self.ciclos += 1
+            try:
+                self.broker.desconectar()
+                self.broker.conectar()
+            except Exception as e2:  # noqa: BLE001
+                log.warning(f"reconexión fallida: {type(e2).__name__}: {e2}")
+            return []
         salidas = []
         for ag in self.agentes:
             try:
@@ -364,7 +377,13 @@ class Cartera:
         n = 0
         try:
             while max_ciclos is None or n < max_ciclos:
-                self.ciclo()
+                try:
+                    self.ciclo()
+                except KeyboardInterrupt:
+                    raise
+                except Exception as e:  # noqa: BLE001 — el bucle en vivo no se cae por un ciclo roto
+                    self.ultimo_error = f"ciclo: {type(e).__name__}: {e}"
+                    log.exception("error no previsto en el ciclo; sigo en el próximo")
                 n += 1
                 if max_ciclos is not None and n >= max_ciclos:
                     break
@@ -412,6 +431,9 @@ def construir(c: Config, broker: Broker, estrategia: str, contrato: str, modo: s
                       simbolo_broker=str(ag_cfg["simbolos"].get(contrato, contrato)), modo=modo, clasif=clasif,
                       params=params, firma=firma,
                       barras_historia=int(barras_historia or ag_cfg["barras_historia"]), max_bars=max_bars,
-                      rth=(c.hermes["rth_inicio"], c.hermes["rth_fin"]))
+                      rth=(c.hermes["rth_inicio"], c.hermes["rth_fin"]),
+                      max_spread_ticks=(float(ag_cfg["spread_max_ticks"][contrato])
+                                        if contrato in ag_cfg.get("spread_max_ticks", {}) else None))
     vig = Vigilante(specs[contrato], lim, val, modo, max_bars=max_bars)
+    vig.max_spread_ticks = ca.max_spread_ticks
     return Agente(broker, c, ca, guardia or Guardia(lim), vig, journal or Journal(journal_raiz), val, reloj=reloj)

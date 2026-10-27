@@ -296,14 +296,27 @@ class BrokerMT5:
     terminal). No bloquea por tipo de cuenta: la decisión es de Esteban.
     """
 
-    def __init__(self, tz_broker: str = "Etc/UTC", magic: int = 20261026, desviacion_ticks: int = 20, mt5=None):
-        self.tz_broker = tz_broker
+    def __init__(self, tz_broker: str = "auto", magic: int = 20261026, desviacion_ticks: int = 20, mt5=None):
+        self.tz_broker = tz_broker          # "auto": se mide contra el reloj del servidor al primer tick
         self.magic = magic
         self.desviacion_ticks = desviacion_ticks
         self._mt5 = mt5           # inyectable en pruebas
         self._conectado = False
         self._esperados: dict[int, float] = {}
         self._specs: dict[str, Especificacion] = {}
+
+    def _resolver_tz(self, simbolo: str) -> None:
+        """tz_broker = "auto": desfase entre la hora del último tick (servidor) y UTC, redondeado a la hora."""
+        if self.tz_broker != "auto":
+            return
+        t = self.mt5.symbol_info_tick(simbolo)
+        if t is None or not t.time:
+            raise BrokerError(f"no puedo medir la zona horaria del servidor: sin tick para {simbolo}")
+        ahora = pd.Timestamp.now(tz="UTC").timestamp()
+        horas = int(round((int(t.time) - ahora) / 3600.0))
+        # Etc/GMT-3 significa UTC+3 (convención POSIX invertida)
+        self.tz_broker = "Etc/UTC" if horas == 0 else f"Etc/GMT{-horas:+d}"
+        log.info(f"zona horaria del servidor medida: UTC{horas:+d} → tz_broker {self.tz_broker}")
 
     @property
     def mt5(self):
@@ -357,6 +370,7 @@ class BrokerMT5:
             raise BrokerError(f"símbolo {simbolo} no existe en este broker: {m.last_error()}")
         if not si.visible:
             m.symbol_select(simbolo, True)
+        self._resolver_tz(simbolo)
         tick = float(si.trade_tick_size) or float(si.point)
         valor_punto = (float(si.trade_tick_value) / tick) if tick else 0.0
         operable = int(si.trade_mode) == int(getattr(m, "SYMBOL_TRADE_MODE_FULL", 4))
@@ -372,6 +386,7 @@ class BrokerMT5:
         return pd.to_datetime(segundos, unit="s").tz_localize(self.tz_broker).tz_convert(ET)
 
     def tick(self, simbolo: str) -> Tick:
+        self._resolver_tz(simbolo)
         t = self.mt5.symbol_info_tick(simbolo)
         if t is None:
             raise BrokerError(f"sin tick para {simbolo}: {self.mt5.last_error()}")
@@ -381,6 +396,7 @@ class BrokerMT5:
         m = self.mt5
         if not m.symbol_select(simbolo, True):
             raise BrokerError(f"símbolo {simbolo} no disponible en Market Watch: {m.last_error()}")
+        self._resolver_tz(simbolo)
         r = m.copy_rates_from_pos(simbolo, m.TIMEFRAME_M1, 0, n + 1)
         if r is None or len(r) == 0:
             raise BrokerError(f"sin barras para {simbolo}: {m.last_error()}")

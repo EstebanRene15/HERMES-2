@@ -1,5 +1,16 @@
 # CHANGELOG — Hermes
 
+## v1.6.0 — 2026-10-26
+
+### Cuenta BlackBullMarkets-Demo 10.000 USD: arranque del agente (`state/rules-changed.md`, cuarta entrada)
+- Límites escalados a 10k (25 / 100 / 500 USD), símbolos `US500.f` / `USTEC.f` (CFD sobre el futuro,
+  operables), `tz_broker = "auto"` (desfase del servidor medido al primer tick), tope de spread por
+  contrato (`[agente.spread_max_ticks]`), slippage máximo 4 ticks para CFD (se mide y reporta siempre).
+- Cartera robusta para correr sin supervisión: un ciclo roto o una desconexión no tumban el proceso
+  (reintento y reconexión al minuto siguiente). El orbe reconoce un agente externo por `estado.json`.
+- Primer arranque real: `hermes ejecutar --broker mt5 --modo tuberia` + `hermes orbe` como procesos
+  independientes. Algo Trading del terminal: pendiente de Esteban.
+
 ## v1.5.1 — 2026-10-26
 
 ### Fase 1c — ¿alta frecuencia? (pre-registrada y corrida; 0 candidatas; veredicto final)

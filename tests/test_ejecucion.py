@@ -101,10 +101,18 @@ def test_guardia_bloqueos(tmp_path, kw, frag):
     assert d.accion == "bloquear" and any(frag in m for m in d.motivos), d.motivos
 
 
-def test_limites_desde_config_100k():
+def test_limites_desde_config_10k():
     lim = Limites.desde_config(cfg().agente)
-    assert lim.riesgo_por_operacion_usd == 250 and lim.max_perdida_diaria_usd == 1000 and lim.piso_cuenta == 95_000
+    assert lim.riesgo_por_operacion_usd == 25 and lim.max_perdida_diaria_usd == 100 and lim.piso_cuenta == 9_500
     assert lim.kill_switch.name == "KILL_SWITCH" and lim.pausa.name == "PAUSA" and lim.max_posiciones_cuenta == 2
+    assert cfg().agente["spread_max_ticks"]["MNQ"] == 16.0 and cfg().agente["tz_broker"] == "auto"
+
+
+def test_guardia_tope_de_spread_por_contrato(tmp_path):
+    g = Guardia(_lim(tmp_path, max_spread_ticks=4.0))
+    assert g.evaluar(_ctx(spread_ticks=10.0)).accion == "bloquear"
+    assert g.evaluar(_ctx(spread_ticks=10.0, max_spread_ticks=16.0)).permitido
+    assert g.evaluar(_ctx(spread_ticks=20.0, max_spread_ticks=16.0)).accion == "bloquear"
 
 
 # ------------------------------------------------------- especificación --
@@ -467,5 +475,33 @@ def test_cli_ejecutar_simulado_y_ranking(tmp_path):
 def test_config_agente_sin_solo_demo_modo_default_observar_y_orbe_apagado():
     d = cfg().agente
     assert "solo_demo" not in d and d["modo_default"] == "observar" and d["broker"] == "mt5"
-    assert d["cartera"]["estrategias"] == "auto" and d["simbolos"]["MNQ"] == "USTEC"
+    assert d["cartera"]["estrategias"] == "auto" and d["simbolos"]["MNQ"] == "USTEC.f" and d["simbolos"]["MES"] == "US500.f"
     assert cfg().raw["orbe"]["claude"] is False
+
+
+def test_mt5_tz_auto_mide_el_desfase_del_servidor():
+    class _Falso(_MT5Falso):
+        def symbol_info_tick(self, s):
+            import time as _t
+            return SimpleNamespace(bid=100.0, ask=100.25, time=int(_t.time()) + 3 * 3600)   # servidor UTC+3
+
+    br = BrokerMT5(mt5=_Falso(trade_mode=0))
+    assert br.tz_broker == "auto"
+    sp = br.especificacion("US500.f")
+    assert sp.operable and br.tz_broker == "Etc/GMT-3"
+    t = br.tick("US500.f")
+    assert (t.hora - pd.Timestamp.now(tz=ET)).total_seconds() < 90       # el tick convertido a ET es "ahora"
+
+
+def test_cartera_sobrevive_a_un_broker_caido(tmp_path):
+    ag, br, cart = _agente(tmp_path, "observar")
+    br.avanzar()
+    cart.ciclo()
+    assert cart.ultimo_error is None
+    original = br.cuenta
+    br.cuenta = lambda: (_ for _ in ()).throw(RuntimeError("conexión perdida"))
+    br.avanzar()
+    assert cart.ciclo() == [] and "conexión perdida" in cart.ultimo_error
+    br.cuenta = original
+    br.avanzar()
+    assert len(cart.ciclo()) == 1 and cart.ultimo_error is None

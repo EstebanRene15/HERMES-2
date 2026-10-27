@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.5.1"
+version = "1.6.0"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -22,41 +22,47 @@ trade_through = true     # el objetivo solo se llena si el precio lo atraviesa
 # Esteban (rules-changed 2026-10-26, segunda entrada); Hermes registra el tipo de cuenta
 # en log y journal. Cambiar [agente.limites] es un cambio de reglas (regla 7).
 #
-# Cuenta de referencia (2026-10-26): MetaQuotes-Demo, 100.000 USD. Límites como fracción
-# de ese balance: riesgo/operación 0,25 %, pérdida diaria 1 %, pérdida total 5 %
-# (rules-changed 2026-10-26, tercera entrada).
+# Cuenta de referencia (2026-10-26, cuarta entrada): BlackBullMarkets-Demo 937447, 10.000 USD.
+# Límites como fracción de ese balance: riesgo/operación 0,25 %, pérdida diaria 1 %,
+# pérdida total 5 %.
 [agente]
 broker = "mt5"
-tz_broker = "Etc/GMT-2"     # servidor MetaQuotes-Demo medido UTC+2 el 2026-10-26 (el vigilante avisa si se desfasa)
+tz_broker = "auto"          # se mide contra el reloj del servidor al primer tick (BlackBull: UTC+3 el 2026-10-26)
 magic = 20261026            # identificador de las órdenes de Hermes en MT5
 desviacion_ticks = 20       # tolerancia de precio al enviar a mercado (en puntos mínimos del símbolo)
 barras_historia = 12000     # ≈ 30 sesiones RTH: los indicadores con percentil expansivo necesitan ≥ 20
 intervalo_s = 60            # un ciclo por barra de 1 minuto
 modo_default = "observar"   # observar | senal | tuberia
-balance_referencia = 100000.0
+balance_referencia = 10000.0
 estado = "output/agente/estado.json"   # lo lee el orbe
 
 [agente.limites]
-riesgo_por_operacion_usd = 250.0   # 0,25 % de 100k: manda el sizing (volumen = riesgo / (stop × valor del punto))
-max_perdida_diaria_usd = 1000.0    # 1 %: al tocarla se cierra todo y no se abre más ese día
-max_perdida_total_usd = 5000.0     # 5 % desde balance_referencia: piso de la cuenta, bloquea hasta decisión de Esteban
-max_volumen = 50.0                 # lotes/contratos por orden (tope duro, además del sizing; 50 lotes de US500 ≈ 10 MES)
+riesgo_por_operacion_usd = 25.0    # 0,25 % de 10k: manda el sizing (volumen = riesgo / (stop × valor del punto))
+max_perdida_diaria_usd = 100.0     # 1 %: al tocarla se cierra todo y no se abre más ese día
+max_perdida_total_usd = 500.0      # 5 % desde balance_referencia: piso de la cuenta 9.500, bloquea hasta decisión de Esteban
+max_volumen = 10.0                 # lotes por orden (tope duro, además del sizing; máximo del broker en US500.f/USTEC.f)
 max_operaciones_dia = 4
 max_posiciones_cuenta = 2          # posiciones abiertas simultáneas en toda la cuenta (una por símbolo)
-max_spread_ticks = 4.0             # en ticks del contrato Hermes (MES/MNQ 0,25): US500 CFD ≈ 1,2; USTEC ≈ 3,6
+max_spread_ticks = 4.0             # general, en ticks del contrato Hermes (0,25 pts); por contrato en [agente.spread_max_ticks]
 ventana = ["09:30", "15:30"]       # ET: no se abren posiciones fuera de la ventana
 cierre_forzado = "15:55"           # ET: se cierra todo lo abierto (nunca overnight)
 kill_switch = "state/KILL_SWITCH"  # existe → cerrar todo y bloquear
 pausa = "state/PAUSA"              # existe → no abrir nuevas (lo abierto sigue con su stop/objetivo)
 max_barras_sin_datos = 2           # atraso tolerado entre la última barra cerrada y el reloj
-max_slippage_real_ticks = 1.0      # por encima del escenario de estrés el vigilante pausa
+max_slippage_real_ticks = 4.0      # CFD: el spread (~1 pt) ya supera el modelo de 1 tick; se mide y se reporta, pausa solo por encima de 1 pt
+
+[agente.spread_max_ticks]
+# Tope de spread por contrato, en ticks del contrato Hermes (0,25 pts). US500.f ≈ 4 ticks (1 pt) fuera
+# de RTH; USTEC.f ≈ 13 ticks (3,3 pts) fuera de RTH. Dentro de RTH se espera menos; la guardia no entra si se supera.
+MES = 6.0
+MNQ = 16.0
 
 [agente.simbolos]
-# Nombre del contrato en el broker. MetaQuotes-Demo NO tiene micro futuros CME: los índices CFD
-# US500 / USTEC son el sustituto más cercano (otro instrumento: costos y microestructura distintos;
-# la evidencia de Fase 1 NO transfiere tal cual). Verificar en Market Watch que el símbolo sea operable.
-MES = "US500"
-MNQ = "USTEC"
+# BlackBullMarkets-Demo (sonda 2026-10-26): US500.f 'SPX500 Index (Futures)' 50 USD/pt/lote, vol 0,01..10
+# paso 0,01 (0,1 lote = 5 USD/pt = un MES); USTEC.f 'NAS100 Index (Futures)' 20 USD/pt/lote (0,1 lote =
+# 2 USD/pt = un MNQ). Son CFD sobre el futuro: otro instrumento; la evidencia de Fase 1 no transfiere tal cual.
+MES = "US500.f"
+MNQ = "USTEC.f"
 
 [orbe]
 # Orbe flotante (hermes orbe). Lee [agente].estado; escribe state/PAUSA y state/KILL_SWITCH.

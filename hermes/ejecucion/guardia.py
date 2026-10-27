@@ -99,6 +99,7 @@ class Contexto:
     hay_senal: bool = False
     operable: bool = True
     algo_trading: bool = True
+    max_spread_ticks: float | None = None   # tope por contrato ([agente.spread_max_ticks]); None → el general
 
 
 @dataclass
@@ -169,8 +170,9 @@ class Guardia:
             motivos.append("ya hay una posición en este símbolo (una a la vez)")
         if c.posiciones_cuenta >= L.max_posiciones_cuenta:
             motivos.append(f"tope de posiciones en la cuenta ({c.posiciones_cuenta}/{L.max_posiciones_cuenta})")
-        if c.spread_ticks > L.max_spread_ticks:
-            motivos.append(f"spread {c.spread_ticks:.1f} ticks > máx {L.max_spread_ticks:.1f}")
+        tope_spread = L.max_spread_ticks if c.max_spread_ticks is None else c.max_spread_ticks
+        if c.spread_ticks > tope_spread:
+            motivos.append(f"spread {c.spread_ticks:.1f} ticks > máx {tope_spread:.1f}")
         if c.hay_senal and c.volumen_pedido <= 0:
             motivos.append("volumen 0: el riesgo por operación no alcanza para el volumen mínimo del símbolo")
         if c.volumen_pedido > L.max_volumen:

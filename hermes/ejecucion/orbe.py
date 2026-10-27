@@ -237,12 +237,24 @@ class Acciones:
         self.kill_switch.write_text(f"kill desde el orbe {time.strftime('%Y-%m-%d %H:%M:%S')}\n", encoding="utf-8")
         return "KILL SWITCH activado: en el próximo ciclo la guardia cierra todas las posiciones de Hermes y no abre más. `reanudar` lo quita."
 
+    estado_path: Path | None = None
+
+    def agente_externo_vivo(self, viejo_s: float = 180.0) -> bool:
+        """Un agente lanzado fuera del orbe se reconoce por un estado.json fresco."""
+        if self.estado_path is None:
+            return False
+        e = leer_estado(self.estado_path)
+        return bool(e) and (time.time() - float(e.get("escrito_epoch", 0)) <= viejo_s)
+
     def corriendo(self) -> bool:
-        return self.proceso is not None and self.proceso.poll() is None
+        return (self.proceso is not None and self.proceso.poll() is None) or self.agente_externo_vivo()
 
     def iniciar(self, modo: str | None = None) -> str:
-        if self.corriendo():
+        if self.proceso is not None and self.proceso.poll() is None:
             return f"El agente ya está corriendo (pid {self.proceso.pid})."
+        if self.agente_externo_vivo():
+            e = leer_estado(self.estado_path) or {}
+            return f"Ya hay un agente escribiendo estado (pid {e.get('pid')}, modo {e.get('modo')}). No lanzo otro: `kill` o cierra ese proceso primero."
         modo = modo or self.modo_default
         cmd = [sys.executable, "-X", "utf8", "-m", "hermes.cli", "ejecutar", "--broker", "mt5", "--modo", modo]
         if self.cartera:
@@ -277,7 +289,7 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
     lim = ag_cfg["limites"]
     ks, pa = Path(lim["kill_switch"]), Path(lim.get("pausa", "state/PAUSA"))
     acciones = Acciones(RAIZ, ks if ks.is_absolute() else RAIZ / ks, pa if pa.is_absolute() else RAIZ / pa,
-                        modo or str(ag_cfg.get("modo_default", "observar")), cartera)
+                        modo or str(ag_cfg.get("modo_default", "observar")), cartera, estado_path=estado_path)
     usar_claude = bool(o_cfg.get("claude", False)) and bool(os.environ.get("ANTHROPIC_API_KEY"))
     modelo = str(o_cfg.get("modelo", "claude-opus-5-5"))
     refresco = int(float(o_cfg.get("refresco_s", 2)) * 1000)

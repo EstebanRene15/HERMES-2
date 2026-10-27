@@ -316,3 +316,31 @@ Formato:
   [100.000]… que Hermes como agente sea capaz de gestionar la cuenta como un trader profesional").
   Los porcentajes (0,25 % / 1 % / 5 %) son convención de gestión de riesgo, no evidencia de edge.
 - **Aprobado por:** Esteban Aldana, en chat, 2026-10-26.
+
+## 2026-10-26 (cuarta entrada) — Cuenta BlackBullMarkets-Demo de 10.000 USD: límites, símbolos, spread y arranque
+- **Antes:** límites para 100.000 USD (MetaQuotes-Demo), símbolos US500/USTEC no operables,
+  `tz_broker` fijo, tope de spread único, slippage máximo 1 tick, el agente no había corrido.
+- **Después (`[agente]`, hermes.toml):** `balance_referencia = 10.000`; riesgo/operación **25 USD
+  (0,25 %)**, pérdida diaria **100 USD (1 %)**, pérdida total **500 USD (5 %)** → piso 9.500; máx 4
+  operaciones/día, 2 posiciones, 10 lotes (tope del broker). Símbolos: MES → `US500.f` (CFD sobre el
+  futuro SPX500: 50 USD/pt/lote, 0,1 lote = un MES), MNQ → `USTEC.f` (20 USD/pt/lote, 0,1 lote = un
+  MNQ), ambos operables (`trade_mode = 4`). `tz_broker = "auto"`: el adaptador mide el desfase del
+  servidor contra UTC al primer tick (BlackBull: UTC+3 el 2026-10-26; cambia con el horario de
+  verano de EE. UU. y la medición lo sigue). Tope de spread por contrato (`[agente.spread_max_ticks]`):
+  MES 6 ticks (1,5 pts), MNQ 16 ticks (4 pts); medidos fuera de RTH: US500.f 1,0 pt, USTEC.f 3,3 pts.
+  `max_slippage_real_ticks` 1 → **4 ticks (1 pt)**: en CFD el spread solo ya supera el modelo de
+  estrés del motor (1 tick); el slippage real se sigue midiendo y reportando en cada trade, y el
+  vigilante pausa solo si supera 1 pt. **Esto significa que los costos reales de esta cuenta son
+  mayores que los que la Fase 1 modeló: nada de lo que haga la demo es comparable con el backtest
+  sin corregir por ese costo.**
+- **Arranque:** Esteban: "ya puedes vincularte a la cuenta de MT5, es una demo de 10.000, empieza a
+  correrlo ya". Se lanza `hermes ejecutar --broker mt5 --modo tuberia` (cartera `auto`: MNQ →
+  vwap_pullback, candidata de tubería, NO PASA) como proceso independiente, más `hermes orbe`.
+  Pendiente de Esteban: el botón **Algo Trading** del terminal estaba apagado en la sonda; sin él
+  la guardia bloquea todas las órdenes y lo muestra en el estado.
+- **Robustez:** la cartera no se cae por un ciclo roto ni por perder la conexión (reintenta y
+  reconecta en el siguiente minuto); el orbe reconoce un agente lanzado fuera de él por el
+  `estado.json` fresco y no lanza un segundo.
+- **Evidencia:** decisión de diseño de Esteban; los porcentajes son los de la tercera entrada,
+  escalados. Nada de esto es evidencia de edge (regla 9).
+- **Aprobado por:** Esteban Aldana, en chat, 2026-10-26.

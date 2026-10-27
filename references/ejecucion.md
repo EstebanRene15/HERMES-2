@@ -5,28 +5,24 @@ Desde v1.4 Hermes ejecuta órdenes vía MetaTrader 5; desde v1.5 gestiona la cue
 usa (demo o real) y cuándo lo decide Esteban (rules-changed 2026-10-26). Hermes imprime y registra
 `CUENTA DEMO` o `CUENTA REAL` al conectar; no bloquea ninguna de las dos.
 
-## Estado de la cuenta actual (sonda 2026-10-26)
+## Estado de la cuenta actual (sonda 2026-10-26, segunda cuenta)
 
 | Dato | Valor |
 |---|---|
-| Servidor / cuenta | MetaQuotes-Demo · 10013316188 · 100.000 USD · DEMO |
-| Hora del servidor | UTC+2 (`tz_broker = "Etc/GMT-2"`); el vigilante avisa si se desfasa |
-| Micro futuros CME | **no existen** en este servidor |
-| Sustitutos | MES → `US500`, MNQ → `USTEC` (índices CFD, 1 USD/pt/lote, paso 0,1 lote, spread 0,3 / 0,9 pts) |
-| Operabilidad | `US500`, `USTEC`, `US500M`, `USTECH100M`: `trade_mode = 0` → **no operables en esta demo** |
-| Algo Trading | **apagado** en el terminal: toda orden sería rechazada |
+| Servidor / cuenta | BlackBullMarkets-Demo · 937447 · 10.000 USD · DEMO |
+| Hora del servidor | UTC+3 medido; `tz_broker = "auto"` lo recalcula en cada arranque |
+| Micro futuros CME | no existen; sustitutos CFD sobre el futuro |
+| MES → `US500.f` | 'SPX500 Index (Futures)': 50 USD/pt/lote, vol 0,01..10 paso 0,01 → 0,1 lote = un MES; spread ≈ 1,0 pt fuera de RTH |
+| MNQ → `USTEC.f` | 'NAS100 Index (Futures)': 20 USD/pt/lote → 0,1 lote = un MNQ; spread ≈ 3,3 pts fuera de RTH |
+| Operabilidad | ambos `trade_mode = 4` (operables) |
+| Algo Trading | **apagado** en la sonda: la guardia bloquea órdenes hasta que Esteban lo active (botón de la barra superior de MT5) |
 
-Con eso, hoy el agente puede **observar** (datos, régimen, señales, pensamientos) pero la guardia
-bloquea cualquier orden por "símbolo no operable" y "Algo Trading desactivado". Para operar hace falta:
+Los CFD son otro instrumento: el spread (1 pt en US500.f) ya supera el costo completo que la Fase 1
+modeló para MES (0,5 pt). Lo que mida esta cuenta es tubería, no edge, y sus costos no son los del
+backtest. La primera cuenta probada (MetaQuotes-Demo, 100.000 USD) tenía los índices deshabilitados.
 
-1. Activar el botón **Algo Trading** en el terminal MT5 (barra superior) y, en Herramientas → Opciones →
-   Asesores Expertos, permitir el trading algorítmico.
-2. Una cuenta demo en un broker que permita operar esos índices CFD (la mayoría de brokers de CFD lo
-   permiten en demo) **o**, mejor para la investigación de Hermes, un broker de futuros con MT5 (p. ej.
-   AMP Futures) donde MES y MNQ existan de verdad. Ajustar `[agente.simbolos]` y `tz_broker`.
-
-Los CFD son otro instrumento: nada de la evidencia de Fase 1 (hecha sobre MES/MNQ reales) transfiere
-tal cual. Lo que mida la cuenta en CFD es tubería, no edge.
+Límites para 10.000 USD: riesgo 25 USD/operación (0,25 %), pérdida diaria 100 (1 %), piso de cuenta
+9.500 (−5 %), 4 operaciones/día, 2 posiciones, tope de spread por contrato MES 6 ticks / MNQ 16 ticks.
 
 ## Qué hace `hermes ejecutar`
 
@@ -46,17 +42,17 @@ Un ciclo por barra de 1 minuto y por celda (estrategia × contrato):
 Misma lógica que el motor: decisión al cierre de la barra i, fill en la i+1, una posición por símbolo,
 salida por stop, objetivo o `max_bars`, nunca overnight (cierre forzado 15:55 ET).
 
-## Límites de la cuenta (`[agente.limites]`, 100.000 USD de referencia)
+## Límites de la cuenta (`[agente.limites]`, 10.000 USD de referencia)
 
 | Límite | Valor | Qué hace |
 |---|---|---|
-| Riesgo por operación | 250 USD (0,25 %) | manda el volumen: 250 / (puntos de stop × USD por punto por lote) |
-| Pérdida diaria | 1.000 USD (1 %) | cierra todo y no abre más ese día |
-| Pérdida total | 5.000 USD (5 %) → piso 95.000 | cierra todo y se detiene hasta decisión de Esteban |
+| Riesgo por operación | 25 USD (0,25 %) | manda el volumen: 25 / (puntos de stop × USD por punto por lote) |
+| Pérdida diaria | 100 USD (1 %) | cierra todo y no abre más ese día |
+| Pérdida total | 500 USD (5 %) → piso 9.500 | cierra todo y se detiene hasta decisión de Esteban |
 | Operaciones/día | 4 | en toda la cuenta |
 | Posiciones simultáneas | 2 (una por símbolo) | |
-| Volumen por orden | ≤ 50 lotes | tope duro además del sizing |
-| Spread | ≤ 4 ticks de MES/MNQ (1 pt) | |
+| Volumen por orden | ≤ 10 lotes | tope duro además del sizing (máximo del broker) |
+| Spread | MES ≤ 6 ticks, MNQ ≤ 16 ticks (`[agente.spread_max_ticks]`) | |
 | Ventana / cierre | 09:30–15:30 ET / 15:55 ET | |
 
 Cambiarlos es un cambio de reglas: entrada fechada en `state/rules-changed.md`.

@@ -43,8 +43,9 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
     celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control
     y chat), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
     `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
-  - Cuenta actual (2026-10-26): MetaQuotes-Demo 100.000 USD. Sin micros CME: MES→US500, MNQ→USTEC (CFD,
-    otro instrumento). Esos símbolos NO eran operables en esa demo y el Algo Trading estaba apagado.
+  - Cuenta actual (2026-10-26): BlackBullMarkets-Demo 937447, 10.000 USD. Sin micros CME: MES→US500.f,
+    MNQ→USTEC.f (CFD sobre el futuro, 50/20 USD/pt/lote; otro instrumento). Límites 25/100/500 USD.
+    Agente lanzado en modo tubería el 2026-10-26; Algo Trading del terminal lo enciende Esteban.
   - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
   - `hermes/exploracion_hf.py` Fase 1c (`hermes explorar --hf`): alta frecuencia a 1–5 min, cerrada con 0 candidatas (2026-10-26)
   - `hermes/core/` motor (engine, walkforward, regime, strategies, prop_sim, data, signal)

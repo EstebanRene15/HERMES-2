@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.7.0"
+version = "1.7.1"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"

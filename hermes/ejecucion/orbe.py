@@ -188,7 +188,8 @@ def preguntar_claude(pregunta: str, estado: dict | None, historial: list[dict], 
         contexto += "\n\nÚLTIMOS PENSAMIENTOS DEL VIGILANTE:\n" + "\n".join(v.get("resumen", "") for v in vigilia[-15:])
     mensajes = historial[-12:] + [{"role": "user", "content": contexto + "\n\nPREGUNTA: " + pregunta}]
     try:
-        client = anthropic.Anthropic()
+        from .cerebro import cliente_anthropic
+        client = cliente_anthropic()
         resp = client.beta.messages.create(
             model=modelo, max_tokens=1500,
             betas=["server-side-fallback-2026-07-01"], fallbacks="default",

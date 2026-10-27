@@ -143,3 +143,19 @@ ella cae a la voz local de Windows, en inglés). STT: Vosk offline, modelo en `d
 Informe en `output/mejora/<fecha>/informe.md`, línea resumen en `state/mejoras.md`. Las mutaciones
 quedan pre-registradas en `state/edge-log.md` antes de correr y solo se prueban en exploración
 (≤ 2022-12-30). Nada pasa a vivo sin la puerta de Fase 1.
+
+## Que corra solo: tareas programadas (v1.7.1)
+
+Los procesos lanzados desde una sesión de Claude Code mueren cuando esa sesión termina. Para que el
+agente, el orbe y el ciclo de mejora corran solos y sobrevivan a reinicios, ejecuta **una vez**
+`scripts\instalar_tareas.cmd` (doble clic, sin administrador). Crea tres tareas del Programador de
+Windows: `HermesAgente` y `HermesOrbe` al iniciar sesión, `HermesMejorar` diaria a las 16:30 hora
+local (17:30 ET). Para arrancarlas sin reiniciar: `schtasks /Run /TN HermesAgente` y `/TN HermesOrbe`.
+Logs: `output\agente\agente.log`, `output\agente\orbe.log`, `output\mejora\bucle.log`.
+
+## Créditos de la API (cerebro y chat del orbe)
+
+La clave está guardada en `ANTHROPIC_API_KEY` (ámbito usuario). El cerebro y el chat libre del orbe
+necesitan **saldo** en console.anthropic.com → Plans & Billing; sin saldo la API responde "credit
+balance too low", el cerebro lo registra una vez y el agente sigue con la capa determinista. Cada
+llamada gasta créditos: con el tope de 60 llamadas/día y effort bajo, una sesión normal son centavos.

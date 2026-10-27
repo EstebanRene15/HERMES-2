@@ -40,6 +40,21 @@ SISTEMA = (
 )
 
 
+def cliente_anthropic(timeout: float = 60.0):
+    """
+    Cliente de la API con el contexto SSL de certifi. En esta máquina el `truststore` de Windows que
+    usa el SDK por defecto entra en recursión infinita (RecursionError en ssl.verify_mode, 2026-10-27);
+    con certifi la conexión funciona.
+    """
+    import ssl
+
+    import anthropic
+    import certifi
+
+    ctx = ssl.create_default_context(cafile=certifi.where())
+    return anthropic.Anthropic(timeout=timeout, http_client=anthropic.DefaultHttpxClient(verify=ctx))
+
+
 @dataclass
 class Opinion:
     accion: str          # continuar | pausar
@@ -59,10 +74,11 @@ class Cerebro:
         self._cliente = cliente
         self._llamadas: dict[str, int] = {}
         self._aviso_sin_credenciales = False
+        self._sin_credito = False
 
     # ------------------------------------------------------------ infra --
     def disponible(self) -> bool:
-        if not self.activo:
+        if not self.activo or self._sin_credito:
             return False
         if self._cliente is not None:
             return True
@@ -75,8 +91,7 @@ class Cerebro:
 
     def _client(self):
         if self._cliente is None:
-            import anthropic
-            self._cliente = anthropic.Anthropic()
+            self._cliente = cliente_anthropic()
         return self._cliente
 
     def _cupo(self, hoy: str) -> bool:
@@ -105,6 +120,11 @@ class Cerebro:
             log.warning("cerebro: rate limit; sin opinión esta vez")
             return "", 0, 0
         except anthropic.APIStatusError as e:
+            if e.status_code == 400 and "credit balance" in str(e).lower():
+                self._sin_credito = True
+                log.error("cerebro: la cuenta de la API no tiene créditos (console.anthropic.com → Plans & Billing); "
+                          "sigo con la capa determinista hasta que haya saldo")
+                return "", 0, 0
             log.error(f"cerebro: error de API {e.status_code}: {e.message}")
             return "", 0, 0
         except anthropic.APIConnectionError:

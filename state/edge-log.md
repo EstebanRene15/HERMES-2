@@ -719,3 +719,24 @@ la mitad que Londres con una décima del volumen de NY. El retorno medio con sig
 - **Veredicto: final** para estas cuatro familias en Londres y Asia. No se pre-registra confirmación
   ni se añade soporte de sesión al agente (seguiría operando RTH de NY).
 - **Variantes acumuladas del proyecto:** 5.488 + 199 + 50 + 100 + 72 + 1.200 (Fase 1d) = **7.109**.
+
+## 2026-10-26 — PRE-REGISTRO automático (hermes mejorar): mutaciones de grilla, lote de 11 (24 variantes)
+
+Generadas por `hermes/autoinvestigacion.py` ANTES de correr. Piloto sobre el tramo de exploración (≤ 2022-12-30),
+walk-forward IS 120 / OOS 30, costos del motor, clasificador por reglas. Criterio de rechazo: NO PASA si expectancy
+OOS ≤ 0 en base o estrés, o n_oos < 200, o p corregido ≥ 0,05 (la puerta). Una mutación que pase el piloto se
+pre-registra para confirmación 2023 →; nada se aplica en vivo sin pasar la puerta y sin entrada de reglas.
+
+- mutación: liquidity_sweep atr_stop=0.5 (grilla base 4 combos; esta: 2)
+- mutación: liquidity_sweep atr_stop=2.0 (grilla base 4 combos; esta: 2)
+- mutación: liquidity_sweep rr=1.5 (grilla base 4 combos; esta: 2)
+- mutación: liquidity_sweep rr=3.5 (grilla base 4 combos; esta: 2)
+- mutación: opening_range atr_stop=0.5 (grilla base 6 combos; esta: 3)
+- mutación: opening_range atr_stop=2.0 (grilla base 6 combos; esta: 3)
+- mutación: opening_range rr=1.0 (grilla base 6 combos; esta: 2)
+- mutación: opening_range rr=3.5 (grilla base 6 combos; esta: 2)
+- mutación: opening_range_5m atr_stop=0.5 (grilla base 4 combos; esta: 2)
+- mutación: opening_range_5m atr_stop=2.5 (grilla base 4 combos; esta: 2)
+- mutación: opening_range_5m rr=1.0 (grilla base 4 combos; esta: 2)
+
+### Resultado del lote automático 2026-10-26 (`C:\Users\Fernando Sacristan\Desktop\Hernes\hermes-repo\output\mejora\2026-10-26\piloto`): 0 de 6 celdas PASAN; mejor: {'estrategia': 'liquidity_sweep', 'contrato': 'MNQ', 'n_oos': 185, 'exp_R_base': 0.04354025357193044, 'exp_R_estres': 0.024544281896458426, 'p_corr_base': 0.9999999997027151, 'veredicto': 'NO PASA'}

@@ -1,1 +1,2 @@
 - 2026-10-26: trades 0 · slippage None · mutaciones 11 · pasan 0 · cartera igual · C:\Users\Fernando Sacristan\Desktop\Hernes\hermes-repo\output\mejora\2026-10-26
+- 2026-10-26: trades 0 · slippage None · mutaciones 11 · pasan 0 · cartera igual · C:\Users\Fernando Sacristan\Desktop\Hernes\hermes-repo\output\mejora\2026-10-26

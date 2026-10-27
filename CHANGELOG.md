@@ -1,5 +1,19 @@
 # CHANGELOG — Hermes
 
+## v1.7.1 — 2026-10-27
+
+### Clave de la API, certificados, persistencia de procesos
+- Esteban entregó la clave de la API (guardada SOLO en `ANTHROPIC_API_KEY`, ámbito usuario; regla 6).
+  La conexión fallaba por una recursión infinita del `truststore` de Windows dentro del SDK;
+  `cerebro.cliente_anthropic()` usa el contexto SSL de certifi y funciona. La cuenta de la API
+  **no tiene créditos** (400 "credit balance too low"): el cerebro lo detecta, lo avisa una vez y
+  sigue con la capa determinista hasta que haya saldo.
+- Los procesos lanzados desde la sesión de Claude Code murieron al cerrarse esa sesión (22:53 ET del
+  26): el agente no corrió la mañana del 27. `scripts/hermes_*.cmd` + `scripts/instalar_tareas.cmd`
+  registran agente, orbe y ciclo de mejora como tareas programadas de Windows (al iniciar sesión;
+  mejora diaria 16:30 local = 17:30 ET). Instalarlas es decisión de Esteban (doble clic); Hermes no
+  crea persistencia por su cuenta.
+
 ## v1.7.0 — 2026-10-26
 
 ### Cerebro (Claude), voz, sesiones, auto-mejora (`state/rules-changed.md`, quinta entrada)

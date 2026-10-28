@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.9.1"
+version = "2.0.0"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -77,51 +77,68 @@ MES = "US500.f"
 MNQ = "USTEC.f"
 
 [orbe]
-# Orbe flotante (hermes orbe). Lee [agente].estado; escribe state/PAUSA y state/KILL_SWITCH.
+# Orbe flotante (v2.0): orbe/HermesOrbe.exe (C#) solo dibuja y manda; el agente que le responde es
+# `hermes interfaz` ([interfaz]). Lee [agente].estado; escribe state/PAUSA y state/KILL_SWITCH.
 # `claude = true` (pedido de Esteban 2026-10-26: "intégrale como cerebro esta cuenta de Claude") manda
-# las preguntas libres del chat a la API de Claude con el estado como contexto. Gasta créditos por
-# llamada; requiere ANTHROPIC_API_KEY en el entorno (sin ella, el orbe responde solo lo determinista).
+# las preguntas libres del chat a Claude Code, la CLI con la sesión del plan Max ya iniciada en este PC
+# (decisión de Esteban 2026-10-27: sin API de Anthropic). Si Claude Code no responde, el orbe contesta
+# lo determinista y dice por qué.
 claude = true
 modelo = "claude-opus-5-5"
 refresco_s = 2
 proceso = "gestor"          # v1.9: "iniciar" desde el orbe lanza `hermes gestor` (Hermes gestiona los bots); "ejecutar" = agente anterior
 
+[interfaz]
+# El "agente" del orbe (hermes/interfaz/servidor.py, `hermes interfaz`): servidor HTTP solo en 127.0.0.1,
+# con token nuevo en cada arranque. Conversación con Claude Code, voz de Hermes, micrófono, avisos, menú,
+# permisos (lo que Claude Code no hace sin preguntar) e hibernación (detiene el gestor, los bots y la interfaz).
+puerto = 8791
+timeout_conversacion_s = 220     # tope de una respuesta de Claude Code (el orbe espera hasta 240 s)
+saludo = true                    # al arrancar: el orbe crece al centro y Hermes saluda con un resumen corto
+
 [cerebro]
 # Claude como segunda cabeza del agente (hermes/ejecucion/cerebro.py): veta entradas (pausar) y
 # escribe la auditoría diaria con propuestas en state/propuestas/. Nunca fuerza órdenes, nunca cambia
-# límites, nunca edita código. Sin ANTHROPIC_API_KEY queda inactivo aunque esté en true.
+# límites, nunca edita código.
+# El cerebro es Claude Code (la CLI con la sesión del plan Max ya iniciada en este PC), no la API de
+# Anthropic (decisión de Esteban 2026-10-27: se quitó la API por completo, también del chat con
+# herramientas y del briefing con búsqueda web, que van por Claude Code con WebSearch y WebFetch).
+# Si la CLI no está o no responde, el cerebro queda inactivo aunque esté en true.
 activo = true
 modelo = "claude-opus-5-5"
 effort = "low"
 max_llamadas_dia = 250
-# 2026-10-28: el cerebro razona con Claude Code (CLI, sesión del plan Max ya iniciada en este PC), sin API key.
-# Solo el briefing (usa la búsqueda web de la API) y el chat del orbe (tool use) siguen en la API hasta que
-# Esteban decida cómo migrarlos. claude_exe vacío = `claude` en el PATH, ~/.local/bin/claude.exe o la extensión de VS Code.
+# claude_exe vacío = `claude` en el PATH, ~/.local/bin/claude.exe o la extensión de VS Code.
 backend = "claude_code"
 claude_exe = ""
 timeout_s = 180
 # v1.8: el cerebro razona durante toda la sesión (pedido de Esteban 2026-10-27), con presupuesto en USD.
-# Precios de la API (2026-10): Opus 5.5 4/20 USD por millón de tokens de entrada/salida, búsqueda web
-# 0,01 USD. El gasto se registra en output/agente/cerebro_gasto.json (agente + orbe) y en state/gastos.
+# Con Claude Code el uso va contra el plan Max (no se cobran créditos); el presupuesto queda como tope de
+# uso, medido con precios de referencia (Opus 5.5 4/20 USD por millón de tokens de entrada/salida). El uso
+# se registra en output/agente/cerebro_gasto.json (agente + orbe) y en state/gastos.
 presupuesto_usd_dia = 3.0          # al 85 % se dejan las lecturas periódicas; veto y auditoría siguen hasta el 100 %
-presupuesto_usd_total = 100.0      # créditos cargados por Esteban; al llegar, el cerebro se apaga solo
+presupuesto_usd_total = 100.0      # tope total de uso; al llegar, el cerebro se apaga solo
 lectura_cada_min = 20              # lectura de mercado de Claude durante la sesión activa
-briefing = true                    # al abrir cada sesión: calendario y noticias con búsqueda web
+briefing = true                    # al abrir cada sesión: calendario y noticias con la búsqueda web de Claude Code
 briefing_busquedas = 3
 effort_briefing = "medium"
 puede_bloquear = true              # la lectura puede suspender entradas nuevas hasta la siguiente lectura
 puede_cerrar = true                # la lectura puede cerrar una posición abierta de Hermes (solo reducir riesgo)
 
 [voz]
-# Voz del orbe (hermes/ejecucion/voz.py): Hermes habla con edge-tts (voz neural en español, servicio
-# gratuito de Microsoft Edge, requiere internet; sin ella cae a la voz local de Windows, en inglés) y
-# escucha el micrófono con Vosk (modelo español offline en datos/modelos/). Palabra de activación: "hermes".
+# Voz de Hermes (v2.0, hermes/interfaz/voz_sapi.py): una sola voz, siempre la misma, "Microsoft Jorge"
+# (es-MX, la voz natural del Narrador de Windows 11, local y sin internet) por SAPI con
+# NaturalVoiceSAPIAdapter (scripts/instalar_voz.ps1). Si Jorge no está, nunca habla con otra voz de
+# Windows: pasa a Piper es_MX-ald y, si tampoco está, solo muestra el texto. El micrófono sigue con Vosk
+# (hermes/ejecucion/voz.py, modelo español offline en datos/modelos/). Palabra de activación: "hermes".
 activa = true
 palabra = "hermes"
-voz_edge = "es-CO-GonzaloNeural"
-tasa = "+5%"
+motor_tts = "sapi"
+voz_sapi = "Jorge"
+velocidad_sapi = 0          # -10..10 (0 = normal)
+respaldo = "piper"          # si Jorge no está: Piper es_MX-ald-medium (modelos/piper); si tampoco, solo texto
 modelo_vosk = "datos/modelos/vosk-model-small-es-0.42"
-hablar_eventos = true       # anuncia órdenes, cierres, kill y alertas aunque nadie pregunte
+hablar_eventos = true       # anuncia órdenes, cierres, decisiones y alertas aunque nadie pregunte
 ventana_s = 6.0
 
 [agente.cartera]

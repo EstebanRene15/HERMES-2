@@ -35,23 +35,27 @@ decide en qué cuenta se usa (demo o real) y cuándo; Hermes solo informa el tip
 n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario base
 (0.5 tick/lado) **y** estrés (1.0 tick/lado).
 
-## Mapa (v1.4)
-- `hermes/` paquete. CLI única: `hermes datos|validar|fase1|explorar|analizar|calibrar|senal|reporte|ejecutar`
+## Mapa (v2.0)
+- `hermes/` paquete. CLI única: `hermes datos|validar|fase1|explorar|analizar|calibrar|senal|reporte|ejecutar|gestor|interfaz|orbe`
   - `hermes/ejecucion/` agente: `broker.py` (MT5 + simulado, specs del símbolo), `guardia.py` (límites
     duros de `[agente.limites]`: riesgo 0,25 %, día 1 %, piso 5 %), `vigilante.py` (lectura en tiempo real),
     `agente.py` (ciclo por barra + `Cartera` multi-celda + `estado.json`), `seleccion.py` (cartera "auto":
-    celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control,
-    chat y voz; interfaz mínima: barra + viñeta), `conversacion.py` (lenguaje natural con Claude + herramientas:
-    agente, web, archivos del repo, notas, comandos seguros), `cerebro.py` (Claude: veto previo a la orden +
-    auditoría diaria; razona por Claude Code con la sesión del plan Max vía `cerebro_cli.py`, sin API key;
-    solo el briefing con búsqueda web y el chat con tool use siguen en la API),
-    `voz.py` (edge-tts + Vosk), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
+    celda con mejor evidencia por contrato), `orbe.py` (lógica sin ventana: Acciones, resumen del estado),
+    `conversacion.py` (lenguaje natural con Claude Code + herramientas de Hermes por MCP: agente, web, archivos
+    del repo, notas, comandos seguros), `cerebro.py` (Claude: veto previo a la orden + auditoría diaria + briefing),
+    todo por Claude Code con la sesión del plan Max vía `cerebro_cli.py`; desde v2.0 sin ninguna llamada a la API
+    de Anthropic, `voz.py` (micrófono Vosk), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
     `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
   - v1.8: opera Asia / Londres / NY (`[agente.sesiones]`, celda por sesión, día operativo 18:00→18:00 ET);
     cerebro con lectura cada 20 min, briefing web por sesión y presupuesto en USD (`output/agente/cerebro_gasto.json`).
   - Cuenta actual (2026-10-26): BlackBullMarkets-Demo 937447, 10.000 USD. Sin micros CME: MES→US500.f,
     MNQ→USTEC.f (CFD sobre el futuro, 50/20 USD/pt/lote; otro instrumento). Límites 25/100/500 USD.
     Agente lanzado en modo tubería el 2026-10-26; Algo Trading del terminal lo enciende Esteban.
+  - v2.0 interfaz (la de Kairós con Hermes como nombre): `hermes/interfaz/` (`servidor.py` = `hermes interfaz`, HTTP
+    solo en 127.0.0.1:8791 con token y Host; conversación, avisos, menú, permisos e hibernación; `mcp_hermes.py`
+    servidor MCP de las herramientas; `voz_sapi.py` voz «Microsoft Jorge» por SAPI con respaldo Piper; `habla.py`
+    para_voz y estilo_jarvis) y `orbe/HermesOrbe.cs` (WPF en C# 5, `orbe/compilar.ps1`). Acceso directo «Hermes» =
+    `scripts/hermes_app.pyw`. La voz se instala con `scripts/instalar_voz.ps1` (modelos/ va fuera de git)
   - `hermes/multiactivo/` Fase 2 (NQ, ES, XAU, EUR en CFD del broker): mapas de calor y 43 variantes pre-registradas, 0 candidatas
   - `hermes/bots/` (v1.9): bots por instrumento (`hermes bot`), Hermes como gestor (`hermes gestor`, lo lanza el orbe y
     `scripts/hermes_agente.cmd`) y bitácora auditable con cadena de hashes (`hermes bitacora --verificar`). Guía: `references/bots.md`

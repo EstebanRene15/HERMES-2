@@ -1,6 +1,6 @@
 """
 Hermes — hermes/cli.py
-CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte | ejecutar | orbe
+CLI única:  hermes datos | validar | fase1 | explorar | analizar | calibrar | senal | reporte | ejecutar | interfaz | orbe
 
 Hermes investiga y, desde v1.4, ejecuta vía MT5 (`hermes ejecutar`). En qué cuenta
 (demo o real) lo decide Esteban (rules-changed 2026-10-26). Gastar créditos de
@@ -10,6 +10,7 @@ Databento cuenta como compra y requiere --confirmar con un --tope autorizado (re
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -134,9 +135,17 @@ def _p_ejecutar(sub):
 
 
 def _p_orbe(sub):
-    p = sub.add_parser("orbe", help="Orbe flotante: estado del agente, pensamientos, control y chat")
-    p.add_argument("--modo", default=None, choices=["observar", "senal", "tuberia"], help="modo con el que el orbe lanza al agente")
-    p.add_argument("--cartera", default=None, help="cartera que el orbe pasa al agente al iniciarlo")
+    p = sub.add_parser("orbe", help="Lo mismo que `hermes app`: levanta la interfaz (si no responde) y abre el orbe (orbe/HermesOrbe.exe)")
+    p.add_argument("--sin-orbe", action="store_true", help="solo la interfaz (el orbe ya está abierto)")
+    p.add_argument("--modo", default=None, choices=["observar", "senal", "tuberia"], help="sin efecto desde v2.0 (compatibilidad)")
+    p.add_argument("--cartera", default=None, help="sin efecto desde v2.0 (compatibilidad)")
+
+
+def _p_interfaz(sub):
+    p = sub.add_parser("interfaz", help="El agente del orbe: servidor local 127.0.0.1:8791 con conversación (Claude Code), voz, "
+                                        "micrófono, avisos, menú, permisos e hibernación (log en output/agente/interfaz.log)")
+    p.add_argument("--puerto", type=int, default=None, help="default: [interfaz].puerto de la config (8791)")
+    p.add_argument("--sin-saludo", action="store_true", help="no saluda al arrancar")
 
 
 def _p_sesiones(sub):
@@ -163,7 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--version", action="version", version=f"hermes {__version__}")
     ap.add_argument("--log", default=None, help="Archivo de log adicional")
     sub = ap.add_subparsers(dest="cmd", required=True)
-    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar, _p_orbe, _p_sesiones, _p_mejorar):
+    for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar, _p_orbe,
+              _p_interfaz, _p_sesiones, _p_mejorar):
         f(sub)
     from .bots.cli import registrar as _p_bots
     _p_bots(sub)
@@ -175,7 +185,10 @@ def main(argv: list[str] | None = None) -> int:
                 flujo.reconfigure(encoding="utf-8", errors="replace")
             except (ValueError, OSError):
                 pass
-    configurar(archivo=Path(a.log) if a.log else None)
+    archivo_log = Path(a.log) if a.log else None
+    if a.cmd == "interfaz" and archivo_log is None and os.environ.get("HERMES_INTERFAZ_LOG") != "stdout":
+        archivo_log = RAIZ / "output" / "agente" / "interfaz.log"      # la app ya manda stdout a ese log (sin duplicar)
+    configurar(archivo=archivo_log)
     c = cfg()
 
     try:
@@ -247,8 +260,11 @@ def main(argv: list[str] | None = None) -> int:
             from .ejecucion.cli import main_ejecutar
             return main_ejecutar(a, c)
         if a.cmd == "orbe":
-            from .ejecucion.orbe import lanzar
-            return lanzar(c, a.modo, a.cartera)
+            from .app import main as app
+            return app(c, sin_orbe=a.sin_orbe)
+        if a.cmd == "interfaz":
+            from .interfaz.servidor import correr as interfaz
+            return interfaz(c, puerto=a.puerto, saludo=False if a.sin_saludo else None)
         if a.cmd == "mejorar":
             from .autoinvestigacion import bucle, ciclo
             kw = dict(c=c, max_variantes=a.max_variantes, correr_pilotos=not a.sin_pilotos,

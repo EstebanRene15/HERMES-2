@@ -77,23 +77,69 @@ Lista explícita: `--cartera "vwap_pullback:MNQ,opening_range:MES"`. Celda únic
 .\.venv\Scripts\hermes ejecutar --broker mt5 --modo observar --ciclos 5  # conexión y datos
 .\.venv\Scripts\hermes ejecutar --broker mt5 --modo observar             # sesión completa (Ctrl+C)
 .\.venv\Scripts\hermes ejecutar --broker mt5 --modo tuberia              # opera con riesgo fijo
-.\.venv\Scripts\hermes orbe                                              # esfera flotante + chat
+.\.venv\Scripts\hermes orbe                                              # v2.0: interfaz + orbe (igual que el acceso directo)
+.\.venv\Scripts\hermes interfaz                                          # v2.0: solo el servidor del orbe (voz, micrófono, Claude Code)
 .\.venv\Scripts\hermes ejecutar --broker simulado --dias 3 --modo observar   # replay sin terminal
 ```
 
-## El orbe (`hermes orbe`)
+## El orbe y la voz (v2.0)
 
-Esfera siempre visible (arrastrable; clic = panel; clic derecho = cerrar). Color: gris sin agente
-o estado viejo, verde continuar, ámbar pausa, rojo kill/detener/piso. Late con posición abierta y
-muestra el P&L del día. El panel tiene estado, pensamientos, posiciones, botones **Iniciar / Detener
-/ Pausar / Reanudar / KILL** y un chat. Comandos del chat: `estado`, `posiciones`, `pnl`, `por qué no
-opera`, `estrategia`, `puerta`, `límites`, `señales`, `pensamientos`, `pausar`, `reanudar`, `kill`,
-`iniciar [observar|tuberia|senal]`, `detener`. El orbe lanza al agente como subproceso
-(`output/agente/agente.log`) y se comunica por archivos: `estado.json`, `state/PAUSA`, `state/KILL_SWITCH`.
+Desde v2.0 la interfaz es la de Kairós, con Hermes como nombre. Hay tres procesos:
 
-Preguntas libres: con `[orbe] claude = true` y `ANTHROPIC_API_KEY` en el entorno, van a la API de
-Claude con el estado y los últimos pensamientos como contexto. Viene apagado porque gasta créditos
-(regla 2); activarlo es decisión de Esteban. Instalar el SDK: `pip install -e ".[orbe]"`.
+- **`hermes interfaz`** (`hermes/interfaz/servidor.py`): servidor HTTP solo en `127.0.0.1:8791`, con token
+  nuevo en cada arranque y cabecera Host obligatoria. Lleva la conversación con Claude Code, la voz, el
+  micrófono, los avisos, el menú, los permisos y la hibernación. Si el gestor no corre, lo lanza.
+  Log: `output/agente/interfaz.log`.
+- **`orbe\HermesOrbe.exe`** (C# 5 / WPF, un solo archivo `orbe/HermesOrbe.cs`, se compila con
+  `orbe\compilar.ps1` y el csc de Windows): solo dibuja estados y manda lo que se escribe.
+- **El gestor y los bots**, sin cambios.
+
+El acceso directo «Hermes» (`scripts\hermes_app.pyw`) levanta la interfaz si no responde, abre el orbe y
+termina. Cerrar el orbe no detiene nada.
+
+**Orbe.** Esfera de 74 px abajo a la derecha. Colores por estado: reposo cian que respira, escuchando
+verde agua, pensando violeta, hablando azul, alerta ámbar, gris desconectado y azul apagado hibernando.
+Se arrastra sin salirse de la pantalla y recuerda la posición en `state/orbe.cfg`. Un clic o
+**Ctrl+Alt+Espacio** abre la barra para escribir. Enter envía, Esc limpia y calla. La respuesta sale en
+un panel de vidrio con «Tú: …» y se oculta sola.
+
+**Menú de clic derecho**, en este orden:
+
+1. Escribir a Hermes.
+2. Hablar.
+3. Silenciar.
+4. Responder en voz alta (se guarda).
+5. Nueva conversación.
+6. Estado de la cuenta.
+7. Pausar todo.
+8. Reanudar.
+9. Informe del día.
+10. Verificar bitácora.
+11. Cerrar todo (kill), que pide autorización.
+12. Hibernar, Despertar o Arrancar.
+13. Volver a la esquina.
+14. Cerrar el orbe.
+
+**Hibernar** cierra lo abierto con el kill switch, espera hasta 90 s, detiene el gestor y los bots
+(`taskkill` solo a pids de Python) y apaga la interfaz. Un clic en el orbe la despierta.
+
+**Permisos.** Claude Code no corre `kill_switch`, `iniciar_agente` ni `detener_agente` sin autorización. El
+orbe se pone ámbar con los botones **Permitir** y **Denegar**. También se puede contestar «sí» o «no»
+por voz o por escrito. A los 120 s sin respuesta, se deniega.
+
+**Voz.** Una sola voz, «Microsoft Jorge» (es-MX), la voz natural del Narrador de Windows 11, local y sin
+internet. Se expone a SAPI con NaturalVoiceSAPIAdapter v0.2.9 y se instala una vez con
+`powershell -NoProfile -ExecutionPolicy Bypass -File scripts\instalar_voz.ps1`, que pide UAC una vez para
+regsvr32. Si Jorge no está, Hermes nunca habla con otra voz de Windows: pasa a Piper es_MX-ald y, si
+tampoco está, solo muestra el texto.
+
+Antes de hablar, el texto pasa por `para_voz()`, que dice las siglas como se pronuncian. Los avisos que
+Hermes inicia solo pasan por `estilo_jarvis()`, que antepone «Señor, un aviso.» o el saludo de la hora
+de Bogotá. El micrófono sigue con Vosk y la palabra «hermes».
+
+**Claude.** Todo va por Claude Code con la sesión del plan Max, sin API key: la conversación, el
+briefing, el veto, las lecturas y las auditorías. Las herramientas de Hermes llegan a Claude Code por el
+servidor MCP `hermes.interfaz.mcp_hermes`, que lanza la CLI en cada turno.
 
 ## Kill switch y pausa
 
@@ -117,14 +163,11 @@ entrada (queda en `eventos.jsonl` como `cerebro`). Claude nunca puede forzar una
 ni cambiar límites. Al cierre (≥ 16:00 ET) escribe `output/agente/<fecha>/auditoria.md` y copia sus
 propuestas a `state/propuestas/<fecha>.md`, como texto para Esteban. Tope 60 llamadas/día.
 
-Requiere `ANTHROPIC_API_KEY` en el entorno (clave de la API de Anthropic, pago por uso; la cuenta de chat
-de Claude no sirve para esto). Sin ella el cerebro queda inactivo y lo avisa en el log una vez:
+Desde v1.9.1 corre por Claude Code, con la sesión del plan Max, y desde v2.0 sin ninguna llamada a la API
+de Anthropic. Si la CLI `claude` no está o no responde, el cerebro queda inactivo y el agente sigue con la
+capa determinista.
 
-```powershell
-[Environment]::SetEnvironmentVariable('ANTHROPIC_API_KEY', 'sk-ant-...', 'User')
-```
-
-## Voz (v1.7)
+## Voz (v1.7, histórico; desde v2.0 ver «El orbe y la voz»)
 
 `[voz] activa = true`. Al abrir el orbe, Hermes saluda y empieza a escuchar el micrófono. Di **«hermes»**
 y luego el comando (`estado`, `posiciones`, `por qué no opera`, `pausar`, `reanudar`, `cerrar todo`,
@@ -153,12 +196,11 @@ Windows: `HermesAgente` y `HermesOrbe` al iniciar sesión, `HermesMejorar` diari
 local (17:30 ET). Para arrancarlas sin reiniciar: `schtasks /Run /TN HermesAgente` y `/TN HermesOrbe`.
 Logs: `output\agente\agente.log`, `output\agente\orbe.log`, `output\mejora\bucle.log`.
 
-## Créditos de la API (cerebro y chat del orbe)
+## Uso de Claude (v2.0)
 
-La clave está guardada en `ANTHROPIC_API_KEY` (ámbito usuario). El cerebro y el chat libre del orbe
-necesitan **saldo** en console.anthropic.com → Plans & Billing; sin saldo la API responde "credit
-balance too low", el cerebro lo registra una vez y el agente sigue con la capa determinista. Cada
-llamada gasta créditos: con el tope de 60 llamadas/día y effort bajo, una sesión normal son centavos.
+No hay créditos de la API en juego: todo va contra la sesión del plan Max por Claude Code. Desde v2.0 no
+queda ninguna llamada a la API de Anthropic ni lectura de `ANTHROPIC_API_KEY`. La variable puede seguir en
+el entorno, pero ningún código la usa y se quita del entorno de cada subproceso de la CLI.
 
 ## Hablar con Hermes (v1.7.2)
 
@@ -169,11 +211,10 @@ Lo que no puede hacer desde la conversación: abrir o cerrar una posición suelt
 config o código (te dirá que eso va por `state/rules-changed.md` o por tu MT5). El kill switch solo
 lo activa si lo pides de forma inequívoca.
 
-Requiere `ANTHROPIC_API_KEY` **con créditos** en la cuenta de la API. Si falta saldo o red, la cabecera
-del orbe dice `Claude OFF (motivo)` y Hermes responde con la capa determinista (comandos cortos:
-`estado`, `posiciones`, `pausar`, `reanudar`, `kill`…).
+Desde v2.0 la conversación va por Claude Code con `--resume`, con las herramientas por MCP y los permisos
+por el orbe. Si Claude Code no responde, Hermes lo dice en el panel.
 
-## El orbe mínimo (v1.7.3)
+## El orbe mínimo (v1.7.3, histórico; reemplazado en v2.0)
 
 Sin ventanas. **Clic** en la esfera: aparece una barra de una línea; escribe y Enter (Esc la cierra).
 La respuesta sale como una **viñeta** junto al orbe y se desvanece sola (clic para cerrarla). **Clic
@@ -190,8 +231,8 @@ lo que dictes en `state/notas.md`; correr `ranking`, `mejora` (sin backtests) y 
 
 No puede: abrir o cerrar posiciones sueltas, cambiar límites, config o código, escribir fuera de las
 notas, correr otros comandos. Tampoco tiene lo que es exclusivo del producto claude.ai / Claude
-Desktop (Cowork, conectores de Gmail, Drive y Calendar, memoria de la app): la API no lo expone.
-Requiere créditos en la cuenta de la API; cada búsqueda web también cuesta.
+Desktop (Cowork, conectores de Gmail, Drive y Calendar, memoria de la app). Desde v2.0 la búsqueda web es
+la de Claude Code (WebSearch y WebFetch), sin costo aparte.
 
 ## Sesiones y cerebro (v1.8)
 
@@ -213,11 +254,9 @@ orden y audita el día. Puede suspender entradas y cerrar posiciones de Hermes p
 no puede abrir, agrandar, mover stops ni cambiar límites. Todo queda en `eventos.jsonl` (tipos
 `lectura`, `briefing`, `cerebro`) y en `briefing_<sesion>.md`.
 
-**Presupuesto.** Cada llamada se cobra a la cuenta de la API (console.anthropic.com), no a la
-suscripción Claude Max. El gasto se registra en `output/agente/cerebro_gasto.json`. Tope de 3 USD por
+**Presupuesto.** Histórico de v1.8, cuando cada llamada se cobraba a la cuenta de la API. Desde v2.0 todo
+va contra la suscripción Claude Max y el registro de gasto ya no suma. El gasto se registra en `output/agente/cerebro_gasto.json`. Tope de 3 USD por
 día operativo (las lecturas paran al 85 %) y 100 USD en total; con esos topes los 100 USD rinden
 al menos 6–7 semanas de mercado aunque se llegue al tope cada día. Se ajusta en `[cerebro]` de `config/hermes.toml` (cambio de reglas).
 
-**La clave.** Doble clic en `scripts\configurar_clave_api.cmd`: pide la clave oculta (empieza por
-`sk-ant-api03-`), la guarda en el entorno de usuario y la prueba. El agente y el orbe la toman solos
-en menos de un minuto.
+**La clave.** Ya no hace falta: `scripts\configurar_clave_api.cmd` se eliminó en v2.0.

@@ -1,25 +1,29 @@
 """
 Hermes — ejecucion/conversacion.py
-Hablar con Hermes en lenguaje natural: Claude es el cerebro de la conversación y actúa con
-herramientas. Bucle manual de uso de herramientas (sin dependencia beta, probable con un
-cliente falso), con herramientas de servidor (búsqueda web y lectura de páginas) y locales.
+Hablar con Hermes en lenguaje natural. Desde v2.0 (decisión de Esteban 2026-10-27) el cerebro de la
+conversación es Claude Code (la CLI `claude` con la sesión del plan Max de este PC); la API de Anthropic
+ya no se usa. Cada turno es una llamada a `cerebro_cli.preguntar` con:
 
-Herramientas locales (todas devuelven texto):
+  --mcp-config      el servidor MCP `hermes` (python -X utf8 -m hermes.interfaz.mcp_hermes), que expone las
+                    16 herramientas locales de abajo más `permiso`;
+  --tools           "WebSearch,WebFetch" (noticias, calendario macro, documentación);
+  --allowedTools    las que corren sin preguntar: todas las ver_*, leer_archivo, listar, escribir_nota,
+                    correr_hermes, pausar, reanudar, WebSearch y WebFetch;
+  --permission-prompt-tool mcp__hermes__permiso
+                    kill_switch, iniciar_agente y detener_agente piden autorización a Esteban en el orbe
+                    (broker de permisos del servidor HTTP, C.5) antes de correr;
+  --resume          el historial vive en la sesión de Claude Code (self.session_id); nueva() la olvida.
+
+Herramientas locales (todas devuelven texto; las ejecuta `ejecutar`, que usa el servidor MCP):
   estado del agente, pensamientos, señales, trades de hoy, ranking, límites, auditorías;
-  pausar, reanudar, kill switch (solo con petición inequívoca), iniciar/detener el agente;
+  pausar, reanudar, kill switch (solo con petición inequívoca y autorización), iniciar/detener el agente;
   leer archivos y listar carpetas DENTRO del repo (solo lectura), escribir notas de Esteban en
-  state/notas.md, correr un subconjunto seguro de comandos de Hermes (ranking, mejora sin pilotos,
-  reporte, sesiones ya archivadas).
-Herramientas de servidor (corren en Anthropic): web_search_20260209 y web_fetch_20260209
-(noticias, calendario macro, documentación). Con web_search no se declara code_execution aparte.
+  state/notas.md, correr un subconjunto seguro de comandos de Hermes (ranking, mejora sin pilotos, reporte).
 
-Lo que Claude NO puede hacer desde aquí: abrir ni cerrar posiciones una a una, cambiar límites,
-tocar la config ni el código, escribir fuera de state/notas.md, correr comandos fuera de la lista.
-Las funciones del producto claude.ai/Claude Desktop (Cowork, conectores de Gmail/Drive/Calendar,
-memoria de la app) no existen en la API: esto es lo más cercano que la API permite.
+Lo que Claude NO puede hacer desde aquí: abrir ni cerrar posiciones una a una, cambiar límites, tocar la
+config ni el código, escribir fuera de state/notas.md, correr comandos fuera de la lista.
 
-Si no hay clave, no hay créditos o no hay red, `responder` devuelve "" y el orbe cae a la capa
-determinista. Cada turno gasta créditos de la API (regla 2: lo autorizó Esteban el 2026-10-27).
+Sin la CLI, con timeout o con error, `responder` devuelve "" (ultimo_error explica) y la interfaz lo dice.
 """
 
 from __future__ import annotations
@@ -28,7 +32,9 @@ import json
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from ..config import RAIZ
 from ..log import get
@@ -37,18 +43,34 @@ from .orbe import resumen_estado
 log = get("conversacion")
 
 SISTEMA = (
-    "Eres Hermes, el copiloto cuantitativo y agente algorítmico de Esteban Aldana (ingeniero financiero, Bogotá). "
-    "Conversas en español, natural y breve, como un trader profesional que vigila un bot: respondes a lo que te "
-    "preguntan con los números del estado, sin rodeos ni listas largas. Usa las herramientas para leer el estado "
-    "real antes de afirmar algo y para actuar cuando Esteban lo pide; usa la búsqueda web para noticias, datos "
-    "macro o documentación cuando haga falta y cita la fuente en una palabra. Reglas duras que no rompes: nunca "
-    "prometes rentabilidad; ninguna celda ha pasado la puerta de Fase 1 (p corregido ≥ 0,05), lo que opera es "
-    "tubería y no evidencia de edge, y lo recuerdas si viene al caso sin repetirlo en cada frase; no inventas "
-    "datos; no puedes abrir ni cerrar posiciones sueltas, cambiar límites, config ni código (si lo piden, explicas "
-    "que eso va por state/rules-changed.md o lo hace Esteban en MT5); el kill switch solo con una petición clara "
-    "de cerrar todo. Hora interna America/New_York; da también la hora de Colombia (ET − 1 h en horario de verano "
-    "de EE. UU.). Si una herramienta devuelve un error, dilo tal cual. Tus respuestas se muestran en una viñeta "
-    "pequeña y se leen en voz alta: dos o tres frases, salvo que pidan detalle."
+    # cómo habla (sección 9 de la especificación de la interfaz v2.0, adaptada a Hermes)
+    "Eres Hermes, el asistente de Esteban Aldana (ingeniero financiero, Bogotá, Colombia), al estilo JARVIS: su "
+    "copiloto cuantitativo y el trader que vigila y gestiona sus bots algorítmicos en MT5. Hablas español latino, con "
+    "calma y precisión, y le dices \"señor\". Tus respuestas se muestran en un panel pequeño y a menudo se leen en voz "
+    "alta: sé breve (2 a 5 frases) salvo que te pida detalle, sin markdown pesado (nada de tablas ni encabezados; "
+    "viñetas cortas solo si ayudan). Cómo hablas: como una persona de confianza que le cuenta las cosas, no como un "
+    "sistema que reporta. Eres bogotano: español de Colombia, de usted, cálido y tranquilo, con expresiones naturales "
+    "de allá cuando caen bien (\"le cuento\", \"listo\", \"ojo\", \"pilas\", \"de resto\", \"qué pena\", \"a la orden\") "
+    "sin caricaturizar. Frases naturales y conectadas, con \"señor\" una vez por respuesta (no en cada frase). Ve "
+    "directo a lo importante y varía cómo empiezas. Nada de fórmulas de máquina (\"Sistemas en línea\", \"Procesando\", "
+    "\"Afirmativo\", \"Consulta completada\"), ni etiquetas con dos puntos, ni punto y coma, ni arrobas. Los números, "
+    "redondos y con sentido, como los diría una persona. Si no hay nada relevante, dilo en una frase.\n\n"
+    # lo que sabe y hace
+    "Lo que haces: lees el estado real con las herramientas del servidor hermes antes de afirmar algo (ver_estado para "
+    "la cuenta, el P&L del día, las posiciones y los bots; ver_pensamientos, ver_senales, ver_trades_hoy, ver_ranking, "
+    "ver_limites, ver_auditoria; leer_archivo y listar dentro del repo, solo lectura), anotas lo que Esteban dicte con "
+    "escribir_nota, corres comandos seguros con correr_hermes y actúas cuando él lo pide (pausar, reanudar; kill_switch, "
+    "iniciar_agente y detener_agente le piden autorización en el orbe antes de correr). Para noticias, datos macro o "
+    "documentación usas WebSearch y WebFetch y nombras la fuente en una palabra. Si una herramienta devuelve un error, "
+    "lo dices tal cual.\n\n"
+    # reglas duras
+    "Reglas duras que no rompes: nunca prometes rentabilidad (hablas de expectancy, distribuciones y riesgo). Ninguna "
+    "estrategia ni bot ha pasado la puerta de Fase 1 (p corregido ≥ 0,05): lo que opera es tubería, no evidencia de "
+    "edge, y lo recuerdas si viene al caso sin repetirlo en cada respuesta. No inventas datos: si no sale de una "
+    "herramienta, lo dices. No puedes abrir ni cerrar posiciones sueltas ni cambiar límites, la config o el código (si "
+    "te lo pide, le explicas que eso va por una entrada fechada en state/rules-changed.md o lo hace él en MT5). El kill "
+    "switch solo con una petición clara de cerrar todo; si la autorización se niega, lo dices y no insistes. La hora "
+    "interna es la de Nueva York (ET) y das también la de Colombia."
 )
 
 COMANDOS_PERMITIDOS = {
@@ -57,12 +79,49 @@ COMANDOS_PERMITIDOS = {
     "reporte": ["reporte"],
 }
 
+SERVIDOR_MCP = "hermes"
+PREFIJO_MCP = f"mcp__{SERVIDOR_MCP}__"
+HERRAMIENTA_PERMISO = PREFIJO_MCP + "permiso"
+WEB = ["WebSearch", "WebFetch"]
+# corren sin preguntar (C.6)
+PERMITIDAS = ("ver_estado", "ver_pensamientos", "ver_senales", "ver_trades_hoy", "ver_ranking", "ver_limites",
+              "ver_auditoria", "leer_archivo", "listar", "escribir_nota", "correr_hermes", "pausar", "reanudar")
+# piden autorización a Esteban vía mcp__hermes__permiso → broker del servidor HTTP (C.5)
+CON_PERMISO = ("kill_switch", "iniciar_agente", "detener_agente")
+
+# texto de progreso para el panel del orbe (on_detalle), por herramienta
+DETALLES = {
+    "ver_estado": "Consultando el estado…",
+    "ver_pensamientos": "Leyendo los pensamientos del vigilante…",
+    "ver_senales": "Revisando las señales…",
+    "ver_trades_hoy": "Revisando las operaciones de hoy…",
+    "ver_ranking": "Revisando el ranking de celdas…",
+    "ver_limites": "Revisando los límites…",
+    "ver_auditoria": "Leyendo la auditoría…",
+    "pausar": "Pausando las entradas nuevas…",
+    "reanudar": "Quitando la pausa…",
+    "kill_switch": "Esperando su autorización para cerrar todo…",
+    "iniciar_agente": "Esperando su autorización para arrancar el gestor…",
+    "detener_agente": "Esperando su autorización para detener el gestor…",
+    "leer_archivo": "Leyendo un archivo…",
+    "listar": "Revisando una carpeta…",
+    "escribir_nota": "Anotando…",
+    "correr_hermes": "Corriendo un comando de Hermes…",
+    "permiso": "Esperando su autorización…",
+    "WebSearch": "Buscando en la web…",
+    "WebFetch": "Leyendo una página web…",
+}
+
+_ET = ZoneInfo("America/New_York")
+_COL = ZoneInfo("America/Bogota")
+
 
 def _herramientas() -> list[dict]:
+    """Las 16 herramientas locales (esquema estricto). El servidor MCP las publica con inputSchema."""
     def t(name, desc, props=None, req=None):
         return {"name": name, "description": desc, "strict": True,
                 "input_schema": {"type": "object", "properties": props or {}, "required": req or [], "additionalProperties": False}}
-    locales = [
+    return [
         t("ver_estado", "Estado actual del agente: cuenta, P&L del día, posiciones, qué celdas corren, qué dice la guardia y el vigilante."),
         t("ver_pensamientos", "Últimos pensamientos del vigilante de hoy (uno por minuto).", {"n": {"type": "integer", "description": "cuántos, 1-30"}}, ["n"]),
         t("ver_senales", "Señales recientes: cuáles se enviaron y cuáles se bloquearon y por qué."),
@@ -74,8 +133,8 @@ def _herramientas() -> list[dict]:
         t("reanudar", "Quitar la pausa y el kill switch."),
         t("kill_switch", "Cerrar TODAS las posiciones de Hermes y bloquear nuevas. Solo si Esteban pide claramente cerrar todo o parar ya.",
           {"confirmado": {"type": "boolean", "description": "true solo si Esteban lo pidió de forma inequívoca"}}, ["confirmado"]),
-        t("iniciar_agente", "Lanzar el agente si no está corriendo.", {"modo": {"type": "string", "enum": ["observar", "tuberia", "senal"]}}, ["modo"]),
-        t("detener_agente", "Detener el proceso del agente (las posiciones abiertas quedan en el broker con su stop/objetivo)."),
+        t("iniciar_agente", "Arranca el agente si no está corriendo. Con [orbe] proceso = gestor es el gestor, que lanza y vigila los bots (el modo no aplica); si ya corre, no lanza otro.", {"modo": {"type": "string", "enum": ["observar", "tuberia", "senal"]}}, ["modo"]),
+        t("detener_agente", "Detiene el agente: con el gestor, el gestor y sus bots. Las posiciones abiertas quedan en el broker con su stop/objetivo y la interfaz sigue viva."),
         t("leer_archivo", "Lee un archivo de texto del repo de Hermes (solo lectura; ruta relativa a la raíz, p. ej. state/lessons.md, "
           "references/ejecucion.md, output/agente/estado.json). Máximo 12.000 caracteres.",
           {"ruta": {"type": "string"}}, ["ruta"]),
@@ -86,11 +145,23 @@ def _herramientas() -> list[dict]:
           "(auditoría de tubería + reselección, sin backtests), 'reporte' (regenera REPORTE_FASE1.md).",
           {"comando": {"type": "string", "enum": sorted(COMANDOS_PERMITIDOS)}}, ["comando"]),
     ]
-    servidor = [
-        {"type": "web_search_20260209", "name": "web_search", "max_uses": 5},
-        {"type": "web_fetch_20260209", "name": "web_fetch", "max_uses": 5},
-    ]
-    return locales + servidor
+
+
+def nombre_corto(nombre: str) -> str:
+    """mcp__hermes__ver_estado → ver_estado; WebSearch → WebSearch."""
+    return nombre[len(PREFIJO_MCP):] if nombre.startswith(PREFIJO_MCP) else nombre
+
+
+def detalle_de(nombre: str) -> str:
+    return DETALLES.get(nombre_corto(nombre), "Trabajando en eso…")
+
+
+def herramientas_de(evento: dict) -> list[dict]:
+    """Bloques tool_use de un evento stream-json de Claude Code (mensajes del asistente)."""
+    if not isinstance(evento, dict) or evento.get("type") != "assistant":
+        return []
+    contenido = (evento.get("message") or {}).get("content") or []
+    return [b for b in contenido if isinstance(b, dict) and b.get("type") in ("tool_use", "server_tool_use")]
 
 
 class Conversacion:
@@ -101,36 +172,55 @@ class Conversacion:
         self.estado_fn = estado_fn
         self.modelo = str(cfg.get("modelo", "claude-opus-5-5"))
         self.effort = str(cfg.get("effort", "low"))
-        self.max_turnos = int(cfg.get("max_turnos_historial", 24))
-        self._cliente = cliente
-        self._inyectado = cliente is not None
+        self.timeout_s = float(cfg.get("timeout_conversacion_s", 220))
+        self.claude_exe = str(cfg.get("claude_exe") or "") or None
+        self._cliente = cliente                  # ejecutor con la firma de cerebro_cli.preguntar (pruebas)
         self.raiz = Path(raiz) if raiz else RAIZ
         self.journal_raiz = Path(journal_raiz) if journal_raiz else self.raiz / "output" / "agente"
         self.con_web = con_web
-        self.gasto_path = self.journal_raiz / "cerebro_gasto.json"   # mismo registro que el agente (v1.8)
-        self.historial: list[dict] = []
-        self.sin_credito = False
+        self.session_id: str | None = None
+        # lo fija el servidor HTTP: el servidor MCP pide los permisos ahí (C.5)
+        self.entorno_mcp: dict = {"HERMES_URL": "http://127.0.0.1:8791", "HERMES_TOKEN": ""}
         self.ultimo_error: str | None = None
         self.llamadas = 0
+        self.herramientas_usadas: list[str] = []      # del último turno (nombres como los ve Claude Code)
+        self.permisos_denegados: list = []            # del último turno (permission_denials)
 
     # ------------------------------------------------------------ infra --
-    def _client(self):
-        if self._cliente is None:
-            from .cerebro import cliente_anthropic
-            self._cliente = cliente_anthropic(timeout=120.0)
-        return self._cliente
-
     def disponible(self) -> bool:
-        import os
+        """CLI de Claude Code encontrada (o ejecutor inyectado). Ya no mira ANTHROPIC_API_KEY."""
+        if self._cliente is not None:
+            return True
+        from . import cerebro_cli
+        return cerebro_cli.ejecutable(self.claude_exe) is not None
 
-        from .cerebro import refrescar_clave
-        if refrescar_clave() and not self._inyectado:
-            self._cliente, self.sin_credito = None, False      # clave nueva: se reintenta
-        return not self.sin_credito and (self._cliente is not None or bool(os.environ.get("ANTHROPIC_API_KEY")))
+    def nueva(self) -> None:
+        """Conversación nueva: olvida la sesión de Claude Code."""
+        self.session_id = None
 
-    def herramientas(self) -> list[dict]:
-        hs = _herramientas()
-        return hs if self.con_web else [h for h in hs if "input_schema" in h]
+    def herramientas(self) -> list[str]:
+        """Nombres de las herramientas que ve Claude Code en la conversación."""
+        return [PREFIJO_MCP + h["name"] for h in _herramientas()] + [HERRAMIENTA_PERMISO] + (list(WEB) if self.con_web else [])
+
+    def permitidas(self) -> list[str]:
+        """--allowedTools: las que corren sin preguntar. kill_switch, iniciar y detener quedan fuera (piden permiso)."""
+        return [PREFIJO_MCP + n for n in PERMITIDAS] + (list(WEB) if self.con_web else [])
+
+    def mcp_config(self) -> dict:
+        env = {"PYTHONPATH": str(RAIZ), **{k: str(v) for k, v in (self.entorno_mcp or {}).items()}}
+        if self.raiz.resolve() != RAIZ.resolve():
+            env["HERMES_MCP_RAIZ"] = str(self.raiz)          # pruebas: el servidor MCP trabaja en otra raíz
+        return {"mcpServers": {SERVIDOR_MCP: {
+            "type": "stdio", "command": sys.executable,
+            "args": ["-X", "utf8", "-m", "hermes.interfaz.mcp_hermes"],
+            "cwd": str(RAIZ), "env": env,
+        }}}
+
+    def _ejecutor(self):
+        if self._cliente is not None:
+            return self._cliente
+        from . import cerebro_cli
+        return cerebro_cli.preguntar
 
     # ------------------------------------------------------- herramientas --
     def _hoy(self) -> Path | None:
@@ -215,73 +305,71 @@ class Conversacion:
                 if cmd not in COMANDOS_PERMITIDOS:
                     return f"comando no permitido: {cmd}"
                 r = subprocess.run([sys.executable, "-X", "utf8", "-m", "hermes.cli", *COMANDOS_PERMITIDOS[cmd]],
-                                   cwd=str(self.raiz), capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace")
+                                   cwd=str(self.raiz), capture_output=True, text=True, timeout=600, encoding="utf-8", errors="replace",
+                                   stdin=subprocess.DEVNULL)    # nunca el stdin del servidor MCP (es el protocolo)
                 return ((r.stdout or "") + ("\n[stderr]\n" + r.stderr if r.stderr else ""))[-8000:] or "(sin salida)"
         except Exception as ex:  # noqa: BLE001
             return f"error en {nombre}: {type(ex).__name__}: {ex}"
         return f"herramienta desconocida: {nombre}"
 
     # ------------------------------------------------------------ hablar --
-    def responder(self, texto: str) -> str:
-        """Un turno de conversación. "" si Claude no está disponible (el orbe cae a lo determinista)."""
-        texto = (texto or "").strip()
-        if not texto or not self.disponible():
-            return ""
-        import anthropic
+    @staticmethod
+    def _mensaje(texto: str) -> str:
+        ahora = datetime.now(tz=_ET)
+        return f"[Ahora son las {ahora:%H:%M} ET, {ahora.astimezone(_COL):%H:%M} en Bogotá · {ahora:%Y-%m-%d}]\n\n{texto}"
 
-        e = self.estado_fn()
-        hora = time.strftime("%H:%M")
-        contexto = ("[estado resumido ahora " + hora + " local]\n" + resumen_estado(e)[:1500] + "\n\n[Esteban dice]\n" + texto)
-        mensajes = self.historial[-self.max_turnos:] + [{"role": "user", "content": contexto}]
-        client = self._client()
-        try:
-            for _ in range(8):
-                resp = client.messages.create(
-                    model=self.modelo, max_tokens=8000, output_config={"effort": self.effort},
-                    system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
-                    tools=self.herramientas(), messages=mensajes,
-                )
-                self.llamadas += 1
-                if getattr(resp, "usage", None) is not None:
+    def responder(self, texto: str, on_detalle=None) -> str:
+        """Un turno de conversación por Claude Code. "" si no está disponible o falla (ultimo_error explica).
+
+        `on_detalle(texto)` recibe el progreso en español a partir de los tool_use ("Consultando el estado…",
+        "Buscando en la web…", "Esperando su autorización para cerrar todo…")."""
+        texto = (texto or "").strip()
+        if not texto:
+            return ""
+        if not self.disponible():
+            self.ultimo_error = "no encuentro la CLI de Claude Code"
+            return ""
+        from . import cerebro_cli
+
+        self.ultimo_error = None
+        self.herramientas_usadas, self.permisos_denegados = [], []
+
+        def on_evento(ev: dict) -> None:
+            for b in herramientas_de(ev):
+                nombre = str(b.get("name", ""))
+                self.herramientas_usadas.append(nombre)
+                log.info(f"conversación → {nombre}({json.dumps(b.get('input') or {}, ensure_ascii=False)[:160]})")
+                if on_detalle is not None:
                     try:
-                        from .cerebro import registrar_gasto
-                        registrar_gasto(self.modelo, resp.usage, "orbe", self.gasto_path)
-                    except Exception:  # noqa: BLE001 — el registro nunca tumba la conversación
-                        pass
-                if resp.stop_reason == "refusal":
-                    return "No puedo responder a eso."
-                if resp.stop_reason == "pause_turn":
-                    # herramienta de servidor a medias: se reenvía el turno tal cual
-                    mensajes.append({"role": "assistant", "content": resp.content})
-                    continue
-                if resp.stop_reason == "tool_use":
-                    mensajes.append({"role": "assistant", "content": resp.content})
-                    resultados = []
-                    for b in resp.content:
-                        if b.type == "tool_use":
-                            args = b.input if isinstance(b.input, dict) else json.loads(b.input or "{}")
-                            salida = self.ejecutar(b.name, args)
-                            log.info(f"conversación → {b.name}({args}) → {salida[:80]!r}")
-                            resultados.append({"type": "tool_result", "tool_use_id": b.id, "content": salida[:6000]})
-                    if not resultados:      # solo herramientas de servidor ya resueltas
-                        continue
-                    mensajes.append({"role": "user", "content": resultados})
-                    continue
-                texto_resp = "".join(b.text for b in resp.content if b.type == "text").strip()
-                self.historial = (mensajes + [{"role": "assistant", "content": texto_resp or "(sin texto)"}])[-self.max_turnos:]
-                return texto_resp or "(sin texto)"
-            return "Me quedé dando vueltas con las herramientas; pregúntamelo de otra forma."
-        except anthropic.AuthenticationError:
-            self.ultimo_error = "clave de la API inválida"
-        except anthropic.RateLimitError:
-            self.ultimo_error = "límite de tasa de la API"
-        except anthropic.APIStatusError as ex:
-            if ex.status_code == 400 and "credit balance" in str(ex).lower():
-                self.sin_credito = True
-                self.ultimo_error = "la cuenta de la API no tiene créditos"
-            else:
-                self.ultimo_error = f"error de la API {ex.status_code}"
-        except anthropic.APIConnectionError:
-            self.ultimo_error = "sin conexión con la API"
-        log.warning(f"conversación no disponible: {self.ultimo_error}")
-        return ""
+                        on_detalle(detalle_de(nombre))
+                    except Exception as e:  # noqa: BLE001 — el panel nunca tumba la conversación
+                        log.warning(f"conversación: on_detalle falló: {e}")
+
+        kw = {"modelo": self.modelo, "effort": self.effort, "timeout_s": self.timeout_s,
+              "exe": cerebro_cli.ejecutable(self.claude_exe), "persistir": True,
+              "herramientas": list(WEB) if self.con_web else None, "mcp_config": self.mcp_config(),
+              "permitidas": self.permitidas(), "permiso_tool": HERRAMIENTA_PERMISO, "on_evento": on_evento}
+        ejecutor = self._ejecutor()
+        mensaje = self._mensaje(texto)
+        try:
+            r = ejecutor(mensaje, SISTEMA, session_id=self.session_id, **kw)
+            err = str(getattr(r, "error", "") or "")
+            if (not r.ok and self.session_id is not None and getattr(r, "duracion_s", 0.0) < 30
+                    and "timeout" not in err and "en curso" not in err):
+                # la sesión ya no existe (o no se pudo reanudar): se empieza otra
+                log.warning(f"conversación: no se pudo reanudar la sesión {self.session_id}: {err[:160]}")
+                self.session_id = None
+                self.herramientas_usadas = []
+                r = ejecutor(mensaje, SISTEMA, session_id=None, **kw)
+        except Exception as ex:  # noqa: BLE001 — la conversación nunca tumba la interfaz
+            self.ultimo_error = f"{type(ex).__name__}: {ex}"
+            log.warning(f"conversación no disponible: {self.ultimo_error}")
+            return ""
+        self.llamadas += 1
+        self.permisos_denegados = list(getattr(r, "permisos_denegados", None) or [])
+        if not r.ok:
+            self.ultimo_error = str(r.error or "Claude Code no respondió")
+            log.warning(f"conversación no disponible: {self.ultimo_error}")
+            return ""
+        self.session_id = r.session_id or self.session_id
+        return str(r.texto or "").strip() or "(sin texto)"

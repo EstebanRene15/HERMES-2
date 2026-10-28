@@ -1,4 +1,5 @@
-"""Claude Code como cerebro: comando, STDIN, entorno sin API key, --resume, errores, timeout y ruteo del Cerebro."""
+"""Claude Code como único cerebro: comando, STDIN, entorno sin API key, --resume, herramientas/MCP/permisos, eventos,
+errores, timeout y ruteo del Cerebro (v2.0: sin la API de Anthropic)."""
 import io
 import json
 import sys
@@ -59,7 +60,24 @@ def test_comando_banderas_y_resume():
     assert cmd[6] == "SIS" and cmd[cmd.index("--resume") + 1] == "abc" and cmd[cmd.index("--model") + 1] == "claude-opus-5-5"
     assert "--no-session-persistence" not in cmd                         # con --resume la sesión debe persistir
     assert "--no-session-persistence" in C.comando("claude", "SIS")
-    assert cmd[cmd.index("--tools") + 1] == ""                         # sin herramientas, como las llamadas que reemplaza
+    assert cmd[cmd.index("--tools") + 1] == ""                         # sin herramientas por defecto (veto, lecturas)
+    assert "--strict-mcp-config" in cmd and "--mcp-config" not in cmd and "--allowedTools" not in cmd
+    assert "--permission-prompt-tool" not in cmd
+
+
+def test_comando_con_herramientas_mcp_y_permisos():
+    mcp = {"mcpServers": {"hermes": {"command": r"C:\py\python.exe", "args": ["-m", "x"], "env": {"A": "ñ"}}}}
+    cmd = C.comando("claude", "SIS", herramientas=["WebSearch", "WebFetch"], mcp_config=mcp,
+                    permitidas=["mcp__hermes__ver_estado", "WebSearch"], permiso_tool="mcp__hermes__permiso", persistir=True)
+    assert cmd[cmd.index("--tools") + 1] == "WebSearch,WebFetch" and "--strict-mcp-config" in cmd
+    crudo = cmd[cmd.index("--mcp-config") + 1]
+    assert json.loads(crudo) == mcp and crudo.isascii() and " " not in crudo           # JSON compacto y ASCII
+    i = cmd.index("--allowedTools")
+    assert cmd[i + 1:i + 3] == ["mcp__hermes__ver_estado", "WebSearch"]
+    assert cmd[cmd.index("--permission-prompt-tool") + 1] == "mcp__hermes__permiso"
+    assert "--no-session-persistence" not in cmd                          # la conversación se reanuda con --resume
+    vacio = C.comando("claude", "SIS", herramientas=[])
+    assert vacio[vacio.index("--tools") + 1] == ""
 
 
 def test_texto_por_stdin_y_sin_api_key(monkeypatch, tmp_path):
@@ -90,6 +108,27 @@ def test_timeout_mata_el_proceso(tmp_path, monkeypatch):
     assert not r.ok and "timeout" in r.error and _PopenFalso.ultimo.matado and time.monotonic() - t0 < 5
 
 
+def test_on_evento_recibe_cada_evento_y_permisos_denegados(tmp_path, monkeypatch):
+    monkeypatch.setattr(C, "CANDADO_ARCHIVO", tmp_path / ".candado")
+    tool = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "mcp__hermes__kill_switch",
+                                                          "input": {"confirmado": True}}]}}
+    fin = {"type": "result", "subtype": "success", "is_error": False, "result": "No se autorizó, señor.", "session_id": "s-1",
+           "permission_denials": [{"tool_name": "mcp__hermes__kill_switch", "tool_use_id": "t1"}]}
+    vistos = []
+
+    def roto(ev):
+        vistos.append(ev["type"])
+        raise RuntimeError("observador roto")          # nunca tumba la llamada
+
+    r = C.preguntar("cierra todo", "SIS", exe="claude", cwd=tmp_path, on_evento=roto,
+                    herramientas=["WebSearch"], permitidas=["WebSearch"], permiso_tool="mcp__hermes__permiso",
+                    mcp_config={"mcpServers": {}}, _popen=_popen(eventos=[EVENTOS_OK[0], tool, fin]))
+    assert vistos == ["system", "assistant", "result"]
+    assert r.ok and r.permisos_denegados[0]["tool_name"] == "mcp__hermes__kill_switch"
+    cmd = _PopenFalso.ultimo.cmd
+    assert cmd[cmd.index("--permission-prompt-tool") + 1] == "mcp__hermes__permiso" and cmd[cmd.index("--tools") + 1] == "WebSearch"
+
+
 def test_cerebro_usa_claude_code_sin_herramientas(monkeypatch):
     monkeypatch.setattr(C, "ejecutable", lambda configurado=None: "claude")
     llamadas = []
@@ -106,11 +145,41 @@ def test_cerebro_usa_claude_code_sin_herramientas(monkeypatch):
     assert op.accion == "pausar" and op.tokens_in == 5
     texto, sistema, kw = llamadas[0]
     assert "SEÑAL A PUNTO DE ENVIARSE" in texto and "segunda cabeza" in sistema
-    assert kw["modelo"] == "claude-opus-5-5" and kw["effort"] == "low"
+    assert kw["modelo"] == "claude-opus-5-5" and kw["effort"] == "low" and not kw.get("herramientas")
 
 
-def test_briefing_con_herramientas_sigue_en_la_api_y_sin_clave_no_corre(monkeypatch):
+def test_briefing_va_por_claude_code_con_websearch(monkeypatch):
     monkeypatch.setattr(C, "ejecutable", lambda configurado=None: "claude")
-    monkeypatch.setattr(C, "preguntar", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no debe ir por la CLI")))
+    llamadas = []
+    js = json.dumps({"eventos": [], "evitar": [{"desde": "08:20", "hasta": "08:40", "motivo": "CPI"}], "sesgo": "neutral",
+                     "resumen": "CPI a las 08:30 ET (BLS)."})
+
+    def falso(texto, sistema, **kw):
+        llamadas.append(kw)
+        return C.Respuesta(texto="Busqué y encontré esto:\n" + js, ok=True)
+
+    monkeypatch.setattr(C, "preguntar", falso)
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
-    assert Cerebro({"activo": True}).briefing("2026-10-28", "ny", "09:30", {}) is None
+    r = Cerebro({"activo": True, "effort_briefing": "medium"}).briefing("2026-10-28", "ny", "09:30", {})
+    assert r["evitar"] == [{"desde": "08:20", "hasta": "08:40", "motivo": "CPI"}] and "BLS" in r["resumen"]
+    kw = llamadas[0]
+    assert kw["herramientas"] == ["WebSearch", "WebFetch"] and kw["permitidas"] == ["WebSearch", "WebFetch"]
+    assert kw["effort"] == "medium" and kw["timeout_s"] >= 300
+
+
+def test_briefing_sin_cli_no_corre(monkeypatch):
+    monkeypatch.setattr(C, "preguntar", lambda *a, **k: (_ for _ in ()).throw(AssertionError("sin CLI no debe llamar")))
+    assert Cerebro({"activo": True}).briefing("2026-10-28", "ny", "09:30", {}) is None      # conftest: sin CLI
+
+
+def test_sin_api_de_anthropic():
+    """v2.0: el único cerebro es Claude Code; no queda cliente de la API ni lectura de la clave."""
+    import inspect
+
+    from hermes.ejecucion import cerebro as CB
+    from hermes.ejecucion import conversacion as CV
+    for mod in (CB, CV, C):
+        fuente = inspect.getsource(mod)
+        assert "import anthropic" not in fuente and "anthropic.Anthropic" not in fuente
+    assert not hasattr(CB, "cliente_anthropic") and not hasattr(CB, "refrescar_clave")
+    assert not hasattr(Cerebro, "_preguntar_api") and not hasattr(Cerebro, "_api_disponible")

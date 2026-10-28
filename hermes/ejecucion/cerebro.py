@@ -1,7 +1,8 @@
 """
 Hermes — ejecucion/cerebro.py
-Claude como segunda cabeza del agente (opcional, [cerebro] en hermes.toml, requiere
-ANTHROPIC_API_KEY). Dos usos, los dos con veto pero sin mando:
+Claude como segunda cabeza del agente (opcional, [cerebro] en hermes.toml). Desde v2.0 (decisión de
+Esteban 2026-10-27) el ÚNICO cerebro es Claude Code: la CLI `claude` con la sesión del plan Max
+(cerebro_cli.py). No se usa la API de Anthropic ni ANTHROPIC_API_KEY. Usos, todos con veto pero sin mando:
 
   segunda_opinion(contexto)  → antes de enviar una orden: {accion: continuar|pausar, razon}.
                                "pausar" bloquea ESA entrada. Nunca puede forzar una orden,
@@ -19,10 +20,11 @@ ANTHROPIC_API_KEY). Dos usos, los dos con veto pero sin mando:
   briefing(sesion)          → v1.8: al abrir cada sesión, calendario macro y noticias con búsqueda
                                web; ventanas a evitar (p. ej. ±10 min de un dato de alto impacto).
 
-Sin credenciales o con `activo = false`, todo devuelve None y el agente sigue con la capa
-determinista. Cada llamada gasta créditos de la API (no de la suscripción de Claude): el gasto en
-USD se registra en output/agente/cerebro_gasto.json y se corta en `presupuesto_usd_dia` y
-`presupuesto_usd_total` ([cerebro] en hermes.toml). Tope adicional: `max_llamadas_dia`.
+Sin la CLI de Claude Code o con `activo = false`, todo devuelve None y el agente sigue con la capa
+determinista. El briefing usa las herramientas integradas WebSearch y WebFetch de Claude Code; el resto
+corre sin herramientas. Con el plan Max no se cobra por token: el registro de gasto en USD
+(output/agente/cerebro_gasto.json, `presupuesto_usd_dia`, `presupuesto_usd_total`) se conserva como
+historial de cuando había llamadas a la API y ya no suma. Tope que sí manda: `max_llamadas_dia`.
 """
 
 from __future__ import annotations
@@ -52,53 +54,9 @@ SISTEMA = (
 )
 
 
-_ultima_revision_clave = 0.0
-
-
-def refrescar_clave(cada_s: float = 60.0) -> bool:
-    """
-    Toma ANTHROPIC_API_KEY del entorno de usuario de Windows (HKCU\\Environment) si cambió desde que arrancó
-    el proceso. Así Esteban configura la clave (scripts/configurar_clave_api.cmd) y el agente y el orbe la usan
-    sin reiniciarse. La clave nunca se escribe en archivos ni en logs. Devuelve True si la clave cambió.
-    """
-    global _ultima_revision_clave
-    ahora = time.monotonic()
-    if ahora - _ultima_revision_clave < cada_s:
-        return False
-    _ultima_revision_clave = ahora
-    if os.name != "nt":
-        return False
-    try:
-        import winreg
-        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
-            valor, _ = winreg.QueryValueEx(k, "ANTHROPIC_API_KEY")
-    except OSError:
-        return False
-    valor = str(valor or "").strip()
-    if valor and valor != os.environ.get("ANTHROPIC_API_KEY", ""):
-        os.environ["ANTHROPIC_API_KEY"] = valor
-        log.info("ANTHROPIC_API_KEY nueva tomada del entorno de usuario")
-        return True
-    return False
-
-
-def cliente_anthropic(timeout: float = 60.0):
-    """
-    Cliente de la API con el contexto SSL de certifi. En esta máquina el `truststore` de Windows que
-    usa el SDK por defecto entra en recursión infinita (RecursionError en ssl.verify_mode, 2026-10-27);
-    con certifi la conexión funciona.
-    """
-    import ssl
-
-    import anthropic
-    import certifi
-
-    ctx = ssl.create_default_context(cafile=certifi.where())
-    return anthropic.Anthropic(timeout=timeout, http_client=anthropic.DefaultHttpxClient(verify=ctx))
-
-
 # ------------------------------------------------------------- gasto (USD) --
-# Precios de la API por millón de tokens (entrada, salida, lectura de caché), octubre 2026.
+# Historial: precios de la API por millón de tokens (entrada, salida, lectura de caché), octubre 2026,
+# de cuando el cerebro corría en la API. Claude Code (plan Max) no cobra por token: nada nuevo suma acá.
 # La escritura de caché cuesta 1,25 × la entrada. Búsqueda web: 10 USD por 1.000 búsquedas.
 PRECIOS = {
     "claude-opus-5-5": (4.00, 20.00, 0.20),
@@ -155,12 +113,30 @@ def registrar_gasto(modelo: str, usage, origen: str, path: Path | None = None) -
     return usd
 
 
-def _json_de(texto: str) -> dict | None:
+def _json_de(texto: str, claves: tuple[str, ...] = ()) -> dict | None:
+    """El objeto JSON de una respuesta con texto alrededor. Primero, del primer "{" al último "}"; si eso no parsea
+    (p. ej. el briefing con búsqueda web trae llaves en el texto o una sección de fuentes), el objeto de nivel superior
+    que más `claves` esperadas tenga (a igualdad, el último)."""
     try:
         ini, fin = texto.find("{"), texto.rfind("}")
-        return json.loads(texto[ini:fin + 1]) if ini >= 0 and fin > ini else None
+        d = json.loads(texto[ini:fin + 1]) if ini >= 0 and fin > ini else None
+        if isinstance(d, dict):
+            return d
     except ValueError:
-        return None
+        pass
+    dec, mejor, puntos, i = json.JSONDecoder(), None, -1, texto.find("{")
+    while i >= 0:
+        try:
+            obj, fin = dec.raw_decode(texto, i)
+        except ValueError:
+            i = texto.find("{", i + 1)
+            continue
+        if isinstance(obj, dict):
+            p = sum(1 for k in claves if k in obj)
+            if p >= puntos:
+                mejor, puntos = obj, p
+        i = texto.find("{", fin)
+    return mejor
 
 
 @dataclass
@@ -173,6 +149,8 @@ class Opinion:
 
 
 class Cerebro:
+    """`cliente`: ejecutor inyectable con la firma de cerebro_cli.preguntar (pruebas). None → Claude Code real."""
+
     def __init__(self, cfg: dict | None = None, cliente=None):
         cfg = dict(cfg or {})
         self.activo = bool(cfg.get("activo", False))
@@ -188,26 +166,22 @@ class Cerebro:
         self.puede_bloquear = bool(cfg.get("puede_bloquear", True))
         self.puede_cerrar = bool(cfg.get("puede_cerrar", True))
         self.gasto_path = Path(cfg["gasto_path"]) if cfg.get("gasto_path") else GASTO_PATH
-        self._clave_invalida = False
         self._aviso_presupuesto: str | None = None
-        self._cliente_inyectado = cliente is not None
-        self._cliente = cliente
-        # 2026-10-28: el cerebro razona con Claude Code (sesión del plan Max, sin API key). Solo las llamadas con
-        # herramientas de la API (briefing con búsqueda web) y un cliente inyectado (pruebas) usan la API.
-        self.backend = "api" if cliente is not None else str(cfg.get("backend", "claude_code"))
+        self._cliente = cliente                      # ejecutor con la firma de cerebro_cli.preguntar
+        self.backend = "claude_code"                 # v2.0: único cerebro (sin API de Anthropic)
         self.claude_exe = str(cfg.get("claude_exe") or "") or None
         self.timeout_cli = float(cfg.get("timeout_s", 180))
+        self.timeout_briefing = float(cfg.get("timeout_briefing_s", max(self.timeout_cli, 300.0)))
         self._aviso_sin_cli = False
         self._llamadas: dict[str, int] = {}
-        self._aviso_sin_credenciales = False
-        self._sin_credito = False
 
     # ------------------------------------------------------------ infra --
     def disponible(self) -> bool:
-        if self.backend != "claude_code":
-            return self._api_disponible()
+        """Solo depende de `activo` y de que exista la CLI de Claude Code (o de un ejecutor inyectado)."""
         if not self.activo:
             return False
+        if self._cliente is not None:
+            return True
         from .cerebro_cli import ejecutable
         if ejecutable(self.claude_exe) is None:
             if not self._aviso_sin_cli:
@@ -215,27 +189,6 @@ class Cerebro:
                 self._aviso_sin_cli = True
             return False
         return True
-
-    def _api_disponible(self) -> bool:
-        """Solo para las llamadas que siguen en la API (con herramientas de servidor)."""
-        if self.activo and refrescar_clave() and not self._cliente_inyectado:
-            # clave nueva: se reintenta todo (créditos cargados, clave rotada)
-            self._cliente, self._clave_invalida, self._sin_credito = None, False, False
-        if not self.activo or self._sin_credito or self._clave_invalida:
-            return False
-        if self._cliente is not None:
-            return True
-        if not os.environ.get("ANTHROPIC_API_KEY"):
-            if not self._aviso_sin_credenciales:
-                log.warning("cerebro activo pero sin ANTHROPIC_API_KEY: sigo con la capa determinista")
-                self._aviso_sin_credenciales = True
-            return False
-        return True
-
-    def _client(self):
-        if self._cliente is None:
-            self._cliente = cliente_anthropic()
-        return self._cliente
 
     def _cupo(self, hoy: str) -> bool:
         n = self._llamadas.get(hoy, 0)
@@ -268,66 +221,27 @@ class Cerebro:
         return motivo is None
 
     def _preguntar(self, pregunta: str, contexto: str, max_tokens: int = 800, effort: str | None = None,
-                   herramientas: list | None = None, origen: str = "veto") -> tuple[str, int, int]:
-        if herramientas or self.backend != "claude_code":
-            return self._preguntar_api(pregunta, contexto, max_tokens, effort, herramientas, origen)
+                   herramientas: list | None = None, origen: str = "veto", timeout_s: float | None = None) -> tuple[str, int, int]:
+        """Una pregunta a Claude Code. `herramientas`: integradas de Claude Code (p. ej. WebSearch), permitidas sin
+        preguntar. `max_tokens` se conserva por compatibilidad (la CLI no lo usa). Cualquier fallo → ("", 0, 0)."""
         from . import cerebro_cli
-        r = cerebro_cli.preguntar(contexto + "\n\n" + pregunta, SISTEMA, modelo=self.modelo, effort=effort or self.effort,
-                                  timeout_s=self.timeout_cli, exe=cerebro_cli.ejecutable(self.claude_exe))
-        if not r.ok:
-            log.warning(f"cerebro ({origen}) por Claude Code falló: {r.error}")
-            return "", 0, 0
-        log.info(f"cerebro ({origen}) por Claude Code · {r.duracion_s:.1f} s · {r.tokens_in}+{r.tokens_out} tokens · sesión de la suscripción")
-        return r.texto, r.tokens_in, r.tokens_out
-
-    def _preguntar_api(self, pregunta: str, contexto: str, max_tokens: int = 800, effort: str | None = None,
-                       herramientas: list | None = None, origen: str = "veto") -> tuple[str, int, int]:
-        import anthropic
-        client = self._client()
-        mensajes = [{"role": "user", "content": contexto + "\n\n" + pregunta}]
-        ti = to = 0
+        ejecutor = self._cliente if self._cliente is not None else cerebro_cli.preguntar
+        kw = {"modelo": self.modelo, "effort": effort or self.effort, "timeout_s": timeout_s or self.timeout_cli,
+              "exe": cerebro_cli.ejecutable(self.claude_exe)}
+        if herramientas:
+            kw["herramientas"] = list(herramientas)
+            kw["permitidas"] = list(herramientas)
         try:
-            for _ in range(4):                 # pause_turn de las herramientas de servidor (búsqueda web)
-                kw = {"tools": herramientas} if herramientas else {}
-                resp = client.beta.messages.create(
-                    model=self.modelo, max_tokens=max_tokens,
-                    betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-                    output_config={"effort": effort or self.effort},
-                    system=[{"type": "text", "text": SISTEMA, "cache_control": {"type": "ephemeral"}}],
-                    messages=mensajes, **kw,
-                )
-                try:
-                    registrar_gasto(self.modelo, resp.usage, origen, self.gasto_path)
-                except Exception as e:  # noqa: BLE001 — el registro nunca tumba la llamada
-                    log.warning(f"cerebro: no se pudo registrar el gasto: {e}")
-                ti += _u(resp.usage, "input_tokens")
-                to += _u(resp.usage, "output_tokens")
-                if resp.stop_reason != "pause_turn":
-                    break
-                mensajes = mensajes + [{"role": "assistant", "content": resp.content}]
-        except anthropic.AuthenticationError:
-            self._clave_invalida = True
-            log.error("cerebro: ANTHROPIC_API_KEY inválida o revocada (console.anthropic.com → API Keys); "
-                      "sigo con la capa determinista")
+            r = ejecutor(contexto + "\n\n" + pregunta, SISTEMA, **kw)
+        except Exception as e:  # noqa: BLE001 — el cerebro nunca tumba al agente
+            log.warning(f"cerebro ({origen}) por Claude Code falló: {type(e).__name__}: {e}")
             return "", 0, 0
-        except anthropic.RateLimitError:
-            log.warning("cerebro: rate limit; sin opinión esta vez")
+        if not getattr(r, "ok", False):
+            log.warning(f"cerebro ({origen}) por Claude Code falló: {getattr(r, 'error', None)}")
             return "", 0, 0
-        except anthropic.APIStatusError as e:
-            if e.status_code == 400 and "credit balance" in str(e).lower():
-                self._sin_credito = True
-                log.error("cerebro: la cuenta de la API no tiene créditos (console.anthropic.com → Plans & Billing); "
-                          "sigo con la capa determinista hasta que haya saldo")
-                return "", 0, 0
-            log.error(f"cerebro: error de API {e.status_code}: {e.message}")
-            return "", 0, 0
-        except anthropic.APIConnectionError:
-            log.warning("cerebro: sin conexión con la API")
-            return "", 0, 0
-        if resp.stop_reason == "refusal":
-            return "", 0, 0
-        texto = "".join(b.text for b in resp.content if getattr(b, "type", "") == "text").strip()
-        return texto, ti, to
+        log.info(f"cerebro ({origen}) por Claude Code · {getattr(r, 'duracion_s', 0.0):.1f} s · "
+                 f"{r.tokens_in}+{r.tokens_out} tokens · sesión de la suscripción")
+        return str(r.texto or ""), int(r.tokens_in), int(r.tokens_out)
 
     # ------------------------------------------------------ segunda opinión --
     def segunda_opinion(self, hoy: str, senal: dict, estado: dict, pensamientos: list[str]) -> Opinion | None:
@@ -401,7 +315,7 @@ class Cerebro:
             "mercado sin liquidez, pérdida del día cerca del límite). Cerrar solo para reducir riesgo con motivo concreto; "
             "nunca abres, agrandas ni mueves stops.")
         texto, ti, to = self._preguntar(pregunta, txt, max_tokens=2500, origen="lectura")
-        d = _json_de(texto) if texto else None
+        d = _json_de(texto, ("sesgo", "permitir_entradas", "cerrar", "razon")) if texto else None
         if not d:
             if texto:
                 log.warning(f"cerebro: lectura no parseable: {texto[:120]!r}")
@@ -415,25 +329,28 @@ class Cerebro:
 
     # ----------------------------------------------------------- briefing --
     def briefing(self, hoy: str, sesion: str, hora_txt: str, contexto: dict) -> dict | None:
-        """Apertura de sesión con búsqueda web: calendario, noticias y ventanas a evitar."""
-        # usa la herramienta de búsqueda web de la API: sigue en la API (pendiente de decisión de Esteban)
-        if not self.briefing_activo or not self._api_disponible() or not self.presupuesto_ok("briefing") or not self._cupo(hoy):
+        """Apertura de sesión con búsqueda web (WebSearch/WebFetch de Claude Code): calendario, noticias y ventanas a evitar."""
+        if not self.briefing_activo or not self.disponible() or not self.presupuesto_ok("briefing") or not self._cupo(hoy):
             return None
-        herramientas = [{"type": "web_search_20260209", "name": "web_search", "max_uses": self.briefing_busquedas}]
+        herramientas = ["WebSearch", "WebFetch"]
         txt = (f"ABRE LA SESIÓN {sesion.upper()} · {hora_txt}.\nESTADO:\n"
                + json.dumps(contexto, ensure_ascii=False, default=str)[:6000])
         pregunta = (
             "Busca en la web el calendario económico de las próximas 8 horas y las noticias que muevan NAS100/SPX500 "
-            "(datos de EE. UU., Europa, China/Japón, bancos centrales, resultados grandes). Después responde con un "
+            f"(datos de EE. UU., Europa, China/Japón, bancos centrales, resultados grandes), con {self.briefing_busquedas} "
+            "búsquedas como máximo. Después responde con un "
             'JSON (puede ir después de tu texto): {"eventos": [{"hora_et": "HH:MM", "evento": "...", "impacto": '
             '"alto"|"medio"|"bajo"}], "evitar": [{"desde": "HH:MM", "hasta": "HH:MM", "motivo": "..."}], '
             '"sesgo": "alcista"|"bajista"|"neutral", "resumen": "<3-4 frases con lo importante y fuentes>"}. '
             "En `evitar` pon solo ventanas ET alrededor de datos de alto impacto (±10 min). Si no encuentras nada "
-            "fiable, eventos vacío: no inventes horas.")
+            "fiable, eventos vacío: no inventes horas. El JSON es obligatorio aunque no encuentres nada: válido (comillas "
+            "dobles, sin comentarios), en un bloque ```json, y las fuentes van dentro de `resumen`.")
         texto, ti, to = self._preguntar(pregunta, txt, max_tokens=6000, effort=self.effort_briefing,
-                                        herramientas=herramientas, origen="briefing")
-        d = _json_de(texto) if texto else None
+                                        herramientas=herramientas, origen="briefing", timeout_s=self.timeout_briefing)
+        d = _json_de(texto, ("eventos", "evitar", "sesgo", "resumen")) if texto else None
         if not d:
+            if texto:
+                log.warning(f"cerebro: briefing sin JSON parseable: {texto[-300:]!r}")
             return None
         evitar = []
         for v in d.get("evitar") or []:
@@ -477,7 +394,7 @@ class Cerebro:
             '"resumen": "<2 frases sobre la cartera>", "aprendizaje": "<1 frase: qué aprendiste hoy que debería guiar la próxima '
             'investigación o regla (propuesta, no cambio)>"}')
         texto, ti, to = self._preguntar(pregunta, txt, max_tokens=4000, origen="revision_bots")
-        d = _json_de(texto) if texto else None
+        d = _json_de(texto, ("bots", "resumen", "aprendizaje")) if texto else None
         if not d:
             return None
         bots = {}

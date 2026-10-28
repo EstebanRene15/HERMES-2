@@ -1,6 +1,32 @@
 # CHANGELOG — Hermes
 
-## v1.9.1 — 2026-10-28
+## v2.0.0 — 2026-10-27
+
+### Interfaz y voz de Kairós, con Hermes como nombre; Claude Code como único cerebro
+- Cambio solo de lo visual y la voz, más la eliminación de la API que pidió Esteban. La lógica de trading, el
+  gestor, los bots, la guardia y la bitácora no cambian.
+- `orbe/HermesOrbe.cs`: orbe WPF en C# 5, un solo archivo compilado con el csc de Windows (`orbe/compilar.ps1`).
+  Esfera de 74 px con paletas por estado, barra de vidrio, panel de respuesta y menú de clic derecho. Tiene
+  instancia única, atajo Ctrl+Alt+Espacio y posición y voz en `state/orbe.cfg`. Solo dibuja y manda.
+- `hermes/interfaz/servidor.py` (`hermes interfaz`): HTTP solo en 127.0.0.1:8791, con token por arranque, Host
+  obligatorio y cuerpo de 64 KB como máximo. Lleva la máquina de estados, los avisos de la bitácora, las opciones
+  del menú y los permisos. Claude Code no corre kill_switch, iniciar_agente ni detener_agente sin «Permitir» o un
+  «sí». La hibernación cierra lo abierto, detiene el gestor y los bots y apaga la interfaz.
+- Voz: una sola, «Microsoft Jorge» (es-MX), por SAPI con NaturalVoiceSAPIAdapter v0.2.9 y un PowerShell
+  persistente. El respaldo es Piper es_MX-ald y, si tampoco está, solo texto. `scripts/instalar_voz.ps1` es
+  idempotente. `habla.py` aporta para_voz y estilo_jarvis. El micrófono Vosk se conserva.
+- Desviación deliberada: MCI reproduce con «play» y sondeo de «status mode» en vez de «play wait». Un alias de MCI
+  pertenece al hilo que lo abrió, y con «play wait» el silencio no corta.
+- Claude Code como único cerebro. La conversación va con `--resume` y las herramientas de Hermes por MCP
+  (`hermes/interfaz/mcp_hermes.py`). El briefing usa WebSearch y WebFetch de Claude Code. No queda cliente de la
+  API ni lectura de ANTHROPIC_API_KEY. Se borraron `scripts/configurar_clave_api.*`.
+- `pyproject.toml`: fuera los extras `orbe` (anthropic) y edge-tts, pygame y pyttsx3.
+- Arreglo de integración: iniciar_agente y detener_agente, cuando los pide Claude, miran el gestor vivo, no el
+  `estado.json` del agente anterior. Antes podían lanzar un segundo gestor con los bots duplicados, o no detener
+  nada.
+- Suite 241 → 371 pruebas.
+
+## v1.9.1 — 2026-10-27
 
 ### Claude Code como cerebro (plan Max, sin API key) y Hermes como aplicación
 - `hermes/ejecucion/cerebro_cli.py`: el cerebro corre la CLI `claude -p --output-format stream-json --verbose

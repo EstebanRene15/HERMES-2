@@ -15,6 +15,7 @@ from hermes.ejecucion import cerebro as CB  # noqa: E402
 from hermes.ejecucion import seleccion as S  # noqa: E402
 from hermes.ejecucion.broker import BrokerSimulado, Posicion  # noqa: E402
 from hermes.ejecucion.cerebro import Cerebro, costo_usd, leer_gasto, registrar_gasto  # noqa: E402
+from hermes.ejecucion.cerebro_cli import Respuesta  # noqa: E402
 from hermes.ejecucion.cli import celdas_de_cartera  # noqa: E402
 from hermes.ejecucion.guardia import Contexto, Guardia, Limites  # noqa: E402
 from hermes.ejecucion.journal import Journal, fecha_operativa  # noqa: E402
@@ -139,39 +140,52 @@ def test_presupuesto_corta_lecturas_antes_que_vetos(tmp_path):
     assert not cb.presupuesto_ok("veto")
 
 
-class _Cliente:
+class _ClaudeFalso:
+    """Ejecutor con la firma de cerebro_cli.preguntar; guion de textos (v2.0: Claude Code, sin API)."""
+
     def __init__(self, guion):
         self.guion, self.llamadas = list(guion), []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
 
-    def _create(self, **kw):
-        self.llamadas.append(kw)
-        stop, texto = self.guion.pop(0)
-        return SimpleNamespace(stop_reason=stop, content=[SimpleNamespace(type="text", text=texto)], usage=_usage(100, 50))
+    def __call__(self, texto, sistema, **kw):
+        self.llamadas.append({"texto": texto, "sistema": sistema, **kw})
+        return Respuesta(texto=self.guion.pop(0), ok=True, usage={"input_tokens": 100, "output_tokens": 50})
 
 
 def test_lectura_normaliza_y_respeta_poderes(tmp_path):
     js = json.dumps({"sesgo": "bajista", "confianza": 0.7, "permitir_entradas": False, "cerrar": [42, "x"],
                      "razon": "CPI en 8 min", "lectura": "...", "vigilar": "spread"})
-    cb = Cerebro({"activo": True, "gasto_path": str(tmp_path / "g.json")}, cliente=_Cliente([("end_turn", js)]))
+    cb = Cerebro({"activo": True, "gasto_path": str(tmp_path / "g.json")}, cliente=_ClaudeFalso([js]))
     r = cb.lectura("2026-10-28", {"precio": 1})
-    assert r["permitir_entradas"] is False and r["cerrar"] == [42] and r["sesgo"] == "bajista"
-    assert leer_gasto(tmp_path / "g.json")["por_origen"]["lectura"] > 0
+    assert r["permitir_entradas"] is False and r["cerrar"] == [42] and r["sesgo"] == "bajista" and r["tokens"] == [100, 50]
+    assert leer_gasto(tmp_path / "g.json")["llamadas"] == 0          # Claude Code (plan Max) no suma gasto en USD
     cb2 = Cerebro({"activo": True, "puede_bloquear": False, "puede_cerrar": False, "gasto_path": str(tmp_path / "h.json")},
-                  cliente=_Cliente([("end_turn", js)]))
+                  cliente=_ClaudeFalso([js]))
     r2 = cb2.lectura("2026-10-28", {})
     assert r2["permitir_entradas"] is True and r2["cerrar"] == []
 
 
-def test_briefing_sigue_pause_turn_y_filtra_ventanas(tmp_path):
+def test_briefing_usa_la_web_de_claude_code_y_filtra_ventanas(tmp_path):
+    """Antes (API): pause_turn de web_search. Ahora: WebSearch/WebFetch de Claude Code en una sola llamada."""
     js = json.dumps({"eventos": [{"hora_et": "08:30", "evento": "CPI", "impacto": "alto"}],
                      "evitar": [{"desde": "08:20", "hasta": "08:40", "motivo": "CPI"}, {"desde": "mañana", "hasta": "x"}],
                      "sesgo": "neutral", "resumen": "CPI a las 08:30 ET."})
-    cl = _Cliente([("pause_turn", "buscando"), ("end_turn", "Encontré esto:\n" + js)])
+    cl = _ClaudeFalso(["Encontré esto:\n" + js])
     cb = Cerebro({"activo": True, "gasto_path": str(tmp_path / "g.json")}, cliente=cl)
     r = cb.briefing("2026-10-28", "londres", "03:00 ET", {})
-    assert len(cl.llamadas) == 2 and cl.llamadas[0]["tools"][0]["type"] == "web_search_20260209"
+    assert len(cl.llamadas) == 1 and cl.llamadas[0]["herramientas"] == ["WebSearch", "WebFetch"]
+    assert cl.llamadas[0]["permitidas"] == ["WebSearch", "WebFetch"] and cl.llamadas[0]["effort"] == "medium"
     assert r["evitar"] == [{"desde": "08:20", "hasta": "08:40", "motivo": "CPI"}] and r["eventos"][0]["evento"] == "CPI"
+    assert Cerebro({"activo": True, "briefing": False}, cliente=cl).briefing("2026-10-28", "ny", "09:30", {}) is None
+
+
+def test_briefing_encuentra_el_json_entre_llaves_y_fuentes(tmp_path):
+    """Claude Code con WebSearch responde con texto, el bloque ```json y una sección de fuentes; puede haber llaves sueltas."""
+    js = json.dumps({"eventos": [], "evitar": [{"desde": "13:50", "hasta": "14:40", "motivo": "FOMC"}], "sesgo": "neutral",
+                     "resumen": "FOMC a las 14:00 ET (Kiplinger)."})
+    texto = "Revisé {el calendario} y {noticias}.\n```json\n" + js + "\n```\n\nSources:\n- [Kiplinger](https://www.kiplinger.com) {x}"
+    r = Cerebro({"activo": True, "gasto_path": str(tmp_path / "g.json")}, cliente=_ClaudeFalso([texto])).briefing("d", "asia", "21:00 ET", {})
+    assert r["evitar"] == [{"desde": "13:50", "hasta": "14:40", "motivo": "FOMC"}] and "Kiplinger" in r["resumen"]
+    assert Cerebro({"activo": True}, cliente=_ClaudeFalso(["No encontré nada fiable."])).briefing("d", "asia", "x", {}) is None
 
 
 # ------------------------------------------------------------ cartera viva --

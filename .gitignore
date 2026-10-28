@@ -50,3 +50,9 @@ output/multiactivo/fase2_diario/exploracion_H*.csv
 output/multiactivo/fase2_diario/holdout_H*.csv
 # control en vivo de los bots (lo escriben Hermes y los bots cada ciclo)
 state/bots/
+# v2.0 interfaz: voces y modelos descargados, el orbe compilado y el estado local del orbe
+modelos/
+orbe/*.exe
+state/voz_cache/
+state/orbe.cfg
+state/hibernando.json

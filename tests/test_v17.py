@@ -1,9 +1,9 @@
-"""v1.7: sesiones (Fase 1d), cerebro (Claude como segunda cabeza), voz, orbe con agente externo, auto-mejora."""
+"""v1.7: sesiones (Fase 1d), cerebro (Claude como segunda cabeza; desde v2.0 por Claude Code), voz, orbe con agente
+externo, auto-mejora."""
 import json
 import sys
 import time
 from pathlib import Path
-from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
@@ -19,6 +19,7 @@ from hermes.ejecucion import agente as A  # noqa: E402
 from hermes.ejecucion import orbe as O  # noqa: E402
 from hermes.ejecucion.broker import BrokerSimulado  # noqa: E402
 from hermes.ejecucion.cerebro import Cerebro  # noqa: E402
+from hermes.ejecucion.cerebro_cli import Respuesta  # noqa: E402
 from hermes.ejecucion.guardia import Guardia, Limites  # noqa: E402
 from hermes.ejecucion.journal import Journal  # noqa: E402
 from hermes.ejecucion.voz import normalizar  # noqa: E402
@@ -82,32 +83,35 @@ def test_sesiones_archivadas_todas_no_pasan():
 
 
 # ----------------------------------------------------------------- cerebro --
-class _ClienteFalso:
-    def __init__(self, texto, stop="end_turn"):
-        self.texto, self.stop, self.llamadas = texto, stop, []
-        self.beta = SimpleNamespace(messages=SimpleNamespace(create=self._create))
+class _ClaudeFalso:
+    """Ejecutor con la firma de cerebro_cli.preguntar (v2.0: el cerebro es Claude Code, sin API)."""
 
-    def _create(self, **kw):
-        self.llamadas.append(kw)
-        return SimpleNamespace(stop_reason=self.stop, content=[SimpleNamespace(type="text", text=self.texto)],
-                               usage=SimpleNamespace(input_tokens=10, output_tokens=5))
+    def __init__(self, texto, ok=True):
+        self.texto, self.ok, self.llamadas = texto, ok, []
+
+    def __call__(self, texto, sistema, **kw):
+        self.llamadas.append({"texto": texto, "sistema": sistema, **kw})
+        if not self.ok:
+            return Respuesta(error="error_during_execution: la CLI falló")
+        return Respuesta(texto=self.texto, ok=True, usage={"input_tokens": 10, "output_tokens": 5})
 
 
-def test_cerebro_inactivo_o_sin_credenciales_devuelve_none(monkeypatch):
+def test_cerebro_inactivo_o_sin_cli_devuelve_none(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     assert Cerebro({"activo": False}).segunda_opinion("2026-10-27", {}, {}, []) is None
-    assert Cerebro({"activo": True}).segunda_opinion("2026-10-27", {}, {}, []) is None      # sin key
+    assert Cerebro({"activo": True}).segunda_opinion("2026-10-27", {}, {}, []) is None      # conftest: sin CLI
+    assert Cerebro({"activo": False}, cliente=_ClaudeFalso("{}")).segunda_opinion("d", {}, {}, []) is None
 
 
 def test_cerebro_veta_y_respeta_el_cupo():
-    cl = _ClienteFalso('{"accion": "pausar", "razon": "spread muy ancho"}')
+    cl = _ClaudeFalso('{"accion": "pausar", "razon": "spread muy ancho"}')
     cb = Cerebro({"activo": True, "max_llamadas_dia": 1}, cliente=cl)
     op = cb.segunda_opinion("2026-10-27", {"id": "X"}, {"pnl_dia": 0}, ["10:00 ET → CONTINUAR"])
     assert op.accion == "pausar" and "spread" in op.razon and op.tokens_in == 10
-    assert cl.llamadas[0]["model"] == "claude-opus-5-5" and cl.llamadas[0]["fallbacks"] == "default"
+    assert cl.llamadas[0]["modelo"] == "claude-opus-5-5" and not cl.llamadas[0].get("herramientas")   # veto sin herramientas
     assert cb.segunda_opinion("2026-10-27", {}, {}, []) is None                         # cupo agotado
-    assert Cerebro({"activo": True}, cliente=_ClienteFalso("no es json")).segunda_opinion("d", {}, {}, []) is None
-    assert Cerebro({"activo": True}, cliente=_ClienteFalso("x", stop="refusal")).segunda_opinion("d", {}, {}, []) is None
+    assert Cerebro({"activo": True}, cliente=_ClaudeFalso("no es json")).segunda_opinion("d", {}, {}, []) is None
+    assert Cerebro({"activo": True}, cliente=_ClaudeFalso("x", ok=False)).segunda_opinion("d", {}, {}, []) is None
 
 
 def test_cerebro_auditoria_escribe_md_y_propuesta(tmp_path, monkeypatch):
@@ -115,7 +119,7 @@ def test_cerebro_auditoria_escribe_md_y_propuesta(tmp_path, monkeypatch):
     carpeta = tmp_path / "2026-10-27"
     carpeta.mkdir()
     (carpeta / "trades.jsonl").write_text('{"pnl_neto": -3.0, "slippage_pts": 0.5}\n', encoding="utf-8")
-    cb = Cerebro({"activo": True}, cliente=_ClienteFalso("## Qué pasó\n1 trade.\n## Propuestas\n- nada"))
+    cb = Cerebro({"activo": True}, cliente=_ClaudeFalso("## Qué pasó\n1 trade.\n## Propuestas\n- nada"))
     p = cb.auditoria_diaria(carpeta, {"pnl_dia": -3.0})
     assert p.exists() and "Qué pasó" in p.read_text(encoding="utf-8")
     assert (tmp_path / "state" / "propuestas" / "2026-10-27.md").exists()
@@ -138,7 +142,7 @@ def _agente(tmp_path, modo, cerebro=None):
 
 def test_agente_con_cerebro_que_veta_no_envia_y_lo_registra(tmp_path, monkeypatch):
     monkeypatch.setattr("hermes.ejecucion.cerebro.RAIZ", tmp_path)      # la auditoría de prueba no escribe en state/
-    cb = Cerebro({"activo": True, "max_llamadas_dia": 100}, cliente=_ClienteFalso('{"accion":"pausar","razon":"veto de prueba"}'))
+    cb = Cerebro({"activo": True, "max_llamadas_dia": 100}, cliente=_ClaudeFalso('{"accion":"pausar","razon":"veto de prueba"}'))
     ag, br, cart = _agente(tmp_path, "tuberia", cerebro=cb)
     r = cart.replay()[0]
     assert r["ordenes"] == 0 and r["bloqueadas"] >= 1
@@ -148,7 +152,7 @@ def test_agente_con_cerebro_que_veta_no_envia_y_lo_registra(tmp_path, monkeypatc
 
 def test_agente_con_cerebro_que_continua_envia(tmp_path, monkeypatch):
     monkeypatch.setattr("hermes.ejecucion.cerebro.RAIZ", tmp_path)
-    cb = Cerebro({"activo": True, "max_llamadas_dia": 100}, cliente=_ClienteFalso('{"accion":"continuar","razon":"ok"}'))
+    cb = Cerebro({"activo": True, "max_llamadas_dia": 100}, cliente=_ClaudeFalso('{"accion":"continuar","razon":"ok"}'))
     ag, br, cart = _agente(tmp_path, "tuberia", cerebro=cb)
     r = cart.replay()[0]
     assert r["ordenes"] >= 1

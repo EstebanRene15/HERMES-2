@@ -1,20 +1,25 @@
 """
 Hermes — ejecucion/cerebro_cli.py
-Claude Code como cerebro: la CLI `claude` corre como subproceso con la sesión del plan Max ya iniciada en
-este PC. No usa API key (se quita ANTHROPIC_API_KEY del entorno del subproceso para que la CLI no la tome).
+Claude Code como ÚNICO cerebro (decisión de Esteban 2026-10-27: sin la API de Anthropic): la CLI `claude` corre
+como subproceso con la sesión del plan Max ya iniciada en este PC. No usa API key (se quita ANTHROPIC_API_KEY del
+entorno del subproceso para que la CLI no la tome).
 
   claude -p --output-format stream-json --verbose --append-system-prompt "<sistema>"
          [--resume <session_id>] [--model <modelo>] [--effort <nivel>]
-         --tools "" --strict-mcp-config [--no-session-persistence]
+         --tools "<integradas>" --strict-mcp-config [--mcp-config <json>]
+         [--allowedTools <n1> <n2> ...] [--permission-prompt-tool <herramienta>] [--no-session-persistence]
 
   - El texto del usuario va por STDIN en UTF-8, nunca como argumento.
   - stdout se lee línea a línea como JSON: el evento "system" trae el session_id; la respuesta es el campo
-    "result" del evento "result" (is_error o subtype distinto de "success" → error).
+    "result" del evento "result" (is_error o subtype distinto de "success" → error). `on_evento` recibe cada
+    evento (la conversación lo usa para el progreso: "Consultando el estado…", "Buscando en la web…").
   - El historial se mantiene con --resume <session_id> en vez de reenviar mensajes.
   - Windows: sin ventana (CREATE_NO_WINDOW). Timeout configurable que mata el proceso. Un candado entre hilos
     y entre procesos (archivo) impide dos llamadas a la vez.
-  - `--tools ""` y `--strict-mcp-config` dejan al cerebro sin herramientas ni conectores, igual que las llamadas
-    de la API que reemplaza (ninguna usaba herramientas).
+  - Herramientas: por defecto `--tools ""` (sin herramientas integradas: veto, lecturas, auditorías). El briefing
+    pasa ["WebSearch", "WebFetch"]; la conversación además el servidor MCP `hermes` (hermes/interfaz/mcp_hermes.py)
+    con --allowedTools y --permission-prompt-tool. Siempre --strict-mcp-config: solo los servidores MCP que se
+    pasan acá, nunca los conectores de la cuenta.
 
 Ejecutable: `claude` en el PATH, %USERPROFILE%\\.local\\bin\\claude.exe, `[cerebro] claude_exe` en hermes.toml,
 o el claude.exe más reciente de la extensión de VS Code (~/.vscode/extensions/anthropic.claude-code-*).
@@ -52,6 +57,7 @@ class Respuesta:
     fuente_clave: str | None = None               # apiKeySource del evento system: "none" = sesión de la suscripción
     modelo: str | None = None
     duracion_s: float = 0.0
+    permisos_denegados: list = field(default_factory=list)   # permission_denials del evento result
 
     @property
     def tokens_in(self) -> int:
@@ -87,7 +93,8 @@ def _candado(espera_s: float):
 
 
 def comando(exe: str, sistema: str, session_id: str | None = None, modelo: str | None = None, effort: str | None = None,
-            persistir: bool = False) -> list[str]:
+            persistir: bool = False, herramientas: list[str] | None = None, mcp_config: dict | None = None,
+            permitidas: list[str] | None = None, permiso_tool: str | None = None) -> list[str]:
     cmd = [exe, "-p", "--output-format", "stream-json", "--verbose", "--append-system-prompt", sistema]
     if session_id:
         cmd += ["--resume", session_id]
@@ -95,14 +102,21 @@ def comando(exe: str, sistema: str, session_id: str | None = None, modelo: str |
         cmd += ["--model", modelo]
     if effort:
         cmd += ["--effort", effort]
-    cmd += ["--tools", "", "--strict-mcp-config"]
+    cmd += ["--tools", ",".join(herramientas) if herramientas else "", "--strict-mcp-config"]
+    if mcp_config:
+        # JSON compacto y en ASCII (\uXXXX): viaja intacto por la línea de comandos de Windows
+        cmd += ["--mcp-config", json.dumps(mcp_config, ensure_ascii=True, separators=(",", ":"))]
+    if permitidas:
+        cmd += ["--allowedTools", *permitidas]
+    if permiso_tool:
+        cmd += ["--permission-prompt-tool", permiso_tool]
     if not persistir and not session_id:
         cmd += ["--no-session-persistence"]
     return cmd
 
 
-def interpretar(lineas) -> Respuesta:
-    """Eventos stream-json → Respuesta. `lineas` es un iterable de str."""
+def interpretar(lineas, on_evento=None) -> Respuesta:
+    """Eventos stream-json → Respuesta. `lineas` es un iterable de str; `on_evento(evento)` se llama con cada uno."""
     r = Respuesta()
     for ln in lineas:
         ln = ln.strip()
@@ -112,6 +126,13 @@ def interpretar(lineas) -> Respuesta:
             ev = json.loads(ln)
         except ValueError:
             continue
+        if not isinstance(ev, dict):
+            continue
+        if on_evento is not None:
+            try:
+                on_evento(ev)
+            except Exception as e:  # noqa: BLE001 — un observador roto nunca tumba la llamada
+                log.warning(f"cerebro_cli: on_evento falló: {type(e).__name__}: {e}")
         tipo = ev.get("type")
         if tipo == "system" and ev.get("session_id"):
             r.session_id = ev["session_id"]
@@ -121,6 +142,7 @@ def interpretar(lineas) -> Respuesta:
             r.session_id = ev.get("session_id") or r.session_id
             r.usage = ev.get("usage") or {}
             r.costo_referencia_usd = ev.get("total_cost_usd")
+            r.permisos_denegados = list(ev.get("permission_denials") or [])
             if ev.get("is_error") or ev.get("subtype") != "success":
                 r.ok = False
                 r.error = f"{ev.get('subtype')}: {str(ev.get('result') or ev.get('errors') or '')[:300]}"
@@ -134,11 +156,14 @@ def interpretar(lineas) -> Respuesta:
 
 def preguntar(texto: str, sistema: str, session_id: str | None = None, modelo: str | None = None, effort: str | None = None,
               timeout_s: float = 180.0, exe: str | None = None, persistir: bool = False, cwd: Path | None = None,
-              _popen=subprocess.Popen) -> Respuesta:
+              _popen=subprocess.Popen, herramientas: list[str] | None = None, mcp_config: dict | None = None,
+              permitidas: list[str] | None = None, permiso_tool: str | None = None, on_evento=None) -> Respuesta:
+    """Una llamada a Claude Code. Nunca lanza: los fallos vuelven como Respuesta(ok=False, error=...)."""
     exe = exe or ejecutable()
     if not exe:
         return Respuesta(error="no encuentro la CLI de Claude Code (claude en el PATH, ~/.local/bin/claude.exe o la extensión de VS Code)")
-    cmd = comando(exe, sistema, session_id, modelo, effort, persistir)
+    cmd = comando(exe, sistema, session_id, modelo, effort, persistir, herramientas=herramientas, mcp_config=mcp_config,
+                  permitidas=permitidas, permiso_tool=permiso_tool)
     env = os.environ.copy()
     for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL"):
         env.pop(k, None)                       # que la CLI use la sesión del plan Max, nunca la API key
@@ -166,7 +191,7 @@ def preguntar(texto: str, sistema: str, session_id: str | None = None, modelo: s
                     p.stdin.write(texto.encode("utf-8"))
                     p.stdin.close()
                 lineas = (b.decode("utf-8", errors="replace") for b in iter(p.stdout.readline, b""))
-                r = interpretar(lineas)
+                r = interpretar(lineas, on_evento)
                 p.wait(timeout=10)
                 lector.join(timeout=5)
                 err = b"".join(errores).decode("utf-8", errors="replace").strip()

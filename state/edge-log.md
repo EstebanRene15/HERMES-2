@@ -740,3 +740,54 @@ pre-registra para confirmación 2023 →; nada se aplica en vivo sin pasar la pu
 - mutación: opening_range_5m rr=1.0 (grilla base 4 combos; esta: 2)
 
 ### Resultado del lote automático 2026-10-26 (`C:\Users\Fernando Sacristan\Desktop\Hernes\hermes-repo\output\mejora\2026-10-26\piloto`): 0 de 6 celdas PASAN; mejor: {'estrategia': 'liquidity_sweep', 'contrato': 'MNQ', 'n_oos': 185, 'exp_R_base': 0.04354025357193044, 'exp_R_estres': 0.024544281896458426, 'p_corr_base': 0.9999999997027151, 'veredicto': 'NO PASA'}
+
+## 2026-10-27 — PRE-REGISTRO Fase 2 multiactivo: Nasdaq, S&P 500, oro y EUR/USD en 15 min (escrito ANTES de correr)
+
+Pedido de Esteban (2026-10-27): un bot con ventaja estadística por instrumento (Nasdaq, S&P 500, oro,
+euro-dólar), con mapa de calor de movimientos grandes por sesión. Escrito después de los mapas
+descriptivos (`output/multiactivo/mapas/`, solo tramo de exploración) y ANTES de cualquier backtest.
+
+**Datos y partición** (`hermes/multiactivo/datos.py`, nada comprado):
+- NQ, ES: exploración = futuros MNQ/MES (Databento) agregados a 15 min, 2019-05-06 → 2022-12-30.
+  Holdout = CFD del broker (USTEC.f, US500.f) 2023-01-03 → 2026-10-27. Respeta la partición fija del
+  proyecto: 2023→ solo se abre para hipótesis pre-registradas que pasen su piloto.
+- XAU, EUR: CFD del broker (XAUUSD, EURUSD) M15. Exploración 2022-08-15 / 2022-10-31 → 2025-06-30.
+  Holdout 2025-07-01 → 2026-10-27, intocable hasta el piloto.
+- Hora del servidor = NY + 7 h todo el año (verificado con la pausa diaria). Todas las horas son ET.
+
+**Costos:** spread mediano del CFD por hora ET (tabla de todo el CFD: es costo, no retorno).
+Base = 1,2 × spread por operación; estrés = 2,0 × spread. Entrada a la apertura de la barra siguiente
+a la señal. Si stop y objetivo caen en la misma barra, cuenta el stop.
+
+**Hipótesis (31 variantes en total, V = 31 para Šidák en exploración):**
+- **H16 Ruptura del rango asiático** (NQ, ES, XAU, EUR). Rango = máximo y mínimo de las barras
+  18:00 → 02:45. Entre 03:00 y 07:45, la primera barra que cierra fuera del rango entra a favor.
+  Stop en el punto medio del rango, objetivo rr × riesgo con rr ∈ {1,0; 2,0}, salida por tiempo al
+  cierre de la barra 10:45. Una operación por día. 8 variantes.
+- **H17 Momentum intradía de NY** (Gao, Han, Li y Zhou 2018) (NQ, ES). Signo del retorno entre el
+  cierre de la barra 15:45 del día anterior y el cierre de la barra 09:45. Entrada a favor a la
+  apertura de la barra 15:00 o 15:30 (2 variantes), salida al cierre de la barra 15:30. Stop
+  protector a 2 × ATR(14) de 15 min, que define 1 R. 4 variantes.
+- **H18 Ruptura del rango de apertura de NY** (NQ, ES, XAU, EUR). Rango = barra 09:30. Entre 09:45 y
+  11:30, la primera barra que cierra fuera entra a favor. Stop al otro lado del rango, rr ∈ {1,5; 2,0},
+  salida al cierre de la barra 15:30. Una por día. 8 variantes.
+- **H19 Reversión de movimientos grandes en Asia y Londres** (NQ, ES, XAU, EUR), inspirada en el mapa
+  (tras un movimiento grande, < 50 % sigue la hora siguiente). Barra con movimiento normalizado ≥ p90
+  (umbral expansivo, solo pasado) entre 19:00 y 07:45 → entrada en contra. Stop a 1 × el tamaño de
+  la barra, objetivo 1 R, salida por tiempo tras k barras con k ∈ {4; 8}. Una posición a la vez.
+  8 variantes.
+- **H20 Deriva de Asia** (NQ, ES, XAU). Largo a la apertura de la barra 18:15 (domingo a jueves),
+  salida al cierre de la barra 02:30. Stop 3 × ATR(14). 3 variantes.
+
+**Métrica:** R neto por operación (pnl en puntos − costo) / riesgo inicial en puntos. p = t de una
+cola sobre la media de R > 0.
+
+**Piloto (exploración) → pasa a holdout si:** n ≥ 100, expectancy > 0 en base Y estrés, y p sin
+corregir < 0,05. Se reporta también el p con Šidák sobre las 31 variantes.
+
+**Confirmación (holdout) = la puerta:** n ≥ 200, expectancy > 0 neta en base Y estrés, y p corregido
+por Šidák sobre el número de candidatas llevadas al holdout < 0,05. Solo lo que pase aquí es "bot con
+ventaja estadística". Si nada pasa, el resultado es válido y final (regla 5); lo mejor puede correr en
+modo tubería, etiquetado como no-edge.
+
+**Variantes acumuladas del proyecto antes de esta fase:** 7.109 + lotes automáticos.

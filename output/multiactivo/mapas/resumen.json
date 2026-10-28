@@ -1,0 +1,250 @@
+{
+ "NQ": {
+  "tramo": [
+   "2019-05-13 11:00:00-04:00",
+   "2022-12-30 16:45:00-05:00"
+  ],
+  "horas_con_mas_movimientos_grandes": {
+   "10": 0.3293,
+   "9": 0.2686,
+   "15": 0.2278,
+   "11": 0.2269
+  },
+  "horas_mas_eficientes": {
+   "10": 12.91,
+   "15": 10.7,
+   "9": 10.66,
+   "11": 10.13
+  },
+  "por_sesion": {
+   "asia": {
+    "p_grande": 0.0344,
+    "eficiencia": 3.5881,
+    "p_sigue_tras_grande": 0.4807,
+    "cont_neta_tras_grande": -0.0499,
+    "n_grandes": 1034
+   },
+   "cierre/pausa": {
+    "p_grande": 0.0638,
+    "eficiencia": 4.6298,
+    "p_sigue_tras_grande": 0.4673,
+    "cont_neta_tras_grande": -0.1531,
+    "n_grandes": 199
+   },
+   "londres": {
+    "p_grande": 0.0615,
+    "eficiencia": 4.8484,
+    "p_sigue_tras_grande": 0.4801,
+    "cont_neta_tras_grande": -0.0487,
+    "n_grandes": 1156
+   },
+   "ny": {
+    "p_grande": 0.2283,
+    "eficiencia": 10.5026,
+    "p_sigue_tras_grande": 0.5022,
+    "cont_neta_tras_grande": -0.0349,
+    "n_grandes": 5504
+   },
+   "preapertura Londres": {
+    "p_grande": 0.0492,
+    "eficiencia": 4.3502,
+    "p_sigue_tras_grande": 0.5135,
+    "cont_neta_tras_grande": 0.0472,
+    "n_grandes": 185
+   },
+   "preapertura NY": {
+    "p_grande": 0.0882,
+    "eficiencia": 5.9842,
+    "p_sigue_tras_grande": 0.4789,
+    "cont_neta_tras_grande": -0.063,
+    "n_grandes": 497
+   }
+  }
+ },
+ "ES": {
+  "tramo": [
+   "2019-05-13 11:00:00-04:00",
+   "2022-12-30 16:45:00-05:00"
+  ],
+  "horas_con_mas_movimientos_grandes": {
+   "10": 0.2787,
+   "15": 0.2577,
+   "9": 0.2316,
+   "11": 0.2001
+  },
+  "horas_mas_eficientes": {
+   "10": 7.6,
+   "15": 6.94,
+   "11": 6.03,
+   "9": 5.9
+  },
+  "por_sesion": {
+   "asia": {
+    "p_grande": 0.0371,
+    "eficiencia": 2.1957,
+    "p_sigue_tras_grande": 0.4745,
+    "cont_neta_tras_grande": -0.1032,
+    "n_grandes": 1117
+   },
+   "cierre/pausa": {
+    "p_grande": 0.0689,
+    "eficiencia": 2.9206,
+    "p_sigue_tras_grande": 0.414,
+    "cont_neta_tras_grande": -0.2141,
+    "n_grandes": 215
+   },
+   "londres": {
+    "p_grande": 0.0718,
+    "eficiencia": 3.2302,
+    "p_sigue_tras_grande": 0.4578,
+    "cont_neta_tras_grande": -0.1158,
+    "n_grandes": 1350
+   },
+   "ny": {
+    "p_grande": 0.213,
+    "eficiencia": 6.0261,
+    "p_sigue_tras_grande": 0.5005,
+    "cont_neta_tras_grande": -0.0721,
+    "n_grandes": 5135
+   },
+   "preapertura Londres": {
+    "p_grande": 0.0545,
+    "eficiencia": 2.888,
+    "p_sigue_tras_grande": 0.4878,
+    "cont_neta_tras_grande": 0.0355,
+    "n_grandes": 205
+   },
+   "preapertura NY": {
+    "p_grande": 0.0944,
+    "eficiencia": 3.8572,
+    "p_sigue_tras_grande": 0.4709,
+    "cont_neta_tras_grande": -0.097,
+    "n_grandes": 533
+   }
+  }
+ },
+ "XAU": {
+  "tramo": [
+   "2022-08-22 18:00:00-04:00",
+   "2025-06-30 23:45:00-04:00"
+  ],
+  "horas_con_mas_movimientos_grandes": {
+   "9": 0.325,
+   "10": 0.3059,
+   "8": 0.2476,
+   "11": 0.1774
+  },
+  "horas_mas_eficientes": {
+   "9": 15.46,
+   "10": 15.14,
+   "8": 13.62,
+   "11": 10.23
+  },
+  "por_sesion": {
+   "asia": {
+    "p_grande": 0.0518,
+    "eficiencia": 6.1023,
+    "p_sigue_tras_grande": 0.4774,
+    "cont_neta_tras_grande": -0.0182,
+    "n_grandes": 1217
+   },
+   "cierre/pausa": {
+    "p_grande": 0.0172,
+    "eficiencia": 3.7351,
+    "p_sigue_tras_grande": 0.5319,
+    "cont_neta_tras_grande": 0.0604,
+    "n_grandes": 47
+   },
+   "londres": {
+    "p_grande": 0.0817,
+    "eficiencia": 7.2073,
+    "p_sigue_tras_grande": 0.4624,
+    "cont_neta_tras_grande": -0.0896,
+    "n_grandes": 1198
+   },
+   "ny": {
+    "p_grande": 0.1508,
+    "eficiencia": 9.0023,
+    "p_sigue_tras_grande": 0.4821,
+    "cont_neta_tras_grande": -0.076,
+    "n_grandes": 2846
+   },
+   "preapertura Londres": {
+    "p_grande": 0.0961,
+    "eficiencia": 7.6193,
+    "p_sigue_tras_grande": 0.4574,
+    "cont_neta_tras_grande": -0.1218,
+    "n_grandes": 282
+   },
+   "preapertura NY": {
+    "p_grande": 0.2549,
+    "eficiencia": 13.5537,
+    "p_sigue_tras_grande": 0.5129,
+    "cont_neta_tras_grande": 0.1015,
+    "n_grandes": 1121
+   }
+  }
+ },
+ "EUR": {
+  "tramo": [
+   "2022-11-07 17:30:00-05:00",
+   "2025-06-30 23:45:00-04:00"
+  ],
+  "horas_con_mas_movimientos_grandes": {
+   "10": 0.3262,
+   "9": 0.2639,
+   "8": 0.2401,
+   "3": 0.1966
+  },
+  "horas_mas_eficientes": {
+   "10": 5.86,
+   "8": 5.49,
+   "9": 5.12,
+   "3": 4.5
+  },
+  "por_sesion": {
+   "asia": {
+    "p_grande": 0.0293,
+    "eficiencia": 2.0856,
+    "p_sigue_tras_grande": 0.4595,
+    "cont_neta_tras_grande": -0.189,
+    "n_grandes": 642
+   },
+   "cierre/pausa": {
+    "p_grande": 0.0209,
+    "eficiencia": 1.6401,
+    "p_sigue_tras_grande": 0.4474,
+    "cont_neta_tras_grande": -0.4311,
+    "n_grandes": 114
+   },
+   "londres": {
+    "p_grande": 0.1407,
+    "eficiencia": 3.7304,
+    "p_sigue_tras_grande": 0.4826,
+    "cont_neta_tras_grande": -0.143,
+    "n_grandes": 1921
+   },
+   "ny": {
+    "p_grande": 0.1425,
+    "eficiencia": 3.7145,
+    "p_sigue_tras_grande": 0.4857,
+    "cont_neta_tras_grande": -0.1555,
+    "n_grandes": 2522
+   },
+   "preapertura Londres": {
+    "p_grande": 0.1212,
+    "eficiencia": 3.5703,
+    "p_sigue_tras_grande": 0.4562,
+    "cont_neta_tras_grande": -0.3095,
+    "n_grandes": 331
+   },
+   "preapertura NY": {
+    "p_grande": 0.25,
+    "eficiencia": 5.3701,
+    "p_sigue_tras_grande": 0.5249,
+    "cont_neta_tras_grande": -0.0653,
+    "n_grandes": 1023
+   }
+  }
+ }
+}

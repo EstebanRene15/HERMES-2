@@ -223,6 +223,7 @@ class Acciones:
     proceso: subprocess.Popen | None = None
     log_path: Path | None = None
     estado_path: Path | None = None
+    subcomando: str = "ejecutar"             # v1.9: "gestor" → Hermes gestiona los bots ([orbe] proceso)
 
     def pausar(self) -> str:
         self.pausa.parent.mkdir(parents=True, exist_ok=True)
@@ -259,10 +260,13 @@ class Acciones:
             e = leer_estado(self.estado_path) or {}
             return f"Ya hay un agente escribiendo estado (pid {e.get('pid')}, modo {e.get('modo')}). No lanzo otro: `kill` o cierra ese proceso primero."
         modo = modo or self.modo_default
-        cmd = [sys.executable, "-X", "utf8", "-m", "hermes.cli", "ejecutar", "--broker", "mt5", "--modo", modo]
-        if self.cartera:
-            cmd += ["--cartera", self.cartera]
-        self.log_path = self.raiz / "output" / "agente" / "agente.log"
+        if self.subcomando == "gestor":
+            cmd = [sys.executable, "-X", "utf8", "-m", "hermes.cli", "gestor"]
+        else:
+            cmd = [sys.executable, "-X", "utf8", "-m", "hermes.cli", "ejecutar", "--broker", "mt5", "--modo", modo]
+            if self.cartera:
+                cmd += ["--cartera", self.cartera]
+        self.log_path = self.raiz / "output" / "agente" / ("gestor.log" if self.subcomando == "gestor" else "agente.log")
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         f = open(self.log_path, "a", encoding="utf-8")
         flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -294,7 +298,8 @@ def lanzar(c: Config | None = None, modo: str | None = None, cartera: str | None
     lim = ag_cfg["limites"]
     ks, pa = Path(lim["kill_switch"]), Path(lim.get("pausa", "state/PAUSA"))
     acciones = Acciones(RAIZ, ks if ks.is_absolute() else RAIZ / ks, pa if pa.is_absolute() else RAIZ / pa,
-                        modo or str(ag_cfg.get("modo_default", "observar")), cartera, estado_path=estado_path)
+                        modo or str(ag_cfg.get("modo_default", "observar")), cartera, estado_path=estado_path,
+                        subcomando=str(o_cfg.get("proceso", "ejecutar")))
     usar_claude = bool(o_cfg.get("claude", False)) and bool(os.environ.get("ANTHROPIC_API_KEY"))
     modelo = str(o_cfg.get("modelo", "claude-opus-5-5"))
     refresco = int(float(o_cfg.get("refresco_s", 2)) * 1000)

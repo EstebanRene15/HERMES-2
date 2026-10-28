@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.8.0"
+version = "1.9.0"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -84,6 +84,7 @@ MNQ = "USTEC.f"
 claude = true
 modelo = "claude-opus-5-5"
 refresco_s = 2
+proceso = "gestor"          # v1.9: "iniciar" desde el orbe lanza `hermes gestor` (Hermes gestiona los bots); "ejecutar" = agente anterior
 
 [cerebro]
 # Claude como segunda cabeza del agente (hermes/ejecucion/cerebro.py): veta entradas (pausar) y
@@ -286,3 +287,52 @@ min_riesgo_atr5 = [0.25]
 [confirmacion]
 exploracion_hasta = "2022-12-30"
 desde = "2023-01-03"
+
+# ---------------------------------------------------------------- bots (Fase 2)
+# Varios bots conectados al MT5, uno por instrumento, y Hermes como gestor (hermes/bots/, `hermes gestor`).
+# Ninguna variante de la Fase 2 pasó la puerta (state/edge-log.md 2026-10-27: 0/31 en 15 min, 0/12 diario):
+# los bots corren en modo TUBERÍA, etiquetados como no-edge (regla 9). Regla de elección fijada ANTES de
+# aplicarla (rules-changed 2026-10-27, sexta entrada): por instrumento, la variante intradía con mayor
+# expectancy en estrés en la exploración. Riesgo por operación 25 USD (0,25 %) como el resto de la cuenta.
+[bots]
+modo = "tuberia"
+activos = ["nq_orb", "es_orb", "xau_asia", "eur_orb"]
+
+[bots.nq_orb]
+instrumento = "NQ"
+hipotesis = "H18"
+params = { rr = 2.0 }
+magic = 27101
+riesgo_usd = 25.0
+
+[bots.es_orb]
+instrumento = "ES"
+hipotesis = "H18"
+params = { rr = 2.0 }
+magic = 27102
+riesgo_usd = 25.0
+
+[bots.xau_asia]
+instrumento = "XAU"
+hipotesis = "H20"
+params = {}
+magic = 27103
+riesgo_usd = 25.0
+
+[bots.eur_orb]
+instrumento = "EUR"
+hipotesis = "H18"
+params = { rr = 2.0 }
+magic = 27104
+riesgo_usd = 25.0
+
+[gestor]
+# Hermes como trader que gestiona los bots (hermes/bots/gestor.py). Los límites de cuenta salen de
+# [agente.limites]: pérdida diaria 100 USD, piso 9.500 USD. Cambiar esto es cambio de reglas.
+racha_pausa = 5             # pérdidas seguidas → pausa del bot hasta el siguiente día operativo
+r_dia_pausa = -4.0          # R del bot en el día → pausa hasta el siguiente día operativo
+n_reducir = 20              # con n ≥ 20 y R medio bajo lo esperado en estrés − 2 EE → multiplicador 0,5
+n_pausar = 40               # con n ≥ 40 y sigue así → pausa hasta decisión de Esteban
+latido_max_s = 180
+revision_cada_min = 60      # revisión de Claude en sesión
+max_relanzamientos_hora = 3

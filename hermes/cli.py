@@ -165,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     for f in (_p_datos, _p_validar, _p_fase1, _p_explorar, _p_analizar, _p_calibrar, _p_senal, _p_reporte, _p_ejecutar, _p_orbe, _p_sesiones, _p_mejorar):
         f(sub)
+    from .bots.cli import registrar as _p_bots
+    _p_bots(sub)
     a = ap.parse_args(argv)
     # Windows con stdout redirigido usa cp1252: los símbolos (→, ≥, ✗) romperían el comando al final
     for flujo in (sys.stdout, sys.stderr):
@@ -177,6 +179,10 @@ def main(argv: list[str] | None = None) -> int:
     c = cfg()
 
     try:
+        from .bots.cli import despachar
+        r = despachar(a, c)
+        if r is not None:
+            return r
         if a.cmd == "datos":
             from .datos import descargar
             return descargar(a.simbolos, a.desde, a.hasta, confirmar=a.confirmar, tope=a.tope)

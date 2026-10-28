@@ -1,5 +1,21 @@
 # CHANGELOG — Hermes
 
+## v1.9.0 — 2026-10-27
+
+### Fase 2 multiactivo, bots por instrumento y Hermes como gestor
+- `hermes/multiactivo/`: datos M15 y H1 del broker (gratis; servidor = NY + 7 h todo el año), mapas de
+  calor de movimientos grandes por hora × día y por sesión (solo exploración), y dos rondas de
+  hipótesis pre-registradas con piloto y holdout: H16–H20 a 15 min (31 variantes) y H21–H22 diarias
+  (12 variantes). **0 de 43 candidatas**: el holdout no se abrió. A 15 min hay ventaja bruta en la
+  ruptura de apertura de NY y en la deriva de Asia, pero el spread del CFD se la come.
+- `hermes/bots/`: bots (un proceso por instrumento, número mágico propio, mismas señales que el
+  backtest, tamaño por riesgo, salida por tiempo, chequeo de spread anómalo), Hermes como gestor
+  (límites de cuenta, latidos, reglas de pausa y reducción con evidencia, revisión de Claude cada hora,
+  lección por trade, informe diario) y bitácora auditable con cadena de hashes.
+- CLI: `hermes multiactivo`, `hermes bots`, `hermes bot --id`, `hermes gestor`, `hermes bitacora`.
+- El orbe y `scripts/hermes_agente.cmd` arrancan al gestor; el orbe muestra los bots.
+- Suite 223 → 235 pruebas.
+
 ## v1.8.0 — 2026-10-27
 
 ### Sesiones Asia / Londres / NY en vivo y Claude como cerebro con presupuesto

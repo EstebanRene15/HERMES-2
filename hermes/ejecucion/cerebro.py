@@ -414,6 +414,62 @@ class Cerebro:
                 "texto": texto[:4000], "modelo": self.modelo, "tokens": [ti, to]}
 
 
+    # ------------------------------------------------- gestor de bots (Fase 2) --
+    def reflexion_trade(self, hoy: str, trade: dict, esperado: dict, contexto: dict) -> str | None:
+        """Lección corta de un trade cerrado: qué salió como el backtest esperaba y qué no. Texto, nunca órdenes."""
+        if not self.disponible() or not self.presupuesto_ok("lectura") or not self._cupo(hoy):
+            return None
+        txt = ("TRADE CERRADO:\n" + json.dumps(trade, ensure_ascii=False, default=str)
+               + "\n\nLO QUE EL BACKTEST ESPERABA DE ESTE BOT (exploración):\n" + json.dumps(esperado, ensure_ascii=False, default=str)
+               + "\n\nCONTEXTO DE LA CUENTA Y LOS BOTS:\n" + json.dumps(contexto, ensure_ascii=False, default=str)[:8000])
+        pregunta = ("Escribe en 2 o 3 frases, en español y con números, la lección de este trade para el gestor: ejecución "
+                    "(slippage frente al spread), si la salida fue la prevista por la estrategia, y si suma o no evidencia sobre el "
+                    "bot (un trade solo casi nunca la suma). Sin promesas de rentabilidad.")
+        texto, _, _ = self._preguntar(pregunta, txt, max_tokens=1500, origen="reflexion")
+        return texto[:800] if texto else None
+
+    def revisar_bots(self, hoy: str, contexto: dict) -> dict | None:
+        """Revisión periódica de los bots. Devuelve {"bots": {id: {accion, multiplicador, razon}}, "resumen", "aprendizaje"}."""
+        if not self.disponible() or not self.presupuesto_ok("lectura") or not self._cupo(hoy):
+            return None
+        txt = "ESTADO DE LA CUENTA Y DE LOS BOTS (números reales del broker y de la bitácora):\n" + json.dumps(contexto, ensure_ascii=False, default=str)[:14000]
+        pregunta = (
+            "Eres el trader que gestiona estos bots. Para cada bot decide: \"continuar\", \"reducir\" (multiplicador de riesgo "
+            "entre 0,25 y 1), \"pausar\" (hasta el siguiente día operativo) o \"reanudar\" (solo si lo pausó Hermes y el motivo ya no "
+            "aplica). Compara el comportamiento en vivo con lo que el backtest esperaba, con prudencia estadística: con pocos trades, "
+            "casi siempre continuar. Considera el contexto de mercado y la sesión. Ningún bot pasó la puerta de Fase 1: todo es "
+            "modo tubería. No puedes abrir órdenes, cambiar estrategias ni subir el riesgo por encima de 1. Responde SOLO con JSON: "
+            '{"bots": {"<id>": {"accion": "...", "multiplicador": <0..1>, "razon": "<una frase con números>"}}, '
+            '"resumen": "<2 frases sobre la cartera>", "aprendizaje": "<1 frase: qué aprendiste hoy que debería guiar la próxima '
+            'investigación o regla (propuesta, no cambio)>"}')
+        texto, ti, to = self._preguntar(pregunta, txt, max_tokens=4000, origen="revision_bots")
+        d = _json_de(texto) if texto else None
+        if not d:
+            return None
+        bots = {}
+        for bid, x in (d.get("bots") or {}).items():
+            acc = str(x.get("accion", "continuar")).lower()
+            acc = acc if acc in ("continuar", "reducir", "pausar", "reanudar") else "continuar"
+            try:
+                mult = float(x.get("multiplicador", 1.0))
+            except (TypeError, ValueError):
+                mult = 1.0
+            bots[str(bid)] = {"accion": acc, "multiplicador": min(1.0, max(0.25, mult)), "razon": str(x.get("razon", ""))[:300]}
+        return {"bots": bots, "resumen": str(d.get("resumen", ""))[:600], "aprendizaje": str(d.get("aprendizaje", ""))[:400],
+                "modelo": self.modelo, "tokens": [ti, to]}
+
+    def auditoria_bots(self, hoy: str, informe_md: str) -> str | None:
+        if not self.disponible() or not self.presupuesto_ok("auditoria") or not self._cupo(hoy):
+            return None
+        pregunta = ("Audita este informe diario de la bitácora como lo haría un jefe de riesgo: 4 a 6 viñetas en español con "
+                    "números (ejecución, riesgo usado frente a límites, comportamiento de cada bot frente a su backtest, decisiones "
+                    "de Hermes y si fueron correctas) y 1 o 2 propuestas como hipótesis falsables para pre-registrar. Nada de esto "
+                    "es evidencia de edge.")
+        texto, _, _ = self._preguntar(pregunta, "INFORME DEL DÍA:\n" + informe_md[:12000], max_tokens=4000,
+                                      effort=self.effort_briefing, origen="auditoria")
+        return texto or None
+
+
 def cerebro_desde_config(c) -> Cerebro:
     raw = c.raw.get("cerebro", {}) if hasattr(c, "raw") else {}
     return Cerebro(dict(raw))

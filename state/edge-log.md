@@ -831,3 +831,32 @@ diario en la señal.
 **Piloto y puerta:** los mismos de la ronda 1. Piloto: n ≥ 100, expectancy > 0 base y estrés,
 p < 0,05 sin corregir; se reporta Šidák sobre 12. Confirmación en el holdout: n ≥ 200, expectancy > 0
 base y estrés, p con Šidák sobre las candidatas < 0,05. Para H21, n cuenta días con posición.
+
+### Resultado Fase 2 ronda 2 (corrido 2026-10-27, `output/multiactivo/fase2_diario/`, 12 variantes)
+
+| Hip. | Inst. | Parámetros | n | Exp base (R) | Exp estrés (R) | p |
+|---|---|---|---|---|---|---|
+| H21 | NQ | {'L': 20} | 930 | +0.0266 | +0.0262 | 0.124 |
+| H21 | NQ | {'L': 60} | 891 | +0.0114 | +0.0112 | 0.315 |
+| H21 | ES | {'L': 20} | 931 | +0.0107 | +0.0098 | 0.327 |
+| H21 | ES | {'L': 60} | 891 | +0.0094 | +0.0091 | 0.351 |
+| H21 | XAU | {'L': 20} | 1402 | -0.0133 | -0.0237 | 0.763 |
+| H21 | XAU | {'L': 60} | 1362 | +0.0049 | -0.0051 | 0.395 |
+| H21 | EUR | {'L': 20} | 1403 | -0.0006 | -0.0050 | 0.514 |
+| H21 | EUR | {'L': 60} | 1362 | +0.0017 | -0.0023 | 0.463 |
+| H22 | NQ | {'u': 5} | 11 | +0.4384 | +0.4316 | 0.126 |
+| H22 | NQ | {'u': 10} | 19 | +0.3267 | +0.3199 | 0.130 |
+| H22 | ES | {'u': 5} | 13 | +0.5958 | +0.5834 | 0.119 |
+| H22 | ES | {'u': 10} | 18 | +0.1883 | +0.1757 | 0.342 |
+
+- **Candidatas al piloto: 0 de 12.** El holdout NO se abrió. Veredicto final para H21–H22.
+- H21 (momentum diario) es positivo en NQ y ES en base y estrés (+0,009 a +0,027 R por día) pero sin
+  significancia (p ≥ 0,12): con ~900 días no hay potencia para un efecto de ese tamaño.
+- H22 (RSI(2)) tiene solo 11–19 operaciones en la exploración (la media de 200 días consume un año):
+  no se puede concluir; no pasa por n.
+- Dato de calidad: el H1 de EURUSD del broker antes de 2020 trae una barra por día; se descartó
+  (exploración EUR = 2020-01 → 2025-06).
+- **Variantes acumuladas del proyecto:** 7.140 + 12 = **7.152** + lotes automáticos.
+- **Conclusión de la Fase 2 (43 variantes, 4 instrumentos, 2 horizontes):** ningún bot con ventaja
+  estadística demostrada. No se lanza una tercera ronda para "encontrar algo": sería búsqueda hasta
+  que salga (regla 5). Lo que sigue: medir en demo con la tubería de bots y que Hermes gestione.

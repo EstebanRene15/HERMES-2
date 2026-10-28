@@ -408,3 +408,30 @@ Formato:
   de edge (regla 9). El cierre por sesión mantiene el "nunca overnight" en espíritu: ninguna
   posición cruza la pausa de Globex ni el cambio de sesión.
 - **Aprobado por:** Esteban (chat 2026-10-27).
+
+## 2026-10-27 (segunda entrada) — Bots por instrumento y Hermes como gestor (v1.9)
+- **Antes:** un solo agente (`hermes ejecutar`) decidía y enviaba las órdenes de MNQ→USTEC.f por sesión.
+- **Después:**
+  - Cuatro bots, procesos independientes conectados al MT5, uno por instrumento y con número mágico
+    propio: nq_orb (H18 rr 2 en USTEC.f, 27101), es_orb (H18 rr 2 en US500.f, 27102), xau_asia (H20 en
+    XAUUSD, 27103), eur_orb (H18 rr 2 en EURUSD, 27104). Modo tubería, riesgo 25 USD por operación.
+    Las señales salen del mismo código del backtest (`hermes/multiactivo/estrategias.py`).
+  - Regla de elección, fijada antes de aplicarla: por instrumento, la variante intradía de H16–H20 con
+    mayor expectancy en estrés en la exploración. Ninguna pasó la puerta; dos tienen expectancy de
+    exploración negativa en base (es_orb −0,010 R) o en estrés (eur_orb −0,060 R, xau_asia −0,002 R).
+    Se corren igual en demo para medir ejecución y gestión, no para ganar: Hermes debe detectarlo y
+    pausarlos con evidencia.
+  - Hermes pasa a ser el gestor (`hermes gestor`): no ejecuta estrategias. Aplica límites de cuenta
+    (pérdida del día 100 USD incluyendo flotante, piso 9.500 USD), relanza bots caídos, pausa un bot por
+    racha de 5 pérdidas o −4 R en el día (hasta el siguiente día operativo), baja su riesgo a la mitad
+    con n ≥ 20 si el R medio en vivo cae bajo lo esperado en estrés menos 2 errores estándar, y lo pausa
+    con n ≥ 40 si sigue así. Claude revisa cada hora en sesión y puede continuar, reducir (0,25–1),
+    pausar o reanudar; nunca abrir órdenes, cambiar estrategias ni subir el riesgo por encima de 1.
+  - Bitácora auditable con cadena de hashes SHA-256 (`output/bitacora/bitacora.jsonl`,
+    `hermes bitacora --verificar`) e informe por día operativo.
+  - El agente anterior (`hermes ejecutar`) queda disponible pero ya no se lanza: el lanzador
+    `scripts/hermes_agente.cmd` y el orbe arrancan al gestor. Límites de dinero sin cambios.
+- **Evidencia:** pedido de Esteban (2026-10-27): "varios bots de trading algorítmico funcionando
+  mientras Hermes los gestiona… las órdenes las ejecutan los bots conectados al MT5, Hermes se encarga
+  de ser el trader que gestiona estos bots". Resultado de investigación: Fase 2, 0/43 (edge-log).
+- **Aprobado por:** Esteban (chat 2026-10-27).

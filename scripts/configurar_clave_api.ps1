@@ -10,14 +10,14 @@ $ErrorActionPreference = "Stop"
 $raiz = Split-Path -Parent $PSScriptRoot
 $py = Join-Path $raiz ".venv\Scripts\python.exe"
 
-$seguro = Read-Host "Pega la clave de la API (empieza por sk-ant-api03-)" -AsSecureString
+$seguro = Read-Host "Pega la clave de la API (empieza por sk-ant-)" -AsSecureString
 $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($seguro)
 try { $clave = [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr).Trim() }
 finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
 
-if (-not $clave.StartsWith("sk-ant-api")) {
+if (-not $clave.StartsWith("sk-ant-")) {
     Write-Host ""
-    Write-Host "Eso no parece una clave de API de la Console (deben empezar por sk-ant-api03-)." -ForegroundColor Yellow
+    Write-Host "Eso no parece una clave de Anthropic (empiezan por sk-ant-)." -ForegroundColor Yellow
     Write-Host "Créala en console.anthropic.com -> Settings -> API Keys." -ForegroundColor Yellow
     exit 1
 }

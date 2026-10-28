@@ -860,3 +860,94 @@ base y estrés, p con Šidák sobre las candidatas < 0,05. Para H21, n cuenta d�
 - **Conclusión de la Fase 2 (43 variantes, 4 instrumentos, 2 horizontes):** ningún bot con ventaja
   estadística demostrada. No se lanza una tercera ronda para "encontrar algo": sería búsqueda hasta
   que salga (regla 5). Lo que sigue: medir en demo con la tubería de bots y que Hermes gestione.
+
+## 2026-10-28 — PRE-REGISTRO Fase 3: noticias de impacto alto y medio (escrito ANTES de leer precios)
+
+**Pedido de Esteban (2026-10-28):** backtesting e investigación profunda de cómo se comportan NQ, ES, XAU y EUR
+con noticias de impacto alto y medio, para que los bots usen esa información. **No es la "tercera ronda" que la
+Fase 2 descartó:** es una familia nueva con un mecanismo distinto, sacado de la literatura (en un día de dato el
+rango es mayor y el mismo spread pesa menos en R; la reacción se absorbe en minutos y luego queda volatilidad).
+Las hipótesis salen de `references/conocimiento/hipotesis_propuestas.md` (síntesis de la investigación con
+fuentes, fase A de v2.1), escrita sin leer precios: el estudio de eventos de la fase A no llegó a correr. Antes
+de esta entrada solo se contaron eventos del calendario (sin precios).
+
+**Datos y partición** (las de la Fase 2, `hermes/multiactivo/datos.py`, nada comprado):
+- NQ, ES: exploración = futuros MNQ/MES de 1 minuto (y agregados a 15 min), 2019-05-06 → 2022-12-30. Holdout = CFD
+  USTEC.f / US500.f M15 del bróker, 2023-01-03 → 2026-10-27.
+- XAU: exploración CFD M15 2022-08-15 → 2025-06-30. EUR: 2022-10-31 → 2025-06-30. Holdout 2025-07-01 → 2026-10-27.
+- Calendario: `datos/calendario/eventos_macro.csv` (1.723 eventos 2019–2026, fuentes oficiales). Impacto alto =
+  CPI, NFP, FOMC, FOMC_PC, ECB, ECB_PC; medio = el resto (RETAIL, PPI, PCE, GDP_ADV, ISM_MFG, ISM_SRV, JOLTS,
+  UMICH, CLAIMS, FOMC_MIN, EZ_HICP). Las filas con nota "no programada" se excluyen de todo.
+- Costos: los de la Fase 2. Base 1,2 × spread de la barra de entrada, estrés 2,0 ×. En los futuros, spread =
+  mediana del CFD por hora ET.
+
+**Descriptivo (sin veredicto, no son variantes, SOLO exploración):**
+- **E1 Estudio de eventos** por código × instrumento (contrato C.3 de la especificación v2.1):
+  - n y |movimiento| % a 15 y 60 min (p50, p80, p90) contra la misma hora en días sin evento de EE. UU.
+    (ni alto ni medio) a esa hora.
+  - Cocientes, persistencia P(signo 15→60 = signo 0→15) con intervalo de Wilson, rango del día con y sin evento,
+    spread de la barra del evento contra el normal (CFD) y deriva previa (signo de −30→0 igual al de 0→15).
+  - Además, alto contra medio agrupados por instrumento.
+- **E2 Mapas de calor** (contrato C.4): evento × franja de 15 min, y minuto a minuto de −30 a +120 en NQ y ES.
+- **E3 Bots en días de evento:** R de las operaciones archivadas de cada bot (`ops_exploracion_*`) en días de dato
+  alto, medio y sin dato, con IC.
+- Uso: conocimiento del cerebro y pronósticos que se califican solos. Nunca regla de entrada por sí solo.
+
+**Pruebas con veredicto:**
+- **H23 (HP-1, riesgo) — H18 abierta al FOMC.** Operaciones H18 rr 2,0 de NQ, ES y EUR todavía abiertas al cierre
+  de la barra 13:30 (13:45 ET).
+  - Medida: ΔR_post = R bruto final − R a mercado a las 13:45.
+  - Contraste: días de FOMC programado (14:00) contra el resto.
+  - Afirmación: la dispersión de ΔR_post es mayor el día de FOMC. Brown-Forsythe de una cola sobre las
+    desviaciones absolutas a la mediana, agrupando los tres bots, p < 0,05, **y** razón de desviaciones ≥ 1,5.
+  - Si se confirma en exploración, se repite igual en el holdout.
+  - **Decisión fijada ahora:** si se confirma en los dos, se propone (entrada en `rules-changed.md`) que H18
+    cierre a las 13:45 los días de FOMC. Si no, nada cambia.
+  - No es ventaja: no suma variantes.
+- **H24 (HP-2, ejecución) — retrasar la entrada de las 10:00 en días de dato a las 10:00.**
+  - Alcance: MNQ y MES de 1 minuto. Entradas H18 rr 2,0 a las 10:00:00 en días con ISM_MFG, ISM_SRV, JOLTS, UMICH
+    o PCE a las 10:00.
+  - Medida: ΔR = R(entrar a la apertura del minuto 10:02) − R(10:00), con la misma señal, stop y objetivo. Si
+    stop u objetivo se tocan antes de las 10:02, la retrasada vale 0.
+  - Equivalencia TOST ±0,03 R (α 5 %), por contrato. Control: lo mismo en días sin dato a las 10:00.
+  - Resultado: equivalente, distinto o inconcluso. Si es inconcluso, no se cambia nada.
+- **H25 (HP-3, descriptiva con prueba) — deriva previa al dato de las 10:00.**
+  - Alcance: MNQ y MES de 1 minuto, días con ISM_MFG o ISM_SRV.
+  - Afirmación: el signo de 09:30→09:59 coincide con el de 10:00→10:05 en más del 50 % de los días.
+  - Prueba: binomial de una cola por contrato, Šidák sobre 2.
+  - Solo conocimiento.
+- **H26 (HP-5, ventaja) — H18 rr 2,0 solo en días con CPI, NFP, RETAIL o GDP_ADV a las 08:30** (NQ, ES; 2 celdas).
+  - Precondición: el rango de la barra 09:30 esos días es ≥ 1,25 × la mediana de los días sin evento de EE. UU.
+    entre 08:00 y 10:30, y el costo en R es ≥ 20 % menor (Mann-Whitney de una cola, p < 0,05). Si falla, no se
+    corre el backtest de ese contrato.
+  - n esperado: ≈ 140 en exploración y ≈ 145 en holdout. **No puede pasar la puerta hoy (n < 200).** Si pasa el
+    piloto queda como candidata en espera.
+- **H27 (ventaja, nueva) — continuación de la reacción a datos de EE. UU.** (NQ, ES, XAU, EUR; 4 celdas).
+  - Unidad: (fecha, t0) con t0 ∈ {08:30, 10:00} y al menos un evento de EE. UU. alto o medio a t0.
+  - Señal: al cierre de la barra M15 que empieza en t0, dirección = signo(cierre − apertura) de esa barra; si es
+    0, no hay operación.
+  - Ejecución: entrada a la apertura de la barra siguiente, stop en el extremo opuesto de la barra de reacción,
+    sin objetivo, salida al cierre de la barra que empieza en t0+45 (60 min después del dato).
+  - Precondición por instrumento: persistencia (signo 15→60 = signo 0→15, a M15) > 50 %, binomial de una cola
+    p < 0,05. Si falla, no se corre el backtest.
+  - n en exploración: NQ/ES ≈ 530, XAU ≈ 400, EUR ≈ 375. n en holdout: NQ/ES ≈ 525, XAU/EUR ≈ 173. **XAU y EUR no
+    pueden pasar la puerta hoy.**
+  - Prior: **bajo**. Andersen et al. 2007 y Ederington-Lee ven el ajuste completo en minutos. Esta es la prueba
+    directa de "entrar en el momento de la noticia".
+
+**Piloto y puerta (los de la Fase 2):**
+- Piloto en exploración: n ≥ 100, expectancy > 0 en base Y estrés, p < 0,05 sin corregir. Se reporta además el p
+  con Šidák sobre las **6 celdas de ventaja (V = 6)**, que se cuentan aunque una precondición falle.
+- Holdout solo para candidatas: n ≥ 200, expectancy > 0 neta en base Y estrés, p con Šidák sobre las candidatas
+  < 0,05.
+- Si nada pasa, el resultado es válido y final (regla 5).
+
+**Contaminación declarada:**
+- La investigación leyó el informe del WGC de 2026 (oro en Asia) y filas del EA-MPD posteriores a 2025-06-30, que
+  caen en el holdout de XAU y EUR. Ninguna hipótesis de aquí sale de ellos.
+- El calendario cubre fechas del holdout (fechas, no precios).
+- El R agregado de H18 y H20 en exploración ya se conocía (Fase 2), pero no condicionado a noticias.
+
+**Fuera de esta ronda:** HP-4, HP-6 y HP-7 de la síntesis no son de noticias: no se registran ni se corren.
+
+**Variantes acumuladas del proyecto antes de esta fase:** 7.152 + lotes automáticos. Después: + 6.

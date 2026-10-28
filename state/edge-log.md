@@ -791,3 +791,43 @@ ventaja estadística". Si nada pasa, el resultado es válido y final (regla 5); 
 modo tubería, etiquetado como no-edge.
 
 **Variantes acumuladas del proyecto antes de esta fase:** 7.109 + lotes automáticos.
+
+### Resultado Fase 2 ronda 1 (corrido 2026-10-27, `output/multiactivo/fase2/`, 31 variantes)
+
+- **Candidatas al piloto: 0 de 31.** Ninguna tiene expectancy > 0 en base y estrés con p < 0,05 en la
+  exploración. El holdout NO se abrió. Veredicto final para H16–H20.
+- Mejores: H18 (ruptura de apertura NY) en NQ con rr 2,0: +0,030 R base, +0,007 R estrés, p = 0,19
+  (n = 883); H20 (deriva de Asia) en XAU: +0,035 R base, −0,002 R estrés, p = 0,23 (n = 740).
+- **Diagnóstico:** hay ventaja bruta en H18 (+0,05 a +0,10 R antes de costos en los cuatro) y en H20
+  (+0,03 a +0,09 R), pero el spread del CFD cuesta 0,03–0,10 R por operación a 15 minutos y se la
+  come. H16 (rango asiático), H17 (momentum de NY) y H19 (reversión de grandes) no tienen ventaja ni
+  en bruto. Lección: a este horizonte el costo domina; hay que buscar donde el movimiento por
+  operación sea muchas veces el spread.
+- **Variantes acumuladas del proyecto:** 7.109 + lotes automáticos + 31 = 7.140 + lotes automáticos.
+
+## 2026-10-27 — PRE-REGISTRO Fase 2 ronda 2: horizonte diario (escrito ANTES de correr)
+
+Motivo: la ronda 1 mostró que a 15 min el spread se come la ventaja bruta. En horizonte diario el
+movimiento por operación es ~10–20 veces mayor y el mismo spread pesa una fracción.
+
+**Datos** (`hermes/multiactivo/diario.py`): cierre diario a las 16:00 ET (última barra antes de las
+16:00). NQ, ES: exploración = futuros MNQ/MES 2019-05 → 2022-12-30; holdout = CFD H1 del broker
+2023-01-03 → hoy. XAU: CFD H1 2019-12 → 2025-06-30 / holdout 2025-07-01 → hoy. EUR: CFD H1 2008-09 →
+2025-06-30 / holdout 2025-07-01 → hoy.
+
+**Costos:** medio spread por lado (spread mediano de la hora 15:00 ET), base × 1,2 y estrés × 2,0.
+Swap por noche con las tasas actuales del broker (XAU largo −0,61 USD/oz y corto +0,23; EUR largo
+−0,72 pips y corto +0,18; triple el miércoles; índices sin swap), estrés × 1,5 en contra. 1 R = ATR(20)
+diario en la señal.
+
+**Hipótesis (12 variantes, V = 12):**
+- **H21 Momentum de serie de tiempo** (Moskowitz, Ooi y Pedersen 2012) (NQ, ES, XAU, EUR). Posición =
+  signo de (cierre hoy − cierre hace L días), L ∈ {20; 60}, revisada cada cierre, mantenida al día
+  siguiente. Unidad de prueba: R diario = (pnl − costos + swap) / ATR(20). 8 variantes.
+- **H22 Retroceso con RSI(2) en tendencia** (Connors y Alvarez 2009) (NQ, ES). Largo al cierre si
+  RSI(2) < u y cierre > media de 200 días, con u ∈ {5; 10}; salida al cierre en que cierre > media de
+  5 días o a los 10 días. Sin stop. R por operación = (pnl − costos) / ATR(20). 4 variantes.
+
+**Piloto y puerta:** los mismos de la ronda 1. Piloto: n ≥ 100, expectancy > 0 base y estrés,
+p < 0,05 sin corregir; se reporta Šidák sobre 12. Confirmación en el holdout: n ≥ 200, expectancy > 0
+base y estrés, p con Šidák sobre las candidatas < 0,05. Para H21, n cuenta días con posición.

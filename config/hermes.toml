@@ -5,7 +5,7 @@
 # fechada en state/rules-changed.md con evidencia (regla dura 7).
 
 [hermes]
-version = "1.9.0"
+version = "1.9.1"
 motor = "1.4"
 tz = "America/New_York"
 tz_reporte = "America/Bogota"
@@ -94,6 +94,12 @@ activo = true
 modelo = "claude-opus-5-5"
 effort = "low"
 max_llamadas_dia = 250
+# 2026-10-28: el cerebro razona con Claude Code (CLI, sesión del plan Max ya iniciada en este PC), sin API key.
+# Solo el briefing (usa la búsqueda web de la API) y el chat del orbe (tool use) siguen en la API hasta que
+# Esteban decida cómo migrarlos. claude_exe vacío = `claude` en el PATH, ~/.local/bin/claude.exe o la extensión de VS Code.
+backend = "claude_code"
+claude_exe = ""
+timeout_s = 180
 # v1.8: el cerebro razona durante toda la sesión (pedido de Esteban 2026-10-27), con presupuesto en USD.
 # Precios de la API (2026-10): Opus 5.5 4/20 USD por millón de tokens de entrada/salida, búsqueda web
 # 0,01 USD. El gasto se registra en output/agente/cerebro_gasto.json (agente + orbe) y en state/gastos.

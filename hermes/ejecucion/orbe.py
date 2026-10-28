@@ -171,12 +171,15 @@ def responder(pregunta: str, estado: dict | None, acciones=None) -> str:
     return ""      # vacío → el GUI intenta Claude si está habilitado; si no, muestra la ayuda
 
 
+_SESION_ORBE: dict = {"id": None}        # session_id de Claude Code: el historial vive en la sesión (--resume)
+
+
 def preguntar_claude(pregunta: str, estado: dict | None, historial: list[dict], modelo: str, vigilia: list[dict] | None = None) -> str:
-    """Pregunta libre a Claude con el estado como contexto (ruta simple sin herramientas; la principal es conversacion.py)."""
-    try:
-        import anthropic
-    except ImportError:
-        return "Falta el SDK: pip install -e '.[orbe]'"
+    """Pregunta libre a Claude con el estado como contexto (ruta simple sin herramientas; la principal es conversacion.py).
+
+    Corre por Claude Code (sesión del plan Max): el historial se mantiene con --resume; `historial` solo se usa en la
+    primera pregunta, como texto, si todavía no hay sesión."""
+    from . import cerebro_cli
     sistema = (
         "Eres Hermes, copiloto cuantitativo de Esteban Aldana (ingeniero financiero, Bogotá) y la capa que vigila "
         "su agente algorítmico sobre micro índices. Respondes en español, corto y concreto, con los números del estado "
@@ -188,28 +191,18 @@ def preguntar_claude(pregunta: str, estado: dict | None, historial: list[dict], 
     contexto = "ESTADO ACTUAL (JSON):\n" + json.dumps(estado, ensure_ascii=False, default=str)[:12000]
     if vigilia:
         contexto += "\n\nÚLTIMOS PENSAMIENTOS DEL VIGILANTE:\n" + "\n".join(v.get("resumen", "") for v in vigilia[-15:])
-    mensajes = historial[-12:] + [{"role": "user", "content": contexto + "\n\nPREGUNTA: " + pregunta}]
-    try:
-        from .cerebro import cliente_anthropic
-        client = cliente_anthropic()
-        resp = client.beta.messages.create(
-            model=modelo, max_tokens=1500,
-            betas=["server-side-fallback-2026-07-01"], fallbacks="default",
-            output_config={"effort": "low"},
-            system=[{"type": "text", "text": sistema, "cache_control": {"type": "ephemeral"}}],
-            messages=mensajes,
-        )
-        if resp.stop_reason == "refusal":
-            return "Claude declinó responder esa pregunta."
-        return "".join(b.text for b in resp.content if b.type == "text").strip() or "(sin texto)"
-    except anthropic.AuthenticationError:
-        return "ANTHROPIC_API_KEY inválida o ausente."
-    except anthropic.RateLimitError:
-        return "Límite de tasa de la API: intenta en un minuto."
-    except anthropic.APIStatusError as e:
-        return f"Error de la API ({e.status_code}): {e.message}"
-    except anthropic.APIConnectionError:
-        return "Sin conexión con la API."
+    previo = ""
+    if _SESION_ORBE["id"] is None and historial:
+        previo = "CONVERSACIÓN PREVIA:\n" + "\n".join(f"{m.get('role')}: {m.get('content')}" for m in historial[-12:] if isinstance(m.get("content"), str)) + "\n\n"
+    r = cerebro_cli.preguntar(previo + contexto + "\n\nPREGUNTA: " + pregunta, sistema, session_id=_SESION_ORBE["id"],
+                              modelo=modelo, effort="low", persistir=True)
+    if not r.ok and _SESION_ORBE["id"] is not None:          # la sesión ya no existe: se empieza otra
+        _SESION_ORBE["id"] = None
+        r = cerebro_cli.preguntar(contexto + "\n\nPREGUNTA: " + pregunta, sistema, modelo=modelo, effort="low", persistir=True)
+    if not r.ok:
+        return f"Claude Code no respondió: {r.error}"
+    _SESION_ORBE["id"] = r.session_id
+    return r.texto or "(sin texto)"
 
 
 # ----------------------------------------------------------- acciones --

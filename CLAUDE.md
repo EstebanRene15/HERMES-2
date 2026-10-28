@@ -43,7 +43,8 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
     celda con mejor evidencia por contrato), `orbe.py` (`hermes orbe`: esfera flotante con estado, control,
     chat y voz; interfaz mínima: barra + viñeta), `conversacion.py` (lenguaje natural con Claude + herramientas:
     agente, web, archivos del repo, notas, comandos seguros), `cerebro.py` (Claude: veto previo a la orden +
-    auditoría diaria; requiere ANTHROPIC_API_KEY con créditos),
+    auditoría diaria; razona por Claude Code con la sesión del plan Max vía `cerebro_cli.py`, sin API key;
+    solo el briefing con búsqueda web y el chat con tool use siguen en la API),
     `voz.py` (edge-tts + Vosk), `journal.py`. Salidas en `output/agente/<fecha>/`. `state/KILL_SWITCH` cierra todo y bloquea;
     `state/PAUSA` no abre nuevas. Guía: `references/ejecucion.md`
   - v1.8: opera Asia / Londres / NY (`[agente.sesiones]`, celda por sesión, día operativo 18:00→18:00 ET);

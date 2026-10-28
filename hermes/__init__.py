@@ -8,5 +8,5 @@ viven en CLAUDE.md.
 
 from __future__ import annotations
 
-__version__ = "1.9.0"
+__version__ = "1.9.1"
 MOTOR_VERSION = "1.4"

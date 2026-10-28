@@ -53,3 +53,16 @@ R, motivo de salida y si es evidencia de edge (siempre «no» en tubería).
 
 `hermes multiactivo --datos --mapas --backtest --diario` reproduce todo:
 `output/multiactivo/mapas/` (mapas de calor), `fase2/` (ronda 1) y `fase2_diario/` (ronda 2).
+
+## Abrir Hermes
+
+Doble clic en «Hermes» (escritorio o menú Inicio). Arranca el gestor y los bots si no están corriendo y abre
+el orbe. Cerrar el orbe no detiene a los bots: para eso, clic derecho en el orbe → Detener agente, o el
+kill switch. Para anclarlo a la barra de tareas: clic derecho en el acceso directo del escritorio → Mostrar
+más opciones → Anclar a la barra de tareas (Windows 11 no deja que un programa lo haga por ti).
+
+## Cerebro
+
+El razonamiento de Hermes (revisión de bots, lecciones, veto, auditorías) corre por Claude Code con tu sesión
+del plan Max: no gasta créditos de la API. Siguen en la API el briefing con búsqueda web y el chat del orbe,
+porque usan herramientas de la API.

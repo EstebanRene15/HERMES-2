@@ -26,6 +26,7 @@ def registrar(sub) -> None:
     p = sub.add_parser("gestor", help="Hermes como gestor: lanza y vigila los bots, aplica límites, razona con Claude, bitácora")
     p.add_argument("--sin-lanzar", action="store_true", help="no lanza bots (solo vigila los que ya corren)")
     p.add_argument("--ciclos", type=int, default=None)
+    sub.add_parser("app", help="Abre Hermes como aplicación: arranca el gestor (y los bots) si no corre y abre el orbe")
     p = sub.add_parser("bitacora", help="Bitácora auditable: verificar la cadena de hashes, informe diario, últimas entradas")
     p.add_argument("--verificar", action="store_true")
     p.add_argument("--informe", nargs="?", const="hoy", default=None, help="día operativo YYYY-MM-DD (por defecto hoy)")
@@ -84,6 +85,9 @@ def despachar(a, c) -> int | None:
         print(f"  HERMES gestor · {len(bots)} bots: " + ", ".join(b.id for b in bots))
         Gestor(bots, reglas, cerebro=cb if cb.activo else None, lanzar_bots=not a.sin_lanzar).correr(max_ciclos=a.ciclos)
         return 0
+    if a.cmd == "app":
+        from ..app import main
+        return main(c)
     if a.cmd == "bitacora":
         from .bitacora import Bitacora
         from .bot import dia_operativo

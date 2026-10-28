@@ -192,12 +192,32 @@ class Cerebro:
         self._aviso_presupuesto: str | None = None
         self._cliente_inyectado = cliente is not None
         self._cliente = cliente
+        # 2026-10-28: el cerebro razona con Claude Code (sesión del plan Max, sin API key). Solo las llamadas con
+        # herramientas de la API (briefing con búsqueda web) y un cliente inyectado (pruebas) usan la API.
+        self.backend = "api" if cliente is not None else str(cfg.get("backend", "claude_code"))
+        self.claude_exe = str(cfg.get("claude_exe") or "") or None
+        self.timeout_cli = float(cfg.get("timeout_s", 180))
+        self._aviso_sin_cli = False
         self._llamadas: dict[str, int] = {}
         self._aviso_sin_credenciales = False
         self._sin_credito = False
 
     # ------------------------------------------------------------ infra --
     def disponible(self) -> bool:
+        if self.backend != "claude_code":
+            return self._api_disponible()
+        if not self.activo:
+            return False
+        from .cerebro_cli import ejecutable
+        if ejecutable(self.claude_exe) is None:
+            if not self._aviso_sin_cli:
+                log.warning("cerebro activo pero no encuentro la CLI de Claude Code: sigo con la capa determinista")
+                self._aviso_sin_cli = True
+            return False
+        return True
+
+    def _api_disponible(self) -> bool:
+        """Solo para las llamadas que siguen en la API (con herramientas de servidor)."""
         if self.activo and refrescar_clave() and not self._cliente_inyectado:
             # clave nueva: se reintenta todo (créditos cargados, clave rotada)
             self._cliente, self._clave_invalida, self._sin_credito = None, False, False
@@ -249,6 +269,19 @@ class Cerebro:
 
     def _preguntar(self, pregunta: str, contexto: str, max_tokens: int = 800, effort: str | None = None,
                    herramientas: list | None = None, origen: str = "veto") -> tuple[str, int, int]:
+        if herramientas or self.backend != "claude_code":
+            return self._preguntar_api(pregunta, contexto, max_tokens, effort, herramientas, origen)
+        from . import cerebro_cli
+        r = cerebro_cli.preguntar(contexto + "\n\n" + pregunta, SISTEMA, modelo=self.modelo, effort=effort or self.effort,
+                                  timeout_s=self.timeout_cli, exe=cerebro_cli.ejecutable(self.claude_exe))
+        if not r.ok:
+            log.warning(f"cerebro ({origen}) por Claude Code falló: {r.error}")
+            return "", 0, 0
+        log.info(f"cerebro ({origen}) por Claude Code · {r.duracion_s:.1f} s · {r.tokens_in}+{r.tokens_out} tokens · sesión de la suscripción")
+        return r.texto, r.tokens_in, r.tokens_out
+
+    def _preguntar_api(self, pregunta: str, contexto: str, max_tokens: int = 800, effort: str | None = None,
+                       herramientas: list | None = None, origen: str = "veto") -> tuple[str, int, int]:
         import anthropic
         client = self._client()
         mensajes = [{"role": "user", "content": contexto + "\n\n" + pregunta}]
@@ -383,7 +416,8 @@ class Cerebro:
     # ----------------------------------------------------------- briefing --
     def briefing(self, hoy: str, sesion: str, hora_txt: str, contexto: dict) -> dict | None:
         """Apertura de sesión con búsqueda web: calendario, noticias y ventanas a evitar."""
-        if not self.briefing_activo or not self.disponible() or not self.presupuesto_ok("briefing") or not self._cupo(hoy):
+        # usa la herramienta de búsqueda web de la API: sigue en la API (pendiente de decisión de Esteban)
+        if not self.briefing_activo or not self._api_disponible() or not self.presupuesto_ok("briefing") or not self._cupo(hoy):
             return None
         herramientas = [{"type": "web_search_20260209", "name": "web_search", "max_uses": self.briefing_busquedas}]
         txt = (f"ABRE LA SESIÓN {sesion.upper()} · {hora_txt}.\nESTADO:\n"

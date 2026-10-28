@@ -1,5 +1,20 @@
 # CHANGELOG — Hermes
 
+## v1.9.1 — 2026-10-28
+
+### Claude Code como cerebro (plan Max, sin API key) y Hermes como aplicación
+- `hermes/ejecucion/cerebro_cli.py`: el cerebro corre la CLI `claude -p --output-format stream-json --verbose
+  --append-system-prompt …` como subproceso sin ventana, con el texto por STDIN, `--resume` para el historial,
+  timeout que mata el proceso y candado entre hilos y procesos. Sin herramientas ni conectores (`--tools ""`,
+  `--strict-mcp-config`) y sin ANTHROPIC_API_KEY en su entorno: usa la sesión de la suscripción.
+- Migrado a Claude Code: veto, lecturas, auditorías, reflexión por trade, revisión de bots y la pregunta simple
+  del orbe. Misma interfaz (`Cerebro._preguntar` → (texto, tokens_in, tokens_out)).
+- Siguen en la API, pendientes de decisión: el briefing (herramienta de búsqueda web de la API) y la
+  conversación del orbe (tool use con 16 herramientas locales y 2 de servidor). El SDK `anthropic` se queda.
+- `hermes app` y `scripts/hermes_app.pyw` (sin consola, una sola instancia): arranca el gestor si no corre y
+  abre el orbe. Accesos directos «Hermes» en el escritorio y el menú Inicio con ícono propio (`assets/`).
+- Suite 235 → 241 pruebas.
+
 ## v1.9.0 — 2026-10-27
 
 ### Fase 2 multiactivo, bots por instrumento y Hermes como gestor

@@ -951,3 +951,105 @@ de esta entrada solo se contaron eventos del calendario (sin precios).
 **Fuera de esta ronda:** HP-4, HP-6 y HP-7 de la síntesis no son de noticias: no se registran ni se corren.
 
 **Variantes acumuladas del proyecto antes de esta fase:** 7.152 + lotes automáticos. Después: + 6.
+
+### Resultado Fase 3 (corrido 2026-10-28 12:44 ET, `output/multiactivo/noticias/`, código `hermes/multiactivo/noticias.py`)
+
+- **Ventaja: 0 de 6 celdas al piloto.** El holdout de ventaja NO se abrió. Veredicto final para H26 y H27.
+  - H26 (ORB solo en días de CPI, NFP, RETAIL o GDP_ADV): la precondición falla en NQ y ES. El rango de la barra
+    09:30 es solo 1,13 y 1,11 veces el de un día sin dato (umbral 1,25), y el costo en R baja 12 % y 10 % (umbral
+    20 %). No se corre el backtest.
+  - H27 (continuación de la reacción a las 08:30 y 10:00): la precondición falla en los cuatro. La persistencia
+    es NQ 0,517 (n 526, p 0,23), ES 0,508 (n 512), XAU 0,499 (n 399) y EUR 0,512 (n 369). La dirección de los
+    primeros 15 min no dice nada de los 45 siguientes, como predice la literatura.
+- **H23 (riesgo FOMC): CONFIRMADA** en exploración y holdout. Razón de desviaciones 2,10 (n 36, p 1,7e-6) y 2,18
+  (n 46, p 1,1e-6). La media no es distinta de cero. Aplicada según la regla fijada en el pre-registro:
+  rules-changed 2026-10-28.
+- **H24 (entrar a las 10:02 en días de dato a las 10:00): INCONCLUSO** en NQ (ΔR −0,078, IC90 −0,131 a −0,026,
+  n 71) y en ES (−0,036, IC90 −0,102 a +0,031, n 78). El control (días sin dato) es equivalente a cero en los
+  dos. No se cambia nada. Si algo, retrasar cuesta en NQ: la reacción sigue la ruptura.
+- **H25 (deriva previa al ISM):** ES CONFIRMADA (coincide 0,643, n 84, p Šidák 0,012); NQ no (0,558, n 86, p Šidák
+  0,30). Solo conocimiento para el cerebro.
+- **Descriptivo (E1, exploración):**
+  - Un dato alto mueve a 15 min 3,2 (NQ), 3,5 (ES), 5,9 (XAU) y 6,2 (EUR) veces la mediana normal de su hora, y
+    un dato medio 1,4 a 2,4 veces.
+  - P(> 2 × normal) con dato alto: 0,63 a 0,81.
+  - Los mayores: FOMC y su rueda de prensa en oro y EUR (7,5 a 9,1 veces) y NFP y CPI (3,5 a 9,5 veces).
+  - El campo spread de la barra M15 no ve el pico del dato: no se publica como medida de spread.
+- **E3 (bots en días de dato, descriptivo):** ninguna diferencia significativa entre días de dato alto y días
+  normales en ningún bot. Al revisar el código se encontró y corrigió un sesgo propio antes de publicar: la celda
+  "evento dentro de la operación" usaba la salida real, que favorece a las ganadoras. Ahora usa la ventana
+  planeada (nq_orb bajó de +0,36 a +0,21 R, IC −0,01 a +0,43). Es post-hoc: solo serviría como hipótesis nueva
+  pre-registrada.
+- **Variantes acumuladas del proyecto:** 7.152 + lotes automáticos + 6 = **7.158** + lotes automáticos.
+
+## 2026-10-29 — PRE-REGISTRO Fase 4: filtros de indicadores sobre la operativa de los 4 bots (escrito ANTES de calcular ningún filtro)
+
+**Pedido de Esteban (2026-10-29):** análisis de indicadores con las mejores configuraciones para la operativa de
+los bots según el backtesting, y los mismos indicadores en los 4 gráficos del MT5. **No es una estrategia nueva:**
+es una familia cerrada de filtros técnicos (operar / no operar) sobre las señales que YA generan los bots, con el
+mismo código (`h18_orb_ny` rr 2 en NQ, ES y EUR; `h20_deriva_asia` en XAU) y el mismo simulador y costos de la
+Fase 2 (`hermes/multiactivo/backtest.py`). Hasta esta entrada no se calculó ningún indicador sobre estas señales.
+
+**Datos y partición:** los de la Fase 2. NQ y ES: exploración con futuros 2019-05-06 → 2022-12-30 y holdout CFD
+2023-01-03 →. XAU: exploración 2022-08-15 → 2025-06-30. EUR: exploración 2022-10-31 → 2025-06-30 (como la
+Fase 3). XAU y EUR: holdout 2025-07-01 →. Costos: base 1,2 × spread, estrés 2,0 ×.
+
+**Indicadores (M15, solo con información hasta el CIERRE de la barra de señal `i`; las definiciones son las del
+MT5, para que lo que Esteban ve en el gráfico sea lo que se probó):**
+- EMA(n) del cierre: α = 2/(n+1).
+- RSI(14) de Wilder (suavizado 1/14).
+- ADX(14) de Wilder (el "ADX Wilder" del MT5, no el ADX del MT5).
+- MACD(12, 26, 9) del MT5: principal = EMA12 − EMA26; señal = SMA9 de la principal.
+- ATR(14) = media simple del rango verdadero (el ATR del MT5 y el de `estrategias.atr`).
+- SMA20 diaria = media de los cierres de los 20 últimos días operativos COMPLETOS (día operativo 18:00 → 17:00
+  ET; cierre = último cierre M15 del día).
+- VWAP de sesión: anclado a las 18:00 ET (inicio del día operativo), precio típico (H+L+C)/3 por volumen.
+  Volumen real en los futuros de exploración y volumen de ticks en el CFD (holdout y vivo). Declarado: no es la
+  misma medida.
+- Rango de referencia: en H18, el rango (H − L) de la barra 09:30; en H20, el ATR(14) en la barra de señal.
+  Se compara con la mediana de los 20 días anteriores (todos los días, no solo los de señal; solo pasado).
+
+**Familia de filtros (d = +1 largo, −1 corto; se opera solo si se cumple):**
+- **H28 · F1 EMA50:** d · (cierre_i − EMA50_i) > 0.
+- **H29 · F2 EMA200:** d · (cierre_i − EMA200_i) > 0.
+- **H30 · F3 tendencia diaria:** d · (cierre_i − SMA20 diaria) > 0.
+- **H31 · F4 RSI a favor:** d · (RSI14_i − 50) > 0.
+- **H32 · F5 RSI sin agotamiento:** largo si RSI14_i < 70; corto si RSI14_i > 30.
+- **H33 · F6 ADX:** ADX14_i > 20 (sin dirección).
+- **H34 · F7 MACD:** d · (principal_i − señal_i) > 0.
+- **H35 · F8 rango estrecho:** rango de referencia ≤ mediana de los 20 días anteriores.
+- **H36 · F9 rango amplio:** rango de referencia > esa mediana (complemento de F8; se cuenta aparte).
+- **H37 · F10 VWAP:** d · (cierre_i − VWAP_i) > 0. Solo en los bots ORB: en H20 la barra de señal es la primera
+  del día operativo y el VWAP sería la propia barra.
+- Celdas: F1–F9 × 4 bots + F10 × 3 = **V = 39 variantes.** No hay grilla de parámetros: las longitudes y umbrales
+  de arriba son los estándar de los textos (Wilder 1978, Appel, Crabel 1990) y no se cambian.
+
+**Prior: bajo.** Park e Irwin (2007, Journal of Economic Surveys) ven que la rentabilidad de las reglas técnicas
+se desvanece después de los 90 y con costos. Los bots base no tienen ventaja (Fase 2: 0/31). Un filtro solo puede
+quitar operaciones, y con R medio ≈ 0, la mitad de la muestra puede verse positiva por azar: por eso manda Šidák.
+
+**Piloto (exploración, el de la Fase 2):** n ≥ 100, expectancy > 0 en base Y en estrés, p < 0,05 (t de una
+cola sobre R base). Se reporta además el p con Šidák sobre V = 39. Descriptivo, sin veredicto: diferencia de R
+medio entre operaciones que el filtro deja y las que quita (Welch, dos colas).
+
+**Holdout:** solo para candidatas del piloto. Puerta: n ≥ 200, expectancy > 0 neta en base Y estrés, p con Šidák
+sobre las candidatas < 0,05. **XAU y EUR no pueden pasar hoy**: su holdout (2025-07 →) da ≈ 85 operaciones antes de
+filtrar.
+
+**Regla de aplicación (fijada antes de correr):**
+- Si un filtro pasa la puerta en un bot, se aplica a ese bot con entrada en `state/rules-changed.md` y Esteban
+  puede revertirlo. Si pasan varios en el mismo bot, se aplica el de mayor expectancy en estrés en exploración.
+- Si ninguno pasa, los bots NO cambian su decisión (regla 5). Igual registran en vivo la lectura de los
+  indicadores y si cada filtro habría dejado operar, en la bitácora y en su estado: es evidencia hacia adelante,
+  no ventaja.
+- Gráficos del MT5 (lo pide Esteban; no es variante): niveles de cada bot (rango 09:30 o barra 18:00, ventana,
+  señal, stop, objetivo, salida por tiempo y FOMC 13:45) y los indicadores de la familia con estas mismas
+  configuraciones. El panel marca el "mejor en exploración" (mayor expectancy en estrés) y dice si pasó o no la
+  puerta. El mejor en exploración, sin puerta, no es evidencia.
+
+**Contaminación declarada:**
+- El R agregado de los 4 bots en exploración ya se conocía (Fase 2), y también su R en días de dato (Fase 3, E3).
+- Desde 2026-10-27, Esteban y Hermes vieron gráficos en vivo (holdout) con los bots operando, pero sin
+  indicadores ni análisis condicionado.
+
+**Variantes acumuladas del proyecto antes de esta fase:** 7.158 + lotes automáticos. Después: + 39.

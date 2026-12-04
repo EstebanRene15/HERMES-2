@@ -185,3 +185,96 @@ Bien: "3 de las últimas 4 pérdidas grandes fueron entradas después de las 11:
     pre-registra con su número de variantes antes de correr y el acumulado del proyecto (7.109 + lotes
     automáticos) se mantiene en el edge-log. Un bucle que "mejora" sin contar lo que prueba solo fabrica
     falsos positivos.
+
+## 2026-11-05 — Lecciones de la tubería del gestor (bots en demo)
+
+41. **Una decisión que no cambia nada no es una decisión.** `fijar()` sellaba `actualizado_et` antes de
+    comparar con el control anterior, así que cada lectura de Claude que repetía 0,5× (cada hora, nq_orb y
+    es_orb) quedaba como `decision reducir` (98 de las 112 decisiones de la bitácora hasta la seq 335) y la interfaz la anunciaba
+    como alerta: «Reduje el tamaño del bot… a la mitad». Además dejaba el motivo de la pausa falsa por FOMC
+    del 2026-10-29 con fecha de hoy, y Claude la citaba como si fuera del día. Desde el 2026-11-05 solo se
+    registra un cambio real, `reducir` actualiza el motivo y el control se escribe atómico. El `actualizado_et`
+    de `state/bots/{nq_orb,es_orb}/control.json` se devolvió a mano a su último cambio real (seq 163/164,
+    2026-10-29 15:00 ET); pausado y multiplicador no se tocaron.
+42. **Ilegible un instante no es sin latido.** A las 07:04 ET del 2026-11-05 el gestor mató y relanzó a
+    xau_asia, que estaba sano: leyó su `estado.json` mientras el bot lo reemplazaba y lo tomó por muerto,
+    sin dejar alerta. Ahora reintenta, usa el último estado legible y da gracia a un bot recién lanzado
+    (también evitaba el doble lanzamiento de cada bot al arrancar el gestor).
+43. **El informe diario llevaba cuatro días cayéndose.** `registrar("estado_cuenta", …, tipo=…)` chocaba
+    con el argumento `tipo` y el ciclo de las 17:05 ET fallaba (seq 89, 172, 238, 323): sin estado de cuenta,
+    sin auditoría de Claude en el informe y sin el aviso «Ya quedó el informe». El campo es `tipo_cuenta`.
+
+## 2026-11-13 — Lecciones de la bitácora de operaciones (7 operaciones, 51 señales, demo)
+Fuente: `output/bitacora/operaciones/` (resumen.json, senales.csv) y `ESTUDIO_2026-11-13.md`. Tubería: no es edge.
+
+44. **El mismo código no garantiza la misma señal.** La H20 fechaba la señal en la barra 18:00 buscando la 18:15:
+    en el backtest daba una señal por día y en vivo ninguna durante 17 días, sin un solo error en los logs. La
+    paridad vivo = backtest se prueba barra a barra (`test_paridad_vivo_backtest_de_las_hipotesis_de_los_bots`);
+    una estrategia nueva no se lanza sin esa prueba.
+45. **Medir con el mercado cerrado da basura.** El desfase horario medido con el último tick del viernes salió
+    UTC−36 y tumbó el ciclo justo en la barra de la señal el lunes y el martes. Lo que ya se conoce (el reloj del
+    servidor es NY + 7) no se mide.
+46. **El tamaño mínimo manda más que el multiplicador.** nq_orb solo podía tomar 1 de 13 señales aun a 1×: con
+    0,20 USD/pt al lote mínimo, un stop de más de 125 pts no cabe en 25 USD. La recomendación del 2026-11-05
+    (n mínimo para la regla de slippage) no lo habría destrabado. Antes de opinar sobre un multiplicador, contar
+    cuántas señales caben.
+47. **Una métrica mal definida dispara reglas.** El «slippage» del gestor era entrada − cierre de la barra: 10,50 pts
+    de espera + 0,63 de slippage real; en los largos además lleva el spread. Con n = 1 redujo un bot. Cada número
+    que alimenta una regla se descompone antes de usarlo.
+48. **Llegar tarde cuesta lo mismo que la ventaja.** Entrar 5–16 s después del cierre dejó la entrada en contra en
+    6 de 7 operaciones (+0,049 R de media), del orden de toda la ventaja bruta del backtest de estos bots. En
+    rupturas, la latencia es costo, no ruido.
+49. **La tubería vale lo que mide.** 7 de 51 señales medidas (13,7 %); 21 perdidas con Hermes apagado. Ningún
+    análisis de ejecución avanza si el sistema no está encendido cuando llegan las señales.
+50. **Las intervenciones manuales se registran aparte.** 2 de 7 operaciones las cerró una persona desde el terminal
+    y la bitácora de hashes las anotó como «broker»; el gestor las sumó como R del bot. La bitácora de operaciones
+    lleva `cerrado_por`, `salida_por_regla` y `r_regla` (lo que habría hecho la regla).
+
+## 2026-11-23 — Lecciones de la auditoría independiente (réplica, portafolio y pruebas de fondeo)
+Fuente: `output/auditoria_2026-11-23/` (informe y `resultados/`). Solo exploración: el holdout no se leyó.
+
+51. **Cuatro bots no son cuatro apuestas.** nq_orb y es_orb entran en la misma dirección el 84 % de los días
+    (correlación 0,62): juntos valen 1,24 apuestas. El portafolio completo vale entre 2,4 y 3,1. Antes de hablar de
+    diversificación se mide la correlación del R diario.
+52. **Diversificar no crea expectancy.** Sumar cuatro medias que no se distinguen de cero da una media que no se
+    distingue de cero, con un drawdown conjunto mayor (72 R el par de índices). Baja la varianza; la ventaja no aparece.
+53. **Un largo fijo en un activo que sube no es una estrategia.** xau_asia rindió lo mismo que cualquier ventana de 8,5
+    horas del oro (+0,029 % frente a +0,033 %). Toda hipótesis de un solo lado se compara primero contra estar
+    simplemente dentro del activo.
+54. **El promedio esconde de dónde sale el resultado.** El saldo de los tres bots de ruptura sale del 8 % de las
+    operaciones (entradas de las 10:00 en día de dato); el otro 92 % pierde el spread. Antes de dimensionar un bot se
+    descompone su R por hora de entrada y por evento, y lo que salga se pre-registra, no se opera.
+55. **Una prueba de fondeo es una opción, no una renta.** Con pérdida máxima estática su valor esperado puede ser
+    positivo sin ventaja, porque la pérdida está topada en la tarifa. Decide el signo de la expectancy neta (el
+    equilibrio está cerca de −0,02 R a 0,5 % de riesgo) y lo más probable sigue siendo perder la tarifa (63 a 87 %).
+56. **El tamaño pequeño no es el prudente cuando no hay ventaja.** A 0,25 % por operación la prueba dura más de un año
+    y el costo se acumula todo ese tiempo: es el peor de los tamaños probados. El tope lo pone el peor día posible
+    frente al límite diario de la firma, no el riesgo por operación.
+57. **El fondeo instantáneo paga pronto y vale menos.** Sin ventaja, su valor esperado queda en cero o por debajo
+    (+7 USD en la FTMO Instant 5K, −9 USD en la FundedNext Stellar Instant 2K), contra +135 a +181 USD de las pruebas
+    de dos pasos: la pérdida máxima es trailing y el margen que se compra es de 2 a 3 veces la tarifa, frente a 10 a 15
+    veces en las de dos pasos. Rápido no es lo mismo que rentable.
+58. **Las reglas de noticias de las firmas apuntan justo a lo que gana.** Casi la mitad de las entradas de ruptura sale
+    a las 10:00:02; en día de dato eso cae en la ventana de ±2 minutos que FTMO (cuenta Standard fondeada) y The5ers
+    restringen. La firma se elige mirando qué operaciones del bot toca cada regla.
+
+## 2026-11-23 — Lecciones de la Fase 5 (temporalidades, perfil de volumen, recalibración y la prueba del domingo)
+Fuente: `output/ronda_mt5_2026-11-23/` (informe y `resultados/`). Solo exploración: el holdout no se leyó.
+
+59. **Recalibrar no es buscar hasta que algo cruce.** 29 celdas nuevas y ninguna pasa el piloto. Con 7.227 variantes
+    en total, la próxima que «pase» sobre los mismos datos es azar hasta que un holdout diga lo contrario.
+60. **La temporalidad no crea ventaja: cambia el costo.** Con barra corta el stop queda cerca y el mismo spread pesa
+    más en R (nq_orb: 0,047 R en 5 min contra 0,030 en 15). Con barra larga la entrada llega tarde. Entre 15 y 30
+    minutos está el punto menos malo.
+61. **Recalibrar cada trimestre rinde menos que no tocar.** Walk-forward de nq_orb: +0,018 R contra +0,065 con los
+    parámetros quietos, y en 10 trimestres se eligieron 8 configuraciones distintas. Optimizar los últimos 12 meses
+    es optimizar ruido.
+62. **Un patrón del desglose se prueba en otros datos antes de creerlo.** El domingo de xau_asia daba −0,48 R de
+    diferencia con t −4,6 y el mismo signo cuatro años; fuera de esa ventana quedó en −0,08 R con p 0,16. Y parte del
+    tamaño era de la regla, no del mercado: con barras de 30 min la diferencia en la misma ventana era −0,19 R.
+63. **La historia larga de la misma fuente corrige a la ventana corta.** Con el M30 del MT5 desde 2020-07, xau_asia da
+    −0,029 R antes de 2022-08 y +0,039 después; con el spread real de cada barra, es_orb queda 0,03 R peor que con la
+    tabla de medianas. Antes de dimensionar se mira todo el histórico que entregue la fuente que opera el bot.
+64. **El pre-registro se guarda, se relee en el PC y solo entonces se corre.** El guardado de la Fase 5 falló sin
+    aviso y la entrada llegó al repo cuatro minutos después de la corrida. Releer tamaño y hash del archivo es parte
+    del pre-registro.

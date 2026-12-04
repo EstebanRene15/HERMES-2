@@ -1053,3 +1053,212 @@ filtrar.
   indicadores ni análisis condicionado.
 
 **Variantes acumuladas del proyecto antes de esta fase:** 7.158 + lotes automáticos. Después: + 39.
+
+### Resultado Fase 4 (corrido 2026-10-29 ~11:50 ET, `output/multiactivo/indicadores/`, código `hermes/multiactivo/indicadores.py`)
+
+- **0 de 39 filtros pasan la puerta. Los bots no cambian su decisión (regla 5).**
+- La línea base reproduce la Fase 2: nq_orb n 883, R base +0,028 (Fase 2: +0,030; la diferencia es la salida de las
+  13:45 en días de FOMC, operativa vigente desde 2026-10-28).
+- **Piloto: 1 candidata de 39.** xau_asia × F1 (EMA50 a favor): n 390, R base +0,123, estrés +0,087, p 0,039. Con
+  Šidák sobre 39, p 0,78.
+- **Holdout de la candidata (2025-07-01 → 2026-10-27):** n 184, R base +0,139, estrés +0,132, p 0,11 (Šidák sobre
+  1). **NO PASA**: n < 200 y p > 0,05.
+  - Lo bueno se concentra en la subida del oro de 2025-09 a 2026-03. Desde 2026-04, 5 de 7 meses son negativos.
+- **Corrección del pre-registro:** dije que el holdout de XAU daba "≈ 85 operaciones antes de filtrar". Fue un error:
+  H20 opera todos los días y da 343. No cambia la regla ni el veredicto.
+- **Subproducto no pre-registrado (descriptivo, no es prueba):** al evaluar la candidata se calculó también xau_asia
+  sin filtro en el holdout: n 343, R base +0,103, estrés +0,095, p 0,095. Ese holdout de H20 queda visto.
+- **Mejor en exploración por bot** (lo que marca el panel del MT5; sin puerta no es evidencia):
+  - nq_orb: F2 EMA200 (n 627, estrés +0,023, p 0,12).
+  - es_orb: F2 EMA200 (n 629, estrés −0,030).
+  - xau_asia: F1 EMA50 (arriba).
+  - eur_orb: F9 rango amplio (n 300, estrés +0,038, p 0,09).
+- En EUR, los filtros de tendencia (EMA50, EMA200, RSI y VWAP a favor) empeoran el ORB: lo dejado rinde 0,17 a
+  0,21 R menos que lo quitado (p 0,05 a 0,07, sin corregir). Es una pista para una hipótesis nueva
+  (contra-tendencia en EUR), no una regla.
+- **Seguimiento hacia adelante:** desde hoy, los bots registran en cada señal la lectura de los indicadores y si
+  cada filtro la habría dejado. Para reabrir F1 en XAU hace falta un pre-registro nuevo con datos posteriores a
+  2026-10-29: el holdout de esta celda ya se usó.
+- **Variantes acumuladas del proyecto:** 7.158 + lotes automáticos + 39 = **7.197** + lotes automáticos.
+
+## 2026-11-23 — Auditoría independiente de los 4 bots: réplica, hallazgo exploratorio de las 10:00 y beta del oro (NO es pre-registro)
+
+Pedido de Esteban (2026-11-23): auditoría completa de Hermes y de los bots, con métricas por bot y pruebas de fondeo
+compatibles. Informe: `output/auditoria_2026-11-23/AUDITORIA_2026-11-23.md`; código y salidas en la misma carpeta.
+Nada cambió en la configuración, el código ni los bots. **El holdout de NQ, ES y EUR no se leyó.**
+
+- **Réplica independiente (código nuevo, sin importar `hermes`, tramo de exploración):** nq_orb 883/883, es_orb 890/890
+  y eur_orb 664/664 operaciones idénticas a `output/multiactivo/fase2/ops_exploracion_*` (|ΔR| ≤ 4e-16). xau_asia en su
+  versión vigente: n 736, +0,0392 R base, +0,0031 R estrés, p 0,204, igual que `h20_paridad_2026-11-13.json`.
+- **Métricas de lo que ejecutan hoy** (`resultados/metricas_bots.json`): nq_orb +0,028 / +0,004 R (base / estrés), p 0,21;
+  es_orb −0,010 / −0,052, p 0,60; xau_asia +0,039 / +0,003, p 0,20; eur_orb +0,006 / −0,059, p 0,45. Al 0,25 % por
+  operación, la suma de los cuatro da +4,0 % al año en base y −6,4 % en estrés. Drawdown máximo por bot: 30 a 44 R.
+- **Portafolio** (`resultados/portafolio.json`): correlación del R diario nq_orb–es_orb 0,62 (misma dirección el 84 % de
+  los días); xau_asia–eur_orb 0,02. Drawdown máximo del par de índices: 72 R en base. Los cuatro tramos de exploración
+  solo comparten 42 días.
+- **Hallazgo exploratorio, post-hoc, SIN veredicto (contaminación declarada):** se partieron las operaciones de los tres
+  bots de ruptura en 4 grupos (entrada a las 10:00 o después × día con o sin dato de EE. UU. a las 10:00) y se miró el
+  desglose por año y por evento: 12 celdas (`replica/06_hallazgo_10am.py` → `resultados/hallazgo_10am.json`). Las 201
+  entradas de las 10:00 en día de dato dan +0,263 R base (nq_orb +0,449, n 71, t 3,18, positivas los cuatro años;
+  es_orb +0,148, n 78; eur_orb +0,181, n 52). Las otras 2.236 dan −0,015 R base y −0,057 R estrés: todo el saldo
+  positivo de H18 sale de ese 8 %. No es prueba: es una hipótesis para pre-registrar (borrador H38 en
+  `output/auditoria_2026-11-23/propuestas.md`). Coincide con lo que H24 ya midió: en esos días, entrar dos minutos
+  tarde cuesta 0,078 R en NQ.
+- **Chequeo de beta en xau_asia (descriptivo, exploración):** el oro subió 86,8 % en el tramo (1.778 → 3.321). Retorno
+  medio de la ventana 18:15 → 02:45: +0,029 %; de cualquier ventana de 34 barras: +0,033 % (Welch p 0,78). xau_asia
+  estuvo 37 % del tiempo en el mercado y capturó 34 % de la subida: es exposición larga al oro, no un efecto de sesión.
+- **Pruebas de fondeo CFD** (`propfirms_cfd.json`, `resultados/fondeo_simulacion.csv`): simulador nuevo, validado contra
+  un paseo aleatorio. FTMO 2-Step 10K con los 4 bots a 0,5 %: llega a cuenta fondeada 42 / 29 / 18 % (base / sin ventaja
+  / estrés), pierde toda la tarifa 65 / 77 / 87 %, valor esperado +358 / +135 / +8 USD. El valor esperado cambia de signo
+  cerca de −0,024 R de expectancy neta por operación; el error estándar de la media del portafolio es 0,02 R.
+- **Veredicto:** el 0/43 de la Fase 2 y el 0/39 de la Fase 4 siguen en pie. Ningún bot tiene ventaja demostrada.
+- **Variantes acumuladas del proyecto:** sin cambio (7.197 + lotes automáticos). Las 12 celdas de arriba son
+  descriptivas y quedan declaradas como contaminación para cualquier pre-registro futuro sobre H18.
+
+## 2026-11-23 — PRE-REGISTRO Fase 5: temporalidades, perfil de volumen y recalibración walk-forward (escrito ANTES de correr)
+
+**Pedido de Esteban (2026-11-23, 17:12 COT):** bajar del MT5 los datos, correr el backtest de las estrategias de los 4
+bots por temporalidad para ver fortalezas y debilidades, recalibrar «hasta encontrar ventaja estadística» y agregar
+perfil de volumen. **Lectura que se toma:** no se busca sin límite, porque así siempre aparece algo por azar (reglas 4
+y 5). Se corre una familia cerrada de V = 29 celdas con el piloto y la puerta de la Fase 2. Si nada pasa, el resultado
+es válido y final. Escrito a las 17:25 COT, antes de calcular ningún retorno de estas variantes.
+**Nota de registro:** el primer guardado de esta entrada en el PC (17:25) falló sin aviso: la herramienta reescribió
+la versión anterior del archivo. La entrada llegó al repo a las 17:33, después de la corrida de las 29 celdas
+(17:29). El texto es el que se escribió antes de correr; solo se corrigió la hora, que decía 17:45.
+
+**Datos (nada comprado):**
+- Descarga nueva del MT5 (BlackBull demo) del 2026-11-23, en `output/ronda_mt5_2026-11-23/datos_mt5/` (28 archivos,
+  manifiesto con sha256). No se tocó `datos/mt5/`. Con el tope de 100.000 barras el terminal entrega: M1 desde
+  2026-08-13, M5 desde 2025-07-01, M15 desde 2022-09 (2022-11 en EUR), M30 real desde 2020-06-18 con spread desde
+  2020-07-01, y H1, H4 y D1 desde 2019-12 (EUR desde 2008). No hay volumen real: solo ticks.
+- **M1 y M5 del MT5 caen enteros en el holdout de los 4 instrumentos: se guardan y no se leen.**
+- Partición: la de la Fase 2, sin cambios. NQ y ES: exploración con futuros de 1 min, 2019-05-06 → 2022-12-30;
+  holdout CFD 2023-01-03 →. XAU y EUR: exploración CFD → 2025-06-30; holdout 2025-07-01 →.
+- Novedad: el M30 del MT5 da historia de exploración que no existía en M15: 2020-07-01 → 2022-12-30 en NQ y ES (la
+  misma fuente que opera el bot) y 2020-07-01 → 2025-06-30 en XAU y EUR.
+
+**Costos y simulador:** los de la Fase 2 (base 1,2 × spread; estrés 2,0 ×; entrada a la apertura de la barra
+siguiente; el stop gana al objetivo en la misma barra). Código en `output/ronda_mt5_2026-11-23/codigo/`, sobre la
+réplica independiente de la auditoría, que reproduce las operaciones del repo una por una.
+
+**H39 · Temporalidad (10 celdas).** La misma regla con barras de N minutos ancladas a la hora de la estrategia.
+- ORB (H18, rr 2): rango = primera barra de N min desde las 09:30; señal = primera barra que cierra fuera del rango y
+  que ABRE entre las 09:30 + N y las 11:30; entrada a la apertura de la siguiente; stop al otro lado; salida al último
+  cierre de barra que no pase de las 15:45 (13:45 en día de FOMC). nq_orb y es_orb: N ∈ {5, 30, 60} con futuros.
+  eur_orb: N ∈ {30, 60} con el M30 del MT5, 2020-07-01 → 2025-06-30.
+- Deriva de Asia (H20): señal = primera barra de N min desde las 18:00 (domingo a jueves); entrada a la apertura de la
+  siguiente; stop 3 × ATR(14) de barras de N min; salida al último cierre que no pase de las 02:45. xau_asia:
+  N ∈ {30, 60} con el M30 del MT5, 2020-07-01 → 2025-06-30.
+- N = 60 se arma con dos barras M30, porque el H1 del MT5 no empieza a las 09:30.
+
+**H40 · Perfil de volumen (15 celdas).** Filtros operar / no operar sobre las señales M15 vigentes de los 4 bots, en
+los tramos de la Fase 4. Perfil del día operativo ANTERIOR (18:00 → 17:00 ET, con al menos 32 barras M15): 24 filas
+iguales entre el mínimo y el máximo del día; el volumen de cada barra M15 se reparte parejo en su rango; POC = centro
+de la fila de mayor volumen; área de valor = desde la fila del POC se añade la fila adyacente de mayor volumen (en
+empate, las dos) hasta llegar al 70 %; VAH y VAL son sus bordes. Sin grilla: 24 filas y 70 % son los valores
+habituales de los perfiles de TradingView. Volumen real en futuros y de ticks en CFD: no es la misma medida (como en
+H37).
+- **F11 apertura fuera del valor:** el precio de referencia (apertura de la barra 09:30 en ORB; cierre de la barra
+  18:00 en H20) está por encima del VAH o por debajo del VAL. 4 celdas.
+- **F12 a favor del POC:** d · (cierre de la barra de señal − POC) > 0. 4 celdas.
+- **F13 fuera del valor y a favor:** largo con cierre de señal > VAH; corto con cierre de señal < VAL. 4 celdas.
+- **F14 sin POC en el camino** (solo ORB): el POC no queda entre el cierre de la señal y ese cierre + d · 2 × riesgo,
+  con riesgo = distancia del cierre de la señal al stop. 3 celdas.
+
+**H41 · Recalibración walk-forward (4 celdas, una por bot).** Cada trimestre calendario se elige la configuración con
+mayor R medio en estrés en los 12 meses anteriores (mínimo 60 operaciones cerradas antes del trimestre; si ninguna
+llega, la vigente) y se opera ese trimestre. El resultado es la serie de trimestres fuera de muestra. Rejillas, que
+solo sirven para elegir dentro de muestra: ORB de NQ y ES, N ∈ {5, 15, 30} × rr ∈ {1; 1,5; 2; 3} × la señal abre a
+más tardar a las {10:30; 11:30; 13:00} = 36. ORB de EUR (M15, tramo de la Fase 4): N ∈ {15, 30}, 24. XAU (M15):
+N ∈ {15, 30, 60} × stop de k ∈ {2, 3, 4} × ATR × salida a las {00:45; 02:45; 04:45} = 27.
+
+**Métrica:** R neto por operación; p = t de una cola sobre R base > 0. Se reporta el p con Šidák sobre V = 29.
+
+**Piloto (exploración):** n ≥ 100, expectancy > 0 en base Y en estrés, p < 0,05 sin corregir.
+
+**Holdout = la puerta:** solo candidatas del piloto, una vez. n ≥ 200, expectancy > 0 en base Y estrés, p con Šidák
+sobre las candidatas < 0,05. **Regla de esta fase para no gastar holdout sin poder concluir:** se abre solo si el n
+esperado llega a 200 (operaciones por año en exploración × años de holdout: 3,89 en NQ y ES; 1,40 en XAU y EUR; y
+1,40 para N = 5, que solo tiene M5 del MT5 desde 2025-07). Si no llega, la candidata queda en espera y el holdout de
+esa celda no se toca.
+
+**Regla de aplicación:** la de la Fase 4. Solo lo que pase la puerta cambia un bot, con entrada en
+`state/rules-changed.md`. Si nada pasa, los bots no cambian (regla 5).
+
+**Descriptivo, sin veredicto («fortalezas y debilidades»):** R de cada bot vigente por año, día de la semana,
+dirección, hora de la señal, tamaño del rango (terciles frente a la mediana de 20 días), motivo de salida y MAE/MFE;
+diferencia entre lo que cada filtro deja y lo que quita (Welch); y la regla en M30 y H1 con la fuente MT5 frente a
+futuros en NQ y ES (2020-07-01 → 2022-12-30). Son miradas, no pruebas: quedan como contaminación para pre-registros
+futuros.
+
+**Prior: bajo.** 7.197 variantes y ninguna pasó. La ventaja bruta de H18 y H20 (0,05 a 0,10 R) se la come el spread:
+una barra más corta sube el costo en R y una más larga baja el número de operaciones. Los filtros de la Fase 4,
+incluido el VWAP (H37), no pasaron.
+
+**Contaminación declarada:** el R de los 4 bots en exploración (Fases 2 a 4); el desglose de la auditoría de hoy por
+hora de entrada × día de dato (12 celdas) y el chequeo de beta del oro; XAU H20 sin filtro ya visto en holdout
+(2026-10-29). Para escribir esto solo se miraron conteos de barras y spreads de la descarga, no retornos.
+
+**Variantes acumuladas del proyecto antes de esta fase:** 7.197 + lotes automáticos. Después: + 29 (las 123
+configuraciones de las rejillas de H41 solo eligen dentro de muestra).
+
+## 2026-11-23 — PRE-REGISTRO Fase 5b: H42, la entrada del domingo de xau_asia (escrito ANTES de mirar el tramo de prueba)
+
+**Origen (post-hoc, sin valor de prueba):** en el descriptivo de la Fase 5, sobre la ventana M15 2022-08-15 →
+2025-06-30, las entradas de xau_asia del domingo (la apertura de la semana) dan −0,347 R base (n 146; bruto −0,301;
+stop en el 59 %) y las de lunes a jueves +0,135 R (n 590; t 2,48), con el mismo signo los cuatro años. Es 1 de unas 90
+celdas descriptivas: esa ventana no cuenta como evidencia.
+
+**H42 (riesgo / ejecución, como H23; no es hipótesis de ventaja):** la entrada del domingo rinde menos que las de
+lunes a jueves. Estadístico: Δ = R base medio (domingo) − R base medio (lunes a jueves). Welch de una cola, H1: Δ < 0.
+
+**Prueba 1, exploración no vista:** M30 del MT5, 2020-07-01 → 2022-08-14, regla H20 con barras de 30 min (la celda
+xau_asia__N30 de H39, de la que solo se conoce el agregado de 2020-07 → 2025-06). Nadie ha mirado ese tramo por día
+de la semana. Se confirma si Δ < 0 con p < 0,05.
+
+**Prueba 2, holdout, una vez y solo si la prueba 1 confirma:** CFD M15 2025-07-01 → 2026-11-23 con la regla vigente.
+Se confirma si Δ < 0 con p < 0,05. Abre el desglose por día del holdout de XAU H20, cuyo agregado ya se vio el
+2026-10-29.
+
+**Subproducto que se reporta, con su advertencia:** la variante «xau_asia sin domingo» con el piloto y la puerta de la
+Fase 2, en la prueba 1 y, si se abre, en el holdout (n esperado ≈ 205 por año × 1,40 = 287). Advertencia fijada de
+antemano: es una estrategia solo larga en oro, y el oro subió en la ventana M15 y en el holdout. Pasar la puerta ahí
+mide sobre todo beta (auditoría del 2026-11-23). La prueba limpia del efecto es Δ, que compara largos contra largos.
+
+**Regla de aplicación:** si las dos pruebas confirman, se PROPONE a Esteban que xau_asia no entre el domingo, con
+borrador de entrada en `state/rules-changed.md`; decide él. Si la prueba 1 no confirma, veredicto final para H42 y el
+holdout no se toca.
+
+**Variantes acumuladas del proyecto:** 7.197 + lotes automáticos + 29 + 1 = 7.227 + lotes automáticos.
+
+### Resultado Fase 5 y 5b (corrido 2026-11-23, 17:29 y 17:34 COT, `output/ronda_mt5_2026-11-23/`)
+
+- **Candidatas al piloto: 0 de 29.** El holdout NO se abrió. Los bots no cambian (regla 5). Veredicto final para H39,
+  H40 y H41. Informe: `output/ronda_mt5_2026-11-23/INFORME_FASE5.md`.
+- La base reproduce la auditoría: nq_orb n 883, +0,028 R; es_orb n 890, −0,010; eur_orb n 664, +0,006; xau_asia n 736,
+  +0,039.
+- **H39 temporalidad (R base):** nq_orb 5 min −0,037 (el costo sube a 0,047 R), 30 min +0,021
+  (p 0,24), 60 min 0,000; es_orb −0,046, −0,021 y −0,007; eur_orb 30 min −0,017
+  (n 1127), 60 min −0,016; xau_asia 30 min +0,010 (n 1284, p 0,32), 60 min +0,010
+  (p 0,20).
+- **H40 perfil de volumen:** el mejor es xau_asia × F12 (a favor del POC): n 389, +0,105 base, +0,069
+  estrés, p 0,060 (Šidák 0,84). Le sigue nq_orb × F12: +0,045, p 0,13. En ninguna de las 15 celdas
+  la diferencia entre lo que el filtro deja y lo que quita se distingue de cero (p mínimo 0,11).
+- **H41 walk-forward (base / estrés):** nq_orb +0,018 / 0,000 (p 0,34) contra +0,065 / +0,047 con los
+  parámetros quietos en las mismas fechas; es_orb +0,003 / −0,031 contra +0,017 / −0,021; eur_orb +0,009 / −0,046
+  contra +0,018 / −0,055; xau_asia +0,097 / +0,077 (p 0,06) contra +0,088 / +0,060. En NQ y ES se eligieron
+  8 configuraciones distintas en 10 trimestres.
+- **Descriptivo (sin veredicto):** con el M30 del MT5 frente a futuros en NQ y ES (2020-07 → 2022-12), misma dirección
+  en 99,1 a 99,7 % de los días y correlación del R bruto de 0,99; con el spread de cada barra, es_orb en 30 min da
+  −0,035 R contra −0,002 con la tabla de medianas. xau_asia en 30 min: −0,029 R antes de 2022-08-15 (n 543) y
+  +0,039 después (n 741). El desglose por año, día, dirección, hora, rango y salida está en
+  `resultados/fase5_descriptivo.json`: unas 90 celdas, que quedan como contaminación.
+- **H42 (domingo de xau_asia): NO CONFIRMADA.** Prueba 1 (MT5 M30, 2020-07-01 → 2022-08-14): domingo n 110,
+  −0,094 R; lunes a jueves n 433, −0,013 R; Δ −0,081, Welch t −1,00, p 0,16. Veredicto
+  final; el holdout no se tocó. Subproducto: sin domingo, −0,013 R base y −0,033 estrés (no pasa el piloto).
+  Descriptivo posterior: con la regla de 30 min, en la ventana ya vista la diferencia era −0,194 R (t −2,85): la mayor
+  parte de los −0,482 R viene del stop más cercano de la regla M15. Solo se puede seguir hacia adelante, con las entradas reales.
+- **Reproducción:** la corrida completa se repitió en el PC de Esteban a las 17:36 COT (`corrida_ice.log`) con los
+  mismos números.
+- **Sin usar:** el M1 y el M5 del MT5 (todo holdout) y el holdout de las 30 celdas.
+- **Variantes acumuladas del proyecto:** 7.197 + lotes automáticos + 29 + 1 = **7.227** + lotes automáticos.

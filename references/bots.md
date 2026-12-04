@@ -47,7 +47,33 @@ hermes bitacora --ultimas 30
 
 Cada trade guarda: bot, estrategia, dirección, volumen, hora de entrada y salida (ET), precio
 esperado y real, slippage, spread, stop y objetivo iniciales, riesgo en USD, PnL con comisión y swap,
-R, motivo de salida y si es evidencia de edge (siempre «no» en tubería).
+R, motivo de salida, quién la cerró (`cerrado_por`: broker_sl, broker_tp, bot, gestor, manual_terminal…; sale
+de la razón del deal del MT5) y si es evidencia de edge (siempre «no» en tubería).
+
+## Bitácora de operaciones (para estudiar)
+
+`output/bitacora/operaciones/` (`hermes/bots/operaciones.py`): una fila por posición de la cuenta, con los deals
+del MT5 como verdad. Cada fila trae:
+- la señal y la orden de la bitácora de hashes;
+- la latencia (cierre de barra → decisión → fill);
+- la deriva y el slippage del fill;
+- la réplica del backtest de esa misma señal (desvío vivo − backtest);
+- MAE/MFE en M1;
+- lo que habría hecho la regla sin intervención (`r_regla`);
+- en plan / tamaño autorizado / salida por regla, y la calidad del proceso (1–5);
+- eventos macro del día y filtros de la Fase 4.
+
+Aparte, `senales.csv` lista todas las señales de las estrategias desde que corren los bots, con su destino (operada,
+bloqueada y por qué, perdida y por qué) y el R del backtest. Los indicadores de la tubería están en
+`resumen.json` → `tuberia`: cobertura, costo de llegar tarde, vetos y spread.
+
+```
+hermes bitacora --operaciones            # agrega las posiciones cerradas nuevas y regenera tablas e informe
+hermes bitacora --operaciones --rehacer  # recalcula todas las filas
+```
+
+El gestor la pone al día sola cada vez que un bot cierra una operación y a las 17:05 ET. Para Excel:
+`operaciones_excel.csv` y `senales_excel.csv` (`;` y coma decimal). Para leer: `BITACORA.md`.
 
 ## Investigación detrás
 

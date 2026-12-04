@@ -5,10 +5,11 @@ conversación es Claude Code (la CLI `claude` con la sesión del plan Max de est
 ya no se usa. Cada turno es una llamada a `cerebro_cli.preguntar` con:
 
   --mcp-config      el servidor MCP `hermes` (python -X utf8 -m hermes.interfaz.mcp_hermes), que expone las
-                    16 herramientas locales de abajo más `permiso`;
+                    19 herramientas locales de abajo más `permiso`;
   --tools           "WebSearch,WebFetch" (noticias, calendario macro, documentación);
-  --allowedTools    las que corren sin preguntar: todas las ver_*, leer_archivo, listar, escribir_nota,
-                    correr_hermes, pausar, reanudar, WebSearch y WebFetch;
+  --allowedTools    las que corren sin preguntar: todas las ver_* (también ver_mercado, ver_calendario y
+                    ver_conocimiento, v2.1), leer_archivo, listar, escribir_nota, correr_hermes, pausar,
+                    reanudar, WebSearch y WebFetch;
   --permission-prompt-tool mcp__hermes__permiso
                     kill_switch, iniciar_agente y detener_agente piden autorización a Esteban en el orbe
                     (broker de permisos del servidor HTTP, C.5) antes de correr;
@@ -16,6 +17,8 @@ ya no se usa. Cada turno es una llamada a `cerebro_cli.preguntar` con:
 
 Herramientas locales (todas devuelven texto; las ejecuta `ejecutar`, que usa el servidor MCP):
   estado del agente, pensamientos, señales, trades de hoy, ranking, límites, auditorías;
+  mercado del broker (bloque "mercado" del gestor), calendario económico con lo medido por evento y la base de
+  conocimiento (hermes/conocimiento.py; si aún no existe, lo dicen y no fallan);
   pausar, reanudar, kill switch (solo con petición inequívoca y autorización), iniciar/detener el agente;
   leer archivos y listar carpetas DENTRO del repo (solo lectura), escribir notas de Esteban en
   state/notas.md, correr un subconjunto seguro de comandos de Hermes (ranking, mejora sin pilotos, reporte).
@@ -24,10 +27,15 @@ Lo que Claude NO puede hacer desde aquí: abrir ni cerrar posiciones una a una, 
 config ni el código, escribir fuera de state/notas.md, correr comandos fuera de la lista.
 
 Sin la CLI, con timeout o con error, `responder` devuelve "" (ultimo_error explica) y la interfaz lo dice.
+
+Protocolo diario (v2.1, especificación C.7): `mensaje_protocolo(contexto)` arma el turno con INSTRUCCION_PROTOCOLO
+y el contexto de hermes/conocimiento.py; la interfaz lo manda por `responder(..., timeout_s=[protocolo] timeout_s)`
+en la misma sesión (--resume), así que las preguntas siguientes ya tienen ese contexto.
 """
 
 from __future__ import annotations
 
+import importlib
 import json
 import subprocess
 import sys
@@ -58,7 +66,9 @@ SISTEMA = (
     # lo que sabe y hace
     "Lo que haces: lees el estado real con las herramientas del servidor hermes antes de afirmar algo (ver_estado para "
     "la cuenta, el P&L del día, las posiciones y los bots; ver_pensamientos, ver_senales, ver_trades_hoy, ver_ranking, "
-    "ver_limites, ver_auditoria; leer_archivo y listar dentro del repo, solo lectura), anotas lo que Esteban dicte con "
+    "ver_limites, ver_auditoria; ver_mercado, ver_calendario y ver_conocimiento para el mercado del broker, el "
+    "calendario económico con lo que cada evento movió y lo que Hermes ha investigado y medido; leer_archivo y listar "
+    "dentro del repo, solo lectura), anotas lo que Esteban dicte con "
     "escribir_nota, corres comandos seguros con correr_hermes y actúas cuando él lo pide (pausar, reanudar; kill_switch, "
     "iniciar_agente y detener_agente le piden autorización en el orbe antes de correr). Para noticias, datos macro o "
     "documentación usas WebSearch y WebFetch y nombras la fuente en una palabra. Si una herramienta devuelve un error, "
@@ -85,7 +95,8 @@ HERRAMIENTA_PERMISO = PREFIJO_MCP + "permiso"
 WEB = ["WebSearch", "WebFetch"]
 # corren sin preguntar (C.6)
 PERMITIDAS = ("ver_estado", "ver_pensamientos", "ver_senales", "ver_trades_hoy", "ver_ranking", "ver_limites",
-              "ver_auditoria", "leer_archivo", "listar", "escribir_nota", "correr_hermes", "pausar", "reanudar")
+              "ver_auditoria", "ver_mercado", "ver_calendario", "ver_conocimiento", "leer_archivo", "listar",
+              "escribir_nota", "correr_hermes", "pausar", "reanudar")
 # piden autorización a Esteban vía mcp__hermes__permiso → broker del servidor HTTP (C.5)
 CON_PERMISO = ("kill_switch", "iniciar_agente", "detener_agente")
 
@@ -98,6 +109,9 @@ DETALLES = {
     "ver_ranking": "Revisando el ranking de celdas…",
     "ver_limites": "Revisando los límites…",
     "ver_auditoria": "Leyendo la auditoría…",
+    "ver_mercado": "Mirando el mercado…",
+    "ver_calendario": "Revisando el calendario económico…",
+    "ver_conocimiento": "Repasando lo que he medido…",
     "pausar": "Pausando las entradas nuevas…",
     "reanudar": "Quitando la pausa…",
     "kill_switch": "Esperando su autorización para cerrar todo…",
@@ -115,9 +129,69 @@ DETALLES = {
 _ET = ZoneInfo("America/New_York")
 _COL = ZoneInfo("America/Bogota")
 
+# ------------------------------------------------------------------ protocolo diario (C.7) --
+INSTRUCCION_PROTOCOLO = (
+    "PROTOCOLO DIARIO. Esteban pidió el protocolo diario. Hazlo en este mismo turno.\n"
+    "1. Busca en la web (WebSearch y, si hace falta, WebFetch) las noticias y el calendario económico de HOY que puedan "
+    "mover el Nasdaq 100 (NQ), el S&P 500 (ES), el oro (XAU/USD) y el euro dólar (EUR/USD): datos macro de Estados "
+    "Unidos y la zona euro, la Fed y el BCE, resultados de empresas grandes, geopolítica. Prefiere agencias y fuentes "
+    "oficiales y lo publicado en las últimas 24 horas. Dos o tres búsquedas bastan.\n"
+    "2. Crúzalo con el CONTEXTO de abajo, que sale de los archivos de Hermes: el mercado del broker, los eventos del "
+    "calendario con lo que movieron en la exploración (veces lo normal, mediana y p80 del movimiento a 15 y 60 minutos), "
+    "los pronósticos de hoy y los bots con su estado. Si necesitas más, usa ver_mercado, ver_calendario o "
+    "ver_conocimiento. No inventes números: si no están en el contexto ni en una fuente, no los des. Si la web y el "
+    "calendario no coinciden en una hora, dilo.\n"
+    "3. Responde en {pmin} a {pmax} palabras, en 4 a 7 frases. Es un límite duro: cuenta las palabras y las frases antes "
+    "de responder y, si te pasas, recorta. Como se lo contarías en voz alta: tono orgánico y fácil de entender, español "
+    "de Colombia, de usted, \"señor\" una vez. En este orden: cómo está el mercado (una frase), las noticias o datos de "
+    "hoy que pueden moverlo con la hora en Nueva York y en Bogotá (una o dos frases), qué vigilar (una frase) y qué "
+    "significa para los bots (una frase, por ejemplo si un bot de apertura queda expuesto a un dato). Si al contexto le "
+    "falta algo (calendario, mercado), dilo en pocas palabras o no lo digas. Sin markdown, sin listas, sin enlaces, sin "
+    "etiquetas con dos puntos ni punto y coma. Números redondos. La fuente, en una o dos palabras (\"según Reuters\").\n"
+    "4. Nada de promesas de rentabilidad ni recomendaciones de comprar o vender (ningún bot ha pasado la puerta de Fase 1; "
+    "no hace falta repetirlo en el resumen). No uses herramientas que cambien algo (pausar, reanudar, kill switch, "
+    "iniciar o detener).\n"
+    "5. Al final, en una línea aparte, escribe FUENTES: y las URL que usaste separadas por espacios. Esa línea no se lee "
+    "en voz alta ni se muestra."
+)
+
+
+def mensaje_protocolo(contexto: dict, palabras_min: int = 90, palabras_max: int = 140) -> str:
+    """El turno del protocolo diario: la instrucción fija + el contexto de conocimiento.contexto_protocolo en JSON."""
+    try:
+        pmin, pmax = int(palabras_min), int(palabras_max)
+    except (TypeError, ValueError):
+        pmin, pmax = 90, 140
+    if pmax < pmin:
+        pmin, pmax = pmax, pmin
+    ctx = json.dumps(contexto or {}, ensure_ascii=False, default=str, separators=(",", ":"))
+    return INSTRUCCION_PROTOCOLO.format(pmin=pmin, pmax=pmax) + "\n\nCONTEXTO (archivos de Hermes, JSON):\n" + ctx
+
+
+def _conocimiento():
+    """hermes.conocimiento (pieza C) o None si todavía no existe o no carga: las herramientas lo dicen y no fallan."""
+    try:
+        return importlib.import_module("hermes.conocimiento")
+    except Exception as e:  # noqa: BLE001 — ImportError o un error al importar
+        log.warning(f"conocimiento no disponible: {type(e).__name__}: {e}")
+        return None
+
+
+def _resumen_stats(s: dict) -> dict:
+    """Lo útil de un bloque del estudio de eventos (C.3) para el prompt: n, veces lo normal, p50/p80 a 15 y 60 min."""
+    out = {k: s[k] for k in ("n", "hora_et", "ratio_15m", "ratio_60m", "persistencia", "rango_dia_ratio", "spread_ratio")
+           if s.get(k) is not None}
+    mov = s.get("mov_abs_pct") or {}
+    for h in ("15m", "60m"):
+        b = mov.get(h) or {}
+        for q in ("p50", "p80"):
+            if b.get(q) is not None:
+                out[f"mov_{q}_{h}_pct"] = b[q]
+    return out
+
 
 def _herramientas() -> list[dict]:
-    """Las 16 herramientas locales (esquema estricto). El servidor MCP las publica con inputSchema."""
+    """Las 19 herramientas locales (esquema estricto). El servidor MCP las publica con inputSchema."""
     def t(name, desc, props=None, req=None):
         return {"name": name, "description": desc, "strict": True,
                 "input_schema": {"type": "object", "properties": props or {}, "required": req or [], "additionalProperties": False}}
@@ -129,6 +203,14 @@ def _herramientas() -> list[dict]:
         t("ver_ranking", "Ranking de celdas archivadas por evidencia (por qué se opera lo que se opera; ninguna pasa la puerta)."),
         t("ver_limites", "Límites de riesgo vigentes de la cuenta."),
         t("ver_auditoria", "Auditoría del día (del cerebro) y último informe del bucle de mejora, si existen."),
+        t("ver_mercado", "Mercado ahora según el broker (lo publica el gestor): por NQ, ES, XAU y EUR, símbolo, bid, ask, spread, "
+          "último precio, cambio % del día operativo y desde el cierre anterior, máximo y mínimo del día."),
+        t("ver_calendario", "Calendario económico de Hermes desde hoy (fecha de Nueva York) hasta N días: hora de Nueva York, "
+          "impacto, instrumentos que mueve, minutos que faltan y, en los de alto impacto, lo que movió cada instrumento en la "
+          "exploración (veces lo normal, mediana y p80 del movimiento a 15 y 60 min).",
+          {"dias": {"type": "integer", "description": "cuántos días desde hoy, 1-14"}}, ["dias"]),
+        t("ver_conocimiento", "Lo que Hermes sabe y ha medido sobre noticias y estos instrumentos: resumen de la investigación "
+          "(papers de bancos e instituciones, con números y fuentes) y la calibración de sus propios pronósticos."),
         t("pausar", "No abrir posiciones nuevas; lo abierto sigue con su stop y objetivo."),
         t("reanudar", "Quitar la pausa y el kill switch."),
         t("kill_switch", "Cerrar TODAS las posiciones de Hermes y bloquear nuevas. Solo si Esteban pide claramente cerrar todo o parar ya.",
@@ -184,6 +266,7 @@ class Conversacion:
         self.ultimo_error: str | None = None
         self.llamadas = 0
         self.herramientas_usadas: list[str] = []      # del último turno (nombres como los ve Claude Code)
+        self.entradas_herramientas: list[dict] = []   # del último turno: {"nombre", "entrada"} (consultas y URL de la web)
         self.permisos_denegados: list = []            # del último turno (permission_denials)
 
     # ------------------------------------------------------------ infra --
@@ -235,6 +318,64 @@ class Conversacion:
             raise PermissionError(f"carpeta reservada: {rel}")
         return p
 
+    # ---------------------------------------------- mercado, calendario y conocimiento (v2.1) --
+    def _ver_mercado(self) -> str:
+        k = _conocimiento()
+        m: dict = {}
+        if k is not None:
+            try:
+                m = dict(k.mercado(raiz=self.raiz) or {})
+            except Exception as e:  # noqa: BLE001 — una lectura nunca tumba la conversación
+                log.warning(f"ver_mercado: {type(e).__name__}: {e}")
+        if not m:
+            from .orbe import leer_estado
+            m = dict((leer_estado(self.raiz / "output" / "gestor" / "estado.json") or {}).get("mercado") or {})
+        if not m:
+            return "Sin datos de mercado: el gestor todavía no publica el bloque mercado en output/gestor/estado.json."
+        return json.dumps(m, ensure_ascii=False, default=str)
+
+    def _ver_calendario(self, dias) -> str:
+        try:
+            dias = max(1, min(int(dias), 14))
+        except (TypeError, ValueError):
+            dias = 2
+        k = _conocimiento()
+        if k is None:
+            return "No tengo el calendario: falta hermes/conocimiento.py."
+        import pandas as pd
+
+        ahora = pd.Timestamp(datetime.now(tz=_ET))
+        inicio = ahora.normalize()
+        pasados = (ahora - inicio).total_seconds() / 60.0
+        filas = []
+        for f in k.proximos(inicio, horas=24.0 * dias, raiz=self.raiz) or []:
+            f = dict(f)
+            try:
+                f["en_min"] = round(float(f.get("en_min")) - pasados)      # desde ahora (negativo = ya salió)
+            except (TypeError, ValueError):
+                pass
+            if str(f.get("impacto", "")).lower() == "alto":
+                medido = {}
+                for ins in str(f.get("instrumentos") or "").split(";"):
+                    ins = ins.strip()
+                    s = k.stats_evento(str(f.get("evento", "")), ins, raiz=self.raiz) if ins else None
+                    if s:
+                        medido[ins] = _resumen_stats(s)
+                if medido:
+                    f["medido_exploracion"] = medido
+            filas.append(f)
+        if not filas:
+            return f"Sin eventos en el calendario desde hoy {inicio:%Y-%m-%d} hasta {dias} día(s)."
+        return json.dumps({"hoy_et": f"{ahora:%Y-%m-%d %H:%M}", "dias": dias, "eventos": filas}, ensure_ascii=False,
+                          default=str)
+
+    def _ver_conocimiento(self) -> str:
+        k = _conocimiento()
+        if k is None:
+            return "No tengo la base de conocimiento: falta hermes/conocimiento.py."
+        d = str(k.digest(raiz=self.raiz) or "").strip()
+        return d or "La base de conocimiento está vacía (references/conocimiento/digest.md no existe todavía)."
+
     def ejecutar(self, nombre: str, args: dict) -> str:
         from .journal import Journal
         from .seleccion import leer_celdas, seleccionar, tabla
@@ -269,6 +410,12 @@ class Conversacion:
                 if mej and (mej[-1] / "informe.md").exists():
                     out.append((mej[-1] / "informe.md").read_text(encoding="utf-8")[:3000])
                 return "\n\n---\n\n".join(out) or "Sin auditoría ni informe de mejora todavía."
+            if nombre == "ver_mercado":
+                return self._ver_mercado()
+            if nombre == "ver_calendario":
+                return self._ver_calendario(args.get("dias", 2))
+            if nombre == "ver_conocimiento":
+                return self._ver_conocimiento()
             if nombre == "pausar":
                 return self.acciones.pausar()
             if nombre == "reanudar":
@@ -318,11 +465,12 @@ class Conversacion:
         ahora = datetime.now(tz=_ET)
         return f"[Ahora son las {ahora:%H:%M} ET, {ahora.astimezone(_COL):%H:%M} en Bogotá · {ahora:%Y-%m-%d}]\n\n{texto}"
 
-    def responder(self, texto: str, on_detalle=None) -> str:
+    def responder(self, texto: str, on_detalle=None, timeout_s: float | None = None) -> str:
         """Un turno de conversación por Claude Code. "" si no está disponible o falla (ultimo_error explica).
 
         `on_detalle(texto)` recibe el progreso en español a partir de los tool_use ("Consultando el estado…",
-        "Buscando en la web…", "Esperando su autorización para cerrar todo…")."""
+        "Buscando en la web…", "Esperando su autorización para cerrar todo…"). `timeout_s` cambia el tope SOLO de esta
+        llamada (el protocolo diario usa [protocolo] timeout_s); sin él, el de la conversación."""
         texto = (texto or "").strip()
         if not texto:
             return ""
@@ -332,20 +480,26 @@ class Conversacion:
         from . import cerebro_cli
 
         self.ultimo_error = None
-        self.herramientas_usadas, self.permisos_denegados = [], []
+        self.herramientas_usadas, self.permisos_denegados, self.entradas_herramientas = [], [], []
+        try:
+            tope = float(timeout_s) if timeout_s else self.timeout_s
+        except (TypeError, ValueError):
+            tope = self.timeout_s
 
         def on_evento(ev: dict) -> None:
             for b in herramientas_de(ev):
                 nombre = str(b.get("name", ""))
                 self.herramientas_usadas.append(nombre)
-                log.info(f"conversación → {nombre}({json.dumps(b.get('input') or {}, ensure_ascii=False)[:160]})")
+                entrada = b.get("input") if isinstance(b.get("input"), dict) else {}
+                self.entradas_herramientas.append({"nombre": nombre, "entrada": entrada})
+                log.info(f"conversación → {nombre}({json.dumps(entrada, ensure_ascii=False)[:160]})")
                 if on_detalle is not None:
                     try:
                         on_detalle(detalle_de(nombre))
                     except Exception as e:  # noqa: BLE001 — el panel nunca tumba la conversación
                         log.warning(f"conversación: on_detalle falló: {e}")
 
-        kw = {"modelo": self.modelo, "effort": self.effort, "timeout_s": self.timeout_s,
+        kw = {"modelo": self.modelo, "effort": self.effort, "timeout_s": tope,
               "exe": cerebro_cli.ejecutable(self.claude_exe), "persistir": True,
               "herramientas": list(WEB) if self.con_web else None, "mcp_config": self.mcp_config(),
               "permitidas": self.permitidas(), "permiso_tool": HERRAMIENTA_PERMISO, "on_evento": on_evento}
@@ -359,7 +513,7 @@ class Conversacion:
                 # la sesión ya no existe (o no se pudo reanudar): se empieza otra
                 log.warning(f"conversación: no se pudo reanudar la sesión {self.session_id}: {err[:160]}")
                 self.session_id = None
-                self.herramientas_usadas = []
+                self.herramientas_usadas, self.entradas_herramientas = [], []
                 r = ejecutor(mensaje, SISTEMA, session_id=None, **kw)
         except Exception as ex:  # noqa: BLE001 — la conversación nunca tumba la interfaz
             self.ultimo_error = f"{type(ex).__name__}: {ex}"

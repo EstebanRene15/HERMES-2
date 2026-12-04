@@ -1,0 +1,59 @@
+{
+ "generado": "2026-11-13 20:14:45.387457-05:00",
+ "entradas_toda_la_historia": {
+  "NQ": {
+   "anterior": 1091,
+   "corregida": 1091,
+   "solo_anterior": 0,
+   "solo_corregida": 0,
+   "dias_distintos": []
+  },
+  "ES": {
+   "anterior": 1090,
+   "corregida": 1090,
+   "solo_anterior": 0,
+   "solo_corregida": 0,
+   "dias_distintos": []
+  },
+  "XAU": {
+   "anterior": 1083,
+   "corregida": 1079,
+   "solo_anterior": 5,
+   "solo_corregida": 1,
+   "dias_distintos": [
+    "2023-01-16",
+    "2024-01-25",
+    "2024-02-18",
+    "2024-07-03",
+    "2024-07-09",
+    "2025-01-30"
+   ]
+  }
+ },
+ "metricas_xau": {
+  "exploracion_anterior": {
+   "n": 740,
+   "exp_base": 0.03478307138197726,
+   "exp_estres": -0.001861522546666421,
+   "p": 0.23056389224534238
+  },
+  "exploracion_corregida": {
+   "n": 736,
+   "exp_base": 0.039245600537113005,
+   "exp_estres": 0.003146272611573517,
+   "p": 0.20431844783487757
+  },
+  "holdout_anterior": {
+   "n": 343,
+   "exp_base": 0.10261036960868844,
+   "exp_estres": 0.09524841288900236,
+   "p": 0.09546232714077918
+  },
+  "holdout_corregida": {
+   "n": 343,
+   "exp_base": 0.10261036960868844,
+   "exp_estres": 0.09524841288900236,
+   "p": 0.09546232714077918
+  }
+ }
+}

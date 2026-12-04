@@ -305,15 +305,29 @@ class BrokerMT5:
         self._esperados: dict[int, float] = {}
         self._specs: dict[str, Especificacion] = {}
 
+    TICK_FRESCO_S = 120.0       # residuo máximo tras redondear a la hora: más que eso es un tick viejo (mercado cerrado)
+    RESPALDO_TZ = "NY+7"        # reloj de BlackBull: hora de NY + 7 h todo el año (multiactivo/datos.py)
+
     def _resolver_tz(self, simbolo: str) -> None:
-        """tz_broker = "auto": desfase entre la hora del último tick (servidor) y UTC, redondeado a la hora."""
+        """tz_broker = "auto": desfase entre la hora del último tick (servidor) y UTC, redondeado a la hora.
+
+        Solo se mide con un tick fresco. Con el mercado cerrado el último tick es del viernes y el "desfase" sale de
+        −18 o −36 h: los bots relanzados el 2026-11-07/08 fijaron Etc/GMT+18 y Etc/GMT+36, y el lunes y el martes
+        el ciclo cayó con ZoneInfoNotFoundError justo en la barra de la señal (señales perdidas). Sin medición
+        fiable no se fija nada: `_a_et` usa el respaldo NY + 7 h y se vuelve a medir con el siguiente tick vivo."""
         if self.tz_broker != "auto":
             return
         t = self.mt5.symbol_info_tick(simbolo)
         if t is None or not t.time:
             raise BrokerError(f"no puedo medir la zona horaria del servidor: sin tick para {simbolo}")
-        ahora = pd.Timestamp.now(tz="UTC").timestamp()
-        horas = int(round((int(t.time) - ahora) / 3600.0))
+        dif = int(t.time) - pd.Timestamp.now(tz="UTC").timestamp()
+        horas = int(round(dif / 3600.0))
+        if abs(dif - horas * 3600) > self.TICK_FRESCO_S or not -12 <= horas <= 14:
+            if not getattr(self, "_aviso_tz", False):
+                log.warning(f"zona horaria del servidor sin medir: el último tick de {simbolo} no es fresco (mercado cerrado); "
+                            f"uso {self.RESPALDO_TZ} hasta el próximo tick vivo")
+                self._aviso_tz = True
+            return
         # Etc/GMT-3 significa UTC+3 (convención POSIX invertida)
         self.tz_broker = "Etc/UTC" if horas == 0 else f"Etc/GMT{-horas:+d}"
         log.info(f"zona horaria del servidor medida: UTC{horas:+d} → tz_broker {self.tz_broker}")
@@ -383,7 +397,11 @@ class BrokerMT5:
 
     # ------------------------------------------------------------ datos --
     def _a_et(self, segundos) -> pd.DatetimeIndex:
-        return pd.to_datetime(segundos, unit="s").tz_localize(self.tz_broker).tz_convert(ET)
+        tz = self.RESPALDO_TZ if self.tz_broker == "auto" else self.tz_broker
+        if tz.startswith("NY+"):         # reloj de pared de NY + h (BlackBull: + 7), exacto en ambos lados del cambio de hora
+            pared = pd.to_datetime(segundos, unit="s") - pd.Timedelta(hours=float(tz[3:]))
+            return pd.DatetimeIndex(pared).tz_localize(ET, ambiguous="NaT", nonexistent="shift_forward")
+        return pd.to_datetime(segundos, unit="s").tz_localize(tz).tz_convert(ET)
 
     def tick(self, simbolo: str) -> Tick:
         self._resolver_tz(simbolo)
@@ -478,7 +496,11 @@ class BrokerMT5:
         m = self.mt5
         from ..core.data import inicio_dia_operativo
         hoy = inicio_dia_operativo(pd.Timestamp.now(tz=ET))          # día operativo: desde las 18:00 ET
-        desde = hoy.tz_convert(self.tz_broker).tz_localize(None).to_pydatetime()
+        tz = self.RESPALDO_TZ if self.tz_broker == "auto" else self.tz_broker
+        if tz.startswith("NY+"):
+            desde = (hoy.tz_convert(ET).tz_localize(None) + pd.Timedelta(hours=float(tz[3:]))).to_pydatetime()
+        else:
+            desde = hoy.tz_convert(tz).tz_localize(None).to_pydatetime()
         deals = m.history_deals_get(desde, datetime.now()) or []
         por_pos: dict[int, list] = {}
         for d in deals:

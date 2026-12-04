@@ -96,6 +96,15 @@ puerto = 8791
 timeout_conversacion_s = 220     # tope de una respuesta de Claude Code (el orbe espera hasta 240 s)
 saludo = true                    # al arrancar: el orbe crece al centro y Hermes saluda con un resumen corto
 
+[protocolo]
+# v2.1: "protocolo diario" por texto o voz → resumen breve del mercado y de las noticias que pueden mover NQ, ES,
+# XAU y EUR. Claude Code con WebSearch + contexto de hermes/conocimiento.py; voz y viñeta a la vez.
+# Se guarda en output/protocolo/<fecha>.md. Sin Claude: resumen determinista con el calendario y el mercado.
+activo = true
+timeout_s = 300                  # tope de la llamada (busca en la web)
+palabras_min = 90
+palabras_max = 140
+
 [cerebro]
 # Claude como segunda cabeza del agente (hermes/ejecucion/cerebro.py): veta entradas (pausar) y
 # escribe la auditoría diaria con propuestas en state/propuestas/. Nunca fuerza órdenes, nunca cambia
@@ -359,3 +368,12 @@ n_pausar = 40               # con n ≥ 40 y sigue así → pausa hasta decisió
 latido_max_s = 180
 revision_cada_min = 60      # revisión de Claude en sesión
 max_relanzamientos_hora = 3
+
+[conocimiento]
+# v2.1 (hermes/conocimiento.py): calendario macro, estudio de eventos (solo exploración), digest de la investigación
+# con fuentes y pronósticos que se califican solos. El gestor lo pasa a la revisión de Claude.
+calendario = "datos/calendario/eventos_macro.csv"
+digest_max = 6500            # caracteres del digest en el contexto de Claude (5000 cortaba la sección del oro)
+peso_forward = 2.0           # peso de los pronósticos calificados hacia adelante frente a los de exploración
+revision_previa_min = 20     # revisión extra de Claude antes de cada evento alto que toque a un bot activo
+pausa_max_h = 6              # "pausar_hasta" de Claude: como máximo 6 h y dentro del mismo día operativo

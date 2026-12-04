@@ -505,3 +505,26 @@ def test_cartera_sobrevive_a_un_broker_caido(tmp_path):
     br.cuenta = original
     br.avanzar()
     assert len(cart.ciclo()) == 1 and cart.ultimo_error is None
+
+
+def test_mt5_tz_auto_no_mide_con_un_tick_viejo_y_ny7_es_exacto():
+    """Fin de semana: el último tick es del viernes. Antes se medía UTC−36 → Etc/GMT+36 y el ciclo caía en la barra de la
+    señal (2026-11-09/10). Ahora no se fija nada, se usa NY+7 y se mide con el primer tick vivo."""
+    import time as _t
+    viejo = {"t": int(_t.time()) + 2 * 3600 - 40 * 3600 - 1234}           # servidor UTC+2, último tick hace ~40 h
+
+    class _Falso(_MT5Falso):
+        def symbol_info_tick(self, s):
+            return SimpleNamespace(bid=100.0, ask=100.25, time=viejo["t"])
+
+    br = BrokerMT5(mt5=_Falso(trade_mode=0))
+    t = br.tick("US500.f")
+    assert br.tz_broker == "auto" and isinstance(t, Tick)                   # sin excepción y sin fijar basura
+    viejo["t"] = int(_t.time()) + 2 * 3600                                  # llega un tick vivo
+    br.tick("US500.f")
+    assert br.tz_broker == "Etc/GMT-2"
+    ny7 = BrokerMT5(mt5=_Falso(trade_mode=0), tz_broker="NY+7")
+    srv = int(pd.Timestamp("2026-11-09 17:00").timestamp())                  # 17:00 en el reloj del servidor
+    assert ny7._a_et([srv])[0] == pd.Timestamp("2026-11-09 10:00", tz=ET)
+    srv_verano = int(pd.Timestamp("2026-10-28 17:00").timestamp())
+    assert ny7._a_et([srv_verano])[0] == pd.Timestamp("2026-10-28 10:00", tz=ET)

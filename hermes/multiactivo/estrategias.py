@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from itertools import product
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -112,7 +113,28 @@ def h17_momentum_ny(df: pd.DataFrame, entrada: str = "15:00") -> list[Entrada]:
 
 
 # --------------------------------------------------------------- H18 --
-def h18_orb_ny(df: pd.DataFrame, rr: float = 1.5) -> list[Entrada]:
+_FOMC: dict = {}
+
+
+def dias_fomc(raiz) -> frozenset:
+    """Fechas con comunicado FOMC programado a las 14:00 ET (datos/calendario/eventos_macro.csv, sin las reuniones
+    "no programada"). Se relee solo si el archivo cambia. Vacío si falta o no se puede leer."""
+    p = Path(raiz) / "datos" / "calendario" / "eventos_macro.csv"
+    try:
+        st = p.stat()
+        clave = (str(p), st.st_mtime_ns, st.st_size)
+        if _FOMC.get("clave") != clave:
+            d = pd.read_csv(p, dtype=str, keep_default_na=False)
+            sel = (d["evento"] == "FOMC") & (d["hora_et"] == "14:00") & ~d["nota"].str.contains("no programada", case=False)
+            _FOMC.update(clave=clave, dias=frozenset(d.loc[sel, "fecha"]))
+        return _FOMC["dias"]
+    except (OSError, ValueError, KeyError):
+        return frozenset()
+
+
+def h18_orb_ny(df: pd.DataFrame, rr: float = 1.5, fomc=None) -> list[Entrada]:
+    """`fomc`: fechas 'YYYY-MM-DD' de FOMC. Esos días la salida por tiempo es al cierre de la barra 13:30 (13:45 ET)
+    en vez de la 15:30 (H23 confirmada, rules-changed 2026-10-28). Sin `fomc`, la H18 pre-registrada de la Fase 2."""
     out = []
     m = _min(df.index)
     fechas = df.index.date
@@ -127,12 +149,13 @@ def h18_orb_ny(df: pd.DataFrame, rr: float = 1.5) -> list[Entrada]:
         top, bot = hi[orb[0]], lo[orb[0]]
         if top <= bot:
             continue
+        salida = _a_las(f, "13:30" if fomc and str(f) in fomc else "15:30", tz)
         for i in pos[sel & (m >= 9 * 60 + 45) & (m <= 11 * 60 + 30)]:
             if cl[i] > top:
-                out.append(Entrada(int(i), +1, bot, None, _a_las(f, "15:30", tz), "H18", rr))
+                out.append(Entrada(int(i), +1, bot, None, salida, "H18", rr))
                 break
             if cl[i] < bot:
-                out.append(Entrada(int(i), -1, top, None, _a_las(f, "15:30", tz), "H18", rr))
+                out.append(Entrada(int(i), -1, top, None, salida, "H18", rr))
                 break
     return out
 
@@ -166,16 +189,21 @@ def h19_reversion_grandes(df: pd.DataFrame, k: int = 4) -> list[Entrada]:
 
 # --------------------------------------------------------------- H20 --
 def h20_deriva_asia(df: pd.DataFrame) -> list[Entrada]:
+    """Señal al cierre de la barra 18:00 (la primera del día operativo), entrada a la apertura de la 18:15.
+
+    Antes se buscaba la barra 18:15 y se fechaba la señal en la anterior: en vivo, cuando el bot ve cerrada la 18:00
+    la 18:15 aún no existe, y cuando existe la señal ya no es la última barra; xau_asia no emitió ni una señal del
+    2026-10-27 al 11-13 (rules-changed 2026-11-13). NQ y ES: mismas entradas que antes en toda la historia; XAU: 6 de
+    ~1.083 días distintos (días sin barra 18:00, en los que la versión anterior usaba la de las 16:45 o las 15:00)."""
     out = []
     m = _min(df.index)
     a = atr(df).to_numpy()
     cl = df["close"].to_numpy()
     idx = df.index
-    for i in np.flatnonzero(m == 18 * 60 + 15):
-        s = i - 1
-        if s < 0 or np.isnan(a[s]) or idx[i].dayofweek == 4:          # viernes 18:15 no existe; por si acaso
+    for s in np.flatnonzero(m == 18 * 60):
+        if np.isnan(a[s]) or idx[s].dayofweek == 4:                    # viernes 18:00 no existe; por si acaso
             continue
-        out.append(Entrada(int(s), +1, cl[s] - 3 * a[s], None, (idx[i] + pd.Timedelta(hours=8, minutes=15)), "H20"))
+        out.append(Entrada(int(s), +1, cl[s] - 3 * a[s], None, (idx[s] + pd.Timedelta(hours=8, minutes=30)), "H20"))
     return out
 
 

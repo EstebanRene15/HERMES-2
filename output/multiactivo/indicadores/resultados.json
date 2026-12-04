@@ -1,0 +1,1615 @@
+{
+ "fase": "Fase 4 indicadores (pre-registro 2026-10-29, commit 799c8e2)",
+ "variantes": 39,
+ "costos": {
+  "base_x_spread": 1.2,
+  "estres_x_spread": 2.0
+ },
+ "fomc_1345": true,
+ "bots": {
+  "nq_orb": {
+   "bot": "nq_orb",
+   "hipotesis": "H18",
+   "instrumento": "NQ",
+   "desde": "2019-05-06",
+   "hasta": "2022-12-30",
+   "senales": 883,
+   "base": {
+    "n": 883,
+    "exp_base": 0.02807,
+    "exp_estres": 0.004456,
+    "p": 0.207886,
+    "p_sidak": 0.207886,
+    "acierto": 0.491506,
+    "profit_factor": 1.065537,
+    "max_dd_R": 32.000588,
+    "spread_medio_R": 0.029517,
+    "por_anio": {
+     "2019": {
+      "n": 154,
+      "exp": -0.0674
+     },
+     "2020": {
+      "n": 241,
+      "exp": -0.039
+     },
+     "2021": {
+      "n": 243,
+      "exp": 0.0686
+     },
+     "2022": {
+      "n": 245,
+      "exp": 0.1138
+     }
+    }
+   },
+   "filtros": {
+    "F1": {
+     "hipotesis": "H28",
+     "nombre": "EMA50 a favor",
+     "n": 782,
+     "exp_base": 0.03849,
+     "exp_estres": 0.015391,
+     "p": 0.142619,
+     "p_sidak": 0.997524,
+     "acierto": 0.5,
+     "profit_factor": 1.09291,
+     "max_dd_R": 25.743242,
+     "spread_medio_R": 0.028873,
+     "por_anio": {
+      "2019": {
+       "n": 131,
+       "exp": -0.0727
+      },
+      "2020": {
+       "n": 214,
+       "exp": 0.0136
+      },
+      "2021": {
+       "n": 218,
+       "exp": 0.0616
+      },
+      "2022": {
+       "n": 219,
+       "exp": 0.1063
+      }
+     },
+     "n_quitadas": 101,
+     "exp_quitadas": -0.0526109656802394,
+     "dif_R": 0.09110101787619802,
+     "p_dif": 0.45138958341161667,
+     "piloto": false
+    },
+    "F2": {
+     "hipotesis": "H29",
+     "nombre": "EMA200 a favor",
+     "n": 627,
+     "exp_base": 0.046103,
+     "exp_estres": 0.022803,
+     "p": 0.12287,
+     "p_sidak": 0.993981,
+     "acierto": 0.510367,
+     "profit_factor": 1.113358,
+     "max_dd_R": 16.290308,
+     "spread_medio_R": 0.029126,
+     "por_anio": {
+      "2019": {
+       "n": 108,
+       "exp": -0.0812
+      },
+      "2020": {
+       "n": 165,
+       "exp": 0.0157
+      },
+      "2021": {
+       "n": 174,
+       "exp": 0.0907
+      },
+      "2022": {
+       "n": 180,
+       "exp": 0.1072
+      }
+     },
+     "n_quitadas": 256,
+     "exp_quitadas": -0.016098718138590172,
+     "dif_R": 0.0622020437000169,
+     "p_dif": 0.43283334570968607,
+     "piloto": false
+    },
+    "F3": {
+     "hipotesis": "H30",
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 491,
+     "exp_base": 0.041119,
+     "exp_estres": 0.017908,
+     "p": 0.183041,
+     "p_sidak": 0.999623,
+     "acierto": 0.505092,
+     "profit_factor": 1.098259,
+     "max_dd_R": 17.404621,
+     "spread_medio_R": 0.029014,
+     "por_anio": {
+      "2019": {
+       "n": 76,
+       "exp": -0.1686
+      },
+      "2020": {
+       "n": 139,
+       "exp": 0.0366
+      },
+      "2021": {
+       "n": 148,
+       "exp": 0.0129
+      },
+      "2022": {
+       "n": 128,
+       "exp": 0.2032
+      }
+     },
+     "n_quitadas": 392,
+     "exp_quitadas": 0.011724433997337151,
+     "dif_R": 0.02939478220750865,
+     "p_dif": 0.6734423145774927,
+     "piloto": false
+    },
+    "F4": {
+     "hipotesis": "H31",
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 826,
+     "exp_base": 0.028522,
+     "exp_estres": 0.005158,
+     "p": 0.208874,
+     "p_sidak": 0.999892,
+     "acierto": 0.496368,
+     "profit_factor": 1.067682,
+     "max_dd_R": 29.183671,
+     "spread_medio_R": 0.029205,
+     "por_anio": {
+      "2019": {
+       "n": 142,
+       "exp": -0.0577
+      },
+      "2020": {
+       "n": 225,
+       "exp": -0.0132
+      },
+      "2021": {
+       "n": 230,
+       "exp": 0.0609
+      },
+      "2022": {
+       "n": 229,
+       "exp": 0.0904
+      }
+     },
+     "n_quitadas": 57,
+     "exp_quitadas": 0.021514019297666186,
+     "dif_R": 0.007008031772029345,
+     "p_dif": 0.9661391679187363,
+     "piloto": false
+    },
+    "F5": {
+     "hipotesis": "H32",
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 599,
+     "exp_base": -0.007308,
+     "exp_estres": -0.032373,
+     "p": 0.567616,
+     "p_sidak": 1.0,
+     "acierto": 0.474124,
+     "profit_factor": 0.984031,
+     "max_dd_R": 27.900802,
+     "spread_medio_R": 0.031332,
+     "por_anio": {
+      "2019": {
+       "n": 99,
+       "exp": -0.0855
+      },
+      "2020": {
+       "n": 180,
+       "exp": -0.0297
+      },
+      "2021": {
+       "n": 161,
+       "exp": 0.0147
+      },
+      "2022": {
+       "n": 159,
+       "exp": 0.0445
+      }
+     },
+     "n_quitadas": 284,
+     "exp_quitadas": 0.10268568780915714,
+     "dif_R": -0.109993237148498,
+     "p_dif": 0.12514853399334377,
+     "piloto": false
+    },
+    "F6": {
+     "hipotesis": "H33",
+     "nombre": "ADX14 Wilder > 20",
+     "n": 666,
+     "exp_base": 0.03708,
+     "exp_estres": 0.014461,
+     "p": 0.172296,
+     "p_sidak": 0.999373,
+     "acierto": 0.493994,
+     "profit_factor": 1.088785,
+     "max_dd_R": 26.32873,
+     "spread_medio_R": 0.028274,
+     "por_anio": {
+      "2019": {
+       "n": 115,
+       "exp": -0.0215
+      },
+      "2020": {
+       "n": 173,
+       "exp": -0.1019
+      },
+      "2021": {
+       "n": 192,
+       "exp": 0.0905
+      },
+      "2022": {
+       "n": 186,
+       "exp": 0.1475
+      }
+     },
+     "n_quitadas": 217,
+     "exp_quitadas": 0.00041578491837672714,
+     "dif_R": 0.03666422702794118,
+     "p_dif": 0.6559052929332752,
+     "piloto": false
+    },
+    "F7": {
+     "hipotesis": "H34",
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 705,
+     "exp_base": 0.026583,
+     "exp_estres": 0.003229,
+     "p": 0.245417,
+     "p_sidak": 0.999983,
+     "acierto": 0.489362,
+     "profit_factor": 1.061892,
+     "max_dd_R": 27.096145,
+     "spread_medio_R": 0.029193,
+     "por_anio": {
+      "2019": {
+       "n": 128,
+       "exp": -0.0343
+      },
+      "2020": {
+       "n": 194,
+       "exp": -0.0525
+      },
+      "2021": {
+       "n": 194,
+       "exp": 0.0462
+      },
+      "2022": {
+       "n": 189,
+       "exp": 0.1288
+      }
+     },
+     "n_quitadas": 178,
+     "exp_quitadas": 0.03395637179985345,
+     "dif_R": -0.007372997185439913,
+     "p_dif": 0.9319551535314553,
+     "piloto": false
+    },
+    "F8": {
+     "hipotesis": "H35",
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 449,
+     "exp_base": 0.027444,
+     "exp_estres": -0.002282,
+     "p": 0.295768,
+     "p_sidak": 0.999999,
+     "acierto": 0.478842,
+     "profit_factor": 1.059901,
+     "max_dd_R": 22.254502,
+     "spread_medio_R": 0.037157,
+     "por_anio": {
+      "2019": {
+       "n": 79,
+       "exp": -0.141
+      },
+      "2020": {
+       "n": 121,
+       "exp": -0.0002
+      },
+      "2021": {
+       "n": 121,
+       "exp": -0.0006
+      },
+      "2022": {
+       "n": 128,
+       "exp": 0.184
+      }
+     },
+     "n_quitadas": 434,
+     "exp_quitadas": 0.028716869085119584,
+     "dif_R": -0.0012727886829067628,
+     "p_dif": 0.9852580467548986,
+     "piloto": false
+    },
+    "F9": {
+     "hipotesis": "H36",
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 415,
+     "exp_base": 0.031275,
+     "exp_estres": 0.015363,
+     "p": 0.251116,
+     "p_sidak": 0.999987,
+     "acierto": 0.508434,
+     "profit_factor": 1.080125,
+     "max_dd_R": 14.7183,
+     "spread_medio_R": 0.01989,
+     "por_anio": {
+      "2019": {
+       "n": 56,
+       "exp": 0.0228
+      },
+      "2020": {
+       "n": 120,
+       "exp": -0.0782
+      },
+      "2021": {
+       "n": 122,
+       "exp": 0.1372
+      },
+      "2022": {
+       "n": 117,
+       "exp": 0.0371
+      }
+     },
+     "n_quitadas": 468,
+     "exp_quitadas": 0.025227150412444825,
+     "dif_R": 0.006048046914088383,
+     "p_dif": 0.929718260694635,
+     "piloto": false
+    },
+    "F10": {
+     "hipotesis": "H37",
+     "nombre": "VWAP de sesión a favor",
+     "n": 824,
+     "exp_base": 0.041403,
+     "exp_estres": 0.018331,
+     "p": 0.120309,
+     "p_sidak": 0.993257,
+     "acierto": 0.502427,
+     "profit_factor": 1.099719,
+     "max_dd_R": 21.025196,
+     "spread_medio_R": 0.028841,
+     "por_anio": {
+      "2019": {
+       "n": 143,
+       "exp": -0.0433
+      },
+      "2020": {
+       "n": 216,
+       "exp": 0.016
+      },
+      "2021": {
+       "n": 233,
+       "exp": 0.0772
+      },
+      "2022": {
+       "n": 232,
+       "exp": 0.0813
+      }
+     },
+     "n_quitadas": 59,
+     "exp_quitadas": -0.1581479300009393,
+     "dif_R": 0.19955113528442336,
+     "p_dif": 0.20939360720409117,
+     "piloto": false
+    }
+   }
+  },
+  "es_orb": {
+   "bot": "es_orb",
+   "hipotesis": "H18",
+   "instrumento": "ES",
+   "desde": "2019-05-06",
+   "hasta": "2022-12-30",
+   "senales": 890,
+   "base": {
+    "n": 890,
+    "exp_base": -0.009561,
+    "exp_estres": -0.052431,
+    "p": 0.600904,
+    "p_sidak": 0.600904,
+    "acierto": 0.449438,
+    "profit_factor": 0.980889,
+    "max_dd_R": 43.974921,
+    "spread_medio_R": 0.053587,
+    "por_anio": {
+     "2019": {
+      "n": 155,
+      "exp": -0.081
+     },
+     "2020": {
+      "n": 247,
+      "exp": -0.0634
+     },
+     "2021": {
+      "n": 238,
+      "exp": 0.0206
+     },
+     "2022": {
+      "n": 250,
+      "exp": 0.0592
+     }
+    }
+   },
+   "filtros": {
+    "F1": {
+     "hipotesis": "H28",
+     "nombre": "EMA50 a favor",
+     "n": 759,
+     "exp_base": -0.003972,
+     "exp_estres": -0.046924,
+     "p": 0.53946,
+     "p_sidak": 1.0,
+     "acierto": 0.454545,
+     "profit_factor": 0.991912,
+     "max_dd_R": 32.995143,
+     "spread_medio_R": 0.053691,
+     "por_anio": {
+      "2019": {
+       "n": 131,
+       "exp": -0.1075
+      },
+      "2020": {
+       "n": 201,
+       "exp": -0.0371
+      },
+      "2021": {
+       "n": 209,
+       "exp": 0.0551
+      },
+      "2022": {
+       "n": 218,
+       "exp": 0.0321
+      }
+     },
+     "n_quitadas": 131,
+     "exp_quitadas": -0.04194227024622256,
+     "dif_R": 0.03797039525526257,
+     "p_dif": 0.7320459910551919,
+     "piloto": false
+    },
+    "F2": {
+     "hipotesis": "H29",
+     "nombre": "EMA200 a favor",
+     "n": 629,
+     "exp_base": 0.012752,
+     "exp_estres": -0.030155,
+     "p": 0.384975,
+     "p_sidak": 1.0,
+     "acierto": 0.467409,
+     "profit_factor": 1.02675,
+     "max_dd_R": 26.824802,
+     "spread_medio_R": 0.053633,
+     "por_anio": {
+      "2019": {
+       "n": 105,
+       "exp": -0.0457
+      },
+      "2020": {
+       "n": 165,
+       "exp": -0.0678
+      },
+      "2021": {
+       "n": 178,
+       "exp": 0.0582
+      },
+      "2022": {
+       "n": 181,
+       "exp": 0.0755
+      }
+     },
+     "n_quitadas": 261,
+     "exp_quitadas": -0.06333329679702217,
+     "dif_R": 0.07608512500628925,
+     "p_dif": 0.36762715654030864,
+     "piloto": false
+    },
+    "F3": {
+     "hipotesis": "H30",
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 498,
+     "exp_base": -0.039773,
+     "exp_estres": -0.084721,
+     "p": 0.791651,
+     "p_sidak": 1.0,
+     "acierto": 0.439759,
+     "profit_factor": 0.921556,
+     "max_dd_R": 36.301556,
+     "spread_medio_R": 0.056186,
+     "por_anio": {
+      "2019": {
+       "n": 77,
+       "exp": -0.2661
+      },
+      "2020": {
+       "n": 139,
+       "exp": -0.042
+      },
+      "2021": {
+       "n": 149,
+       "exp": 0.0062
+      },
+      "2022": {
+       "n": 133,
+       "exp": 0.0421
+      }
+     },
+     "n_quitadas": 392,
+     "exp_quitadas": 0.028820995731094978,
+     "dif_R": -0.06859392915877173,
+     "p_dif": 0.36530592335143186,
+     "piloto": false
+    },
+    "F4": {
+     "hipotesis": "H31",
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 818,
+     "exp_base": -0.013411,
+     "exp_estres": -0.056157,
+     "p": 0.635728,
+     "p_sidak": 1.0,
+     "acierto": 0.449878,
+     "profit_factor": 0.97304,
+     "max_dd_R": 41.048004,
+     "spread_medio_R": 0.053431,
+     "por_anio": {
+      "2019": {
+       "n": 140,
+       "exp": -0.102
+      },
+      "2020": {
+       "n": 227,
+       "exp": -0.0555
+      },
+      "2021": {
+       "n": 224,
+       "exp": 0.0331
+      },
+      "2022": {
+       "n": 227,
+       "exp": 0.0374
+      }
+     },
+     "n_quitadas": 72,
+     "exp_quitadas": 0.034185973209169815,
+     "dif_R": -0.047597318675495014,
+     "p_dif": 0.7526564999113835,
+     "piloto": false
+    },
+    "F5": {
+     "hipotesis": "H32",
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 658,
+     "exp_base": -0.040437,
+     "exp_estres": -0.084954,
+     "p": 0.819586,
+     "p_sidak": 1.0,
+     "acierto": 0.430091,
+     "profit_factor": 0.92349,
+     "max_dd_R": 43.761085,
+     "spread_medio_R": 0.055645,
+     "por_anio": {
+      "2019": {
+       "n": 109,
+       "exp": -0.1013
+      },
+      "2020": {
+       "n": 202,
+       "exp": -0.0718
+      },
+      "2021": {
+       "n": 163,
+       "exp": 0.0032
+      },
+      "2022": {
+       "n": 184,
+       "exp": -0.0085
+      }
+     },
+     "n_quitadas": 232,
+     "exp_quitadas": 0.07801146702810598,
+     "dif_R": -0.11844877838207918,
+     "p_dif": 0.1505935391688302,
+     "piloto": false
+    },
+    "F6": {
+     "hipotesis": "H33",
+     "nombre": "ADX14 Wilder > 20",
+     "n": 658,
+     "exp_base": -0.00843,
+     "exp_estres": -0.05067,
+     "p": 0.577347,
+     "p_sidak": 1.0,
+     "acierto": 0.443769,
+     "profit_factor": 0.982941,
+     "max_dd_R": 56.61297,
+     "spread_medio_R": 0.052801,
+     "por_anio": {
+      "2019": {
+       "n": 121,
+       "exp": -0.0177
+      },
+      "2020": {
+       "n": 172,
+       "exp": -0.195
+      },
+      "2021": {
+       "n": 177,
+       "exp": 0.0318
+      },
+      "2022": {
+       "n": 188,
+       "exp": 0.1303
+      }
+     },
+     "n_quitadas": 232,
+     "exp_quitadas": -0.012768901091461131,
+     "dif_R": 0.004339257524326182,
+     "p_dif": 0.9599295972958134,
+     "piloto": false
+    },
+    "F7": {
+     "hipotesis": "H34",
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 694,
+     "exp_base": -0.022053,
+     "exp_estres": -0.064687,
+     "p": 0.701538,
+     "p_sidak": 1.0,
+     "acierto": 0.446686,
+     "profit_factor": 0.9558,
+     "max_dd_R": 46.327229,
+     "spread_medio_R": 0.053293,
+     "por_anio": {
+      "2019": {
+       "n": 124,
+       "exp": -0.1418
+      },
+      "2020": {
+       "n": 191,
+       "exp": -0.0634
+      },
+      "2021": {
+       "n": 198,
+       "exp": 0.0127
+      },
+      "2022": {
+       "n": 181,
+       "exp": 0.0657
+      }
+     },
+     "n_quitadas": 196,
+     "exp_quitadas": 0.0346712744643452,
+     "dif_R": -0.05672409912631271,
+     "p_dif": 0.545607928507965,
+     "piloto": false
+    },
+    "F8": {
+     "hipotesis": "H35",
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 451,
+     "exp_base": -0.005279,
+     "exp_estres": -0.059946,
+     "p": 0.537639,
+     "p_sidak": 1.0,
+     "acierto": 0.443459,
+     "profit_factor": 0.990146,
+     "max_dd_R": 29.834157,
+     "spread_medio_R": 0.068334,
+     "por_anio": {
+      "2019": {
+       "n": 77,
+       "exp": -0.0773
+      },
+      "2020": {
+       "n": 133,
+       "exp": -0.1053
+      },
+      "2021": {
+       "n": 118,
+       "exp": -0.0301
+      },
+      "2022": {
+       "n": 123,
+       "exp": 0.1719
+      }
+     },
+     "n_quitadas": 439,
+     "exp_quitadas": -0.01395987691879936,
+     "dif_R": 0.00868115285440721,
+     "p_dif": 0.9074831496314799,
+     "piloto": false
+    },
+    "F9": {
+     "hipotesis": "H36",
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 419,
+     "exp_base": -0.017801,
+     "exp_estres": -0.04693,
+     "p": 0.637975,
+     "p_sidak": 1.0,
+     "acierto": 0.455847,
+     "profit_factor": 0.96152,
+     "max_dd_R": 21.460122,
+     "spread_medio_R": 0.036411,
+     "por_anio": {
+      "2019": {
+       "n": 58,
+       "exp": -0.1366
+      },
+      "2020": {
+       "n": 114,
+       "exp": -0.0144
+      },
+      "2021": {
+       "n": 120,
+       "exp": 0.0705
+      },
+      "2022": {
+       "n": 127,
+       "exp": -0.05
+      }
+     },
+     "n_quitadas": 471,
+     "exp_quitadas": -0.002230039570577678,
+     "dif_R": -0.01557125370544072,
+     "p_dif": 0.8341058450626266,
+     "piloto": false
+    },
+    "F10": {
+     "hipotesis": "H37",
+     "nombre": "VWAP de sesión a favor",
+     "n": 814,
+     "exp_base": -0.006443,
+     "exp_estres": -0.049042,
+     "p": 0.566296,
+     "p_sidak": 1.0,
+     "acierto": 0.455774,
+     "profit_factor": 0.986872,
+     "max_dd_R": 32.700361,
+     "spread_medio_R": 0.053248,
+     "por_anio": {
+      "2019": {
+       "n": 142,
+       "exp": -0.0909
+      },
+      "2020": {
+       "n": 212,
+       "exp": -0.0322
+      },
+      "2021": {
+       "n": 224,
+       "exp": 0.0289
+      },
+      "2022": {
+       "n": 236,
+       "exp": 0.034
+      }
+     },
+     "n_quitadas": 76,
+     "exp_quitadas": -0.04294886820327147,
+     "dif_R": 0.03650540808417423,
+     "p_dif": 0.8087388609127772,
+     "piloto": false
+    }
+   }
+  },
+  "xau_asia": {
+   "bot": "xau_asia",
+   "hipotesis": "H20",
+   "instrumento": "XAU",
+   "desde": "2022-08-15",
+   "hasta": "2025-06-30",
+   "senales": 740,
+   "base": {
+    "n": 740,
+    "exp_base": 0.034783,
+    "exp_estres": -0.001862,
+    "p": 0.230564,
+    "p_sidak": 0.230564,
+    "acierto": 0.421622,
+    "profit_factor": 1.067717,
+    "max_dd_R": 38.023955,
+    "spread_medio_R": 0.045806,
+    "por_anio": {
+     "2022": {
+      "n": 98,
+      "exp": 0.0074
+     },
+     "2023": {
+      "n": 256,
+      "exp": -0.0068
+     },
+     "2024": {
+      "n": 258,
+      "exp": 0.0709
+     },
+     "2025": {
+      "n": 128,
+      "exp": 0.0661
+     }
+    }
+   },
+   "filtros": {
+    "F1": {
+     "hipotesis": "H28",
+     "nombre": "EMA50 a favor",
+     "n": 390,
+     "exp_base": 0.122926,
+     "exp_estres": 0.086896,
+     "p": 0.03855,
+     "p_sidak": 0.784151,
+     "acierto": 0.430769,
+     "profit_factor": 1.252524,
+     "max_dd_R": 20.630861,
+     "spread_medio_R": 0.045037,
+     "por_anio": {
+      "2022": {
+       "n": 38,
+       "exp": 0.1568
+      },
+      "2023": {
+       "n": 125,
+       "exp": 0.1188
+      },
+      "2024": {
+       "n": 147,
+       "exp": 0.0752
+      },
+      "2025": {
+       "n": 80,
+       "exp": 0.201
+      }
+     },
+     "n_quitadas": 350,
+     "exp_quitadas": -0.06343293949654248,
+     "dif_R": 0.18635858474385797,
+     "p_dif": 0.04665479114205396,
+     "piloto": true
+    },
+    "F2": {
+     "hipotesis": "H29",
+     "nombre": "EMA200 a favor",
+     "n": 418,
+     "exp_base": 0.088222,
+     "exp_estres": 0.053047,
+     "p": 0.091171,
+     "p_sidak": 0.975968,
+     "acierto": 0.421053,
+     "profit_factor": 1.176263,
+     "max_dd_R": 21.657891,
+     "spread_medio_R": 0.043969,
+     "por_anio": {
+      "2022": {
+       "n": 50,
+       "exp": -0.1499
+      },
+      "2023": {
+       "n": 131,
+       "exp": 0.0786
+      },
+      "2024": {
+       "n": 156,
+       "exp": 0.0887
+      },
+      "2025": {
+       "n": 81,
+       "exp": 0.2499
+      }
+     },
+     "n_quitadas": 322,
+     "exp_quitadas": -0.03458833005656728,
+     "dif_R": 0.12281061498689706,
+     "p_dif": 0.1896885771612658,
+     "piloto": false
+    },
+    "F3": {
+     "hipotesis": "H30",
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 467,
+     "exp_base": 0.054492,
+     "exp_estres": 0.020386,
+     "p": 0.179169,
+     "p_sidak": 0.999547,
+     "acierto": 0.43469,
+     "profit_factor": 1.109214,
+     "max_dd_R": 15.812463,
+     "spread_medio_R": 0.042633,
+     "por_anio": {
+      "2022": {
+       "n": 45,
+       "exp": 0.0398
+      },
+      "2023": {
+       "n": 143,
+       "exp": 0.0916
+      },
+      "2024": {
+       "n": 171,
+       "exp": 0.0247
+      },
+      "2025": {
+       "n": 108,
+       "exp": 0.0586
+      }
+     },
+     "n_quitadas": 273,
+     "exp_quitadas": 0.0010688207508929072,
+     "dif_R": 0.05342300956531571,
+     "p_dif": 0.5857794415731544,
+     "piloto": false
+    },
+    "F4": {
+     "hipotesis": "H31",
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 395,
+     "exp_base": 0.0554,
+     "exp_estres": 0.019183,
+     "p": 0.202044,
+     "p_sidak": 0.99985,
+     "acierto": 0.417722,
+     "profit_factor": 1.109123,
+     "max_dd_R": 25.426887,
+     "spread_medio_R": 0.045272,
+     "por_anio": {
+      "2022": {
+       "n": 37,
+       "exp": 0.0146
+      },
+      "2023": {
+       "n": 134,
+       "exp": 0.0433
+      },
+      "2024": {
+       "n": 142,
+       "exp": -0.0419
+      },
+      "2025": {
+       "n": 82,
+       "exp": 0.2621
+      }
+     },
+     "n_quitadas": 345,
+     "exp_quitadas": 0.01117776840097683,
+     "dif_R": 0.044222592926431215,
+     "p_dif": 0.6390113410592797,
+     "piloto": false
+    },
+    "F5": {
+     "hipotesis": "H32",
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 703,
+     "exp_base": 0.044624,
+     "exp_estres": 0.006881,
+     "p": 0.17937,
+     "p_sidak": 0.999552,
+     "acierto": 0.423898,
+     "profit_factor": 1.08711,
+     "max_dd_R": 34.578648,
+     "spread_medio_R": 0.047179,
+     "por_anio": {
+      "2022": {
+       "n": 97,
+       "exp": 0.0182
+      },
+      "2023": {
+       "n": 245,
+       "exp": 0.0136
+      },
+      "2024": {
+       "n": 246,
+       "exp": 0.0591
+      },
+      "2025": {
+       "n": 115,
+       "exp": 0.1019
+      }
+     },
+     "n_quitadas": 37,
+     "exp_quitadas": -0.15219683580978102,
+     "dif_R": 0.19682095493869295,
+     "p_dif": 0.33158565562599374,
+     "piloto": false
+    },
+    "F6": {
+     "hipotesis": "H33",
+     "nombre": "ADX14 Wilder > 20",
+     "n": 397,
+     "exp_base": 0.009101,
+     "exp_estres": -0.023783,
+     "p": 0.439566,
+     "p_sidak": 1.0,
+     "acierto": 0.435768,
+     "profit_factor": 1.018397,
+     "max_dd_R": 30.490646,
+     "spread_medio_R": 0.041105,
+     "por_anio": {
+      "2022": {
+       "n": 60,
+       "exp": -0.0356
+      },
+      "2023": {
+       "n": 136,
+       "exp": -0.0802
+      },
+      "2024": {
+       "n": 133,
+       "exp": 0.1136
+      },
+      "2025": {
+       "n": 68,
+       "exp": 0.0229
+      }
+     },
+     "n_quitadas": 343,
+     "exp_quitadas": 0.06450801326352498,
+     "dif_R": -0.05540669267593275,
+     "p_dif": 0.5626556496664249,
+     "piloto": false
+    },
+    "F7": {
+     "hipotesis": "H34",
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 383,
+     "exp_base": 0.09113,
+     "exp_estres": 0.054385,
+     "p": 0.081167,
+     "p_sidak": 0.963169,
+     "acierto": 0.462141,
+     "profit_factor": 1.186569,
+     "max_dd_R": 10.356036,
+     "spread_medio_R": 0.045932,
+     "por_anio": {
+      "2022": {
+       "n": 48,
+       "exp": -0.0416
+      },
+      "2023": {
+       "n": 130,
+       "exp": 0.1162
+      },
+      "2024": {
+       "n": 133,
+       "exp": 0.0388
+      },
+      "2025": {
+       "n": 72,
+       "exp": 0.2309
+      }
+     },
+     "n_quitadas": 357,
+     "exp_quitadas": -0.025667443170819985,
+     "dif_R": 0.11679733882263701,
+     "p_dif": 0.21645651390291262,
+     "piloto": false
+    },
+    "F8": {
+     "hipotesis": "H35",
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 362,
+     "exp_base": 0.073483,
+     "exp_estres": 0.029272,
+     "p": 0.162967,
+     "p_sidak": 0.99903,
+     "acierto": 0.411602,
+     "profit_factor": 1.13084,
+     "max_dd_R": 26.13344,
+     "spread_medio_R": 0.055264,
+     "por_anio": {
+      "2022": {
+       "n": 40,
+       "exp": 0.2507
+      },
+      "2023": {
+       "n": 130,
+       "exp": -0.1003
+      },
+      "2024": {
+       "n": 132,
+       "exp": 0.1231
+      },
+      "2025": {
+       "n": 60,
+       "exp": 0.2228
+      }
+     },
+     "n_quitadas": 378,
+     "exp_quitadas": -0.0022786127105360147,
+     "dif_R": 0.07576145366977857,
+     "p_dif": 0.4246566374262861,
+     "piloto": false
+    },
+    "F9": {
+     "hipotesis": "H36",
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 353,
+     "exp_base": 0.00146,
+     "exp_estres": -0.025209,
+     "p": 0.490262,
+     "p_sidak": 1.0,
+     "acierto": 0.436261,
+     "profit_factor": 1.003164,
+     "max_dd_R": 12.501187,
+     "spread_medio_R": 0.033337,
+     "por_anio": {
+      "2022": {
+       "n": 38,
+       "exp": -0.222
+      },
+      "2023": {
+       "n": 125,
+       "exp": 0.0991
+      },
+      "2024": {
+       "n": 123,
+       "exp": 0.0146
+      },
+      "2025": {
+       "n": 67,
+       "exp": -0.0781
+      }
+     },
+     "n_quitadas": 387,
+     "exp_quitadas": 0.06517832809411503,
+     "dif_R": -0.06371810188946729,
+     "p_dif": 0.4957749824492276,
+     "piloto": false
+    }
+   }
+  },
+  "eur_orb": {
+   "bot": "eur_orb",
+   "hipotesis": "H18",
+   "instrumento": "EUR",
+   "desde": "2022-10-31",
+   "hasta": "2025-06-30",
+   "senales": 668,
+   "base": {
+    "n": 664,
+    "exp_base": 0.006149,
+    "exp_estres": -0.059373,
+    "p": 0.447154,
+    "p_sidak": 0.447154,
+    "acierto": 0.441265,
+    "profit_factor": 1.011664,
+    "max_dd_R": 30.366751,
+    "spread_medio_R": 0.081903,
+    "por_anio": {
+     "2022": {
+      "n": 43,
+      "exp": -0.0352
+     },
+     "2023": {
+      "n": 247,
+      "exp": -0.0039
+     },
+     "2024": {
+      "n": 250,
+      "exp": -0.0727
+     },
+     "2025": {
+      "n": 124,
+      "exp": 0.1994
+     }
+    }
+   },
+   "filtros": {
+    "F1": {
+     "hipotesis": "H28",
+     "nombre": "EMA50 a favor",
+     "n": 452,
+     "exp_base": -0.052963,
+     "exp_estres": -0.115905,
+     "p": 0.833822,
+     "p_sidak": 1.0,
+     "acierto": 0.424779,
+     "profit_factor": 0.902099,
+     "max_dd_R": 41.34734,
+     "spread_medio_R": 0.078677,
+     "por_anio": {
+      "2022": {
+       "n": 28,
+       "exp": -0.1329
+      },
+      "2023": {
+       "n": 179,
+       "exp": -0.03
+      },
+      "2024": {
+       "n": 166,
+       "exp": -0.1502
+      },
+      "2025": {
+       "n": 79,
+       "exp": 0.1276
+      }
+     },
+     "n_quitadas": 212,
+     "exp_quitadas": 0.13218245802072207,
+     "dif_R": -0.18514590444832818,
+     "p_dif": 0.06971621826007908,
+     "piloto": false
+    },
+    "F2": {
+     "hipotesis": "H29",
+     "nombre": "EMA200 a favor",
+     "n": 412,
+     "exp_base": -0.059993,
+     "exp_estres": -0.123787,
+     "p": 0.851751,
+     "p_sidak": 1.0,
+     "acierto": 0.415049,
+     "profit_factor": 0.890549,
+     "max_dd_R": 47.902175,
+     "spread_medio_R": 0.079742,
+     "por_anio": {
+      "2022": {
+       "n": 25,
+       "exp": -0.303
+      },
+      "2023": {
+       "n": 159,
+       "exp": -0.0737
+      },
+      "2024": {
+       "n": 149,
+       "exp": -0.1646
+      },
+      "2025": {
+       "n": 79,
+       "exp": 0.2418
+      }
+     },
+     "n_quitadas": 252,
+     "exp_quitadas": 0.11428653340999878,
+     "dif_R": -0.17427925939107786,
+     "p_dif": 0.07133261932666458,
+     "piloto": false
+    },
+    "F3": {
+     "hipotesis": "H30",
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 350,
+     "exp_base": -0.024904,
+     "exp_estres": -0.091216,
+     "p": 0.653197,
+     "p_sidak": 1.0,
+     "acierto": 0.431429,
+     "profit_factor": 0.953897,
+     "max_dd_R": 28.872671,
+     "spread_medio_R": 0.08289,
+     "por_anio": {
+      "2022": {
+       "n": 13,
+       "exp": -0.2434
+      },
+      "2023": {
+       "n": 141,
+       "exp": -0.0263
+      },
+      "2024": {
+       "n": 128,
+       "exp": -0.147
+      },
+      "2025": {
+       "n": 68,
+       "exp": 0.2496
+      }
+     },
+     "n_quitadas": 314,
+     "exp_quitadas": 0.04076266248427096,
+     "dif_R": -0.06566629878411658,
+     "p_dif": 0.4794747529834873,
+     "piloto": false
+    },
+    "F4": {
+     "hipotesis": "H31",
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 491,
+     "exp_base": -0.048894,
+     "exp_estres": -0.112279,
+     "p": 0.824139,
+     "p_sidak": 1.0,
+     "acierto": 0.423625,
+     "profit_factor": 0.909262,
+     "max_dd_R": 49.330745,
+     "spread_medio_R": 0.079231,
+     "por_anio": {
+      "2022": {
+       "n": 32,
+       "exp": -0.0601
+      },
+      "2023": {
+       "n": 188,
+       "exp": -0.04
+      },
+      "2024": {
+       "n": 179,
+       "exp": -0.1724
+      },
+      "2025": {
+       "n": 92,
+       "exp": 0.1772
+      }
+     },
+     "n_quitadas": 173,
+     "exp_quitadas": 0.16237222261519904,
+     "dif_R": -0.21126670570545225,
+     "p_dif": 0.0546464325126444,
+     "piloto": false
+    },
+    "F5": {
+     "hipotesis": "H32",
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 561,
+     "exp_base": -0.006391,
+     "exp_estres": -0.074308,
+     "p": 0.54997,
+     "p_sidak": 1.0,
+     "acierto": 0.433155,
+     "profit_factor": 0.988193,
+     "max_dd_R": 31.389412,
+     "spread_medio_R": 0.084896,
+     "por_anio": {
+      "2022": {
+       "n": 37,
+       "exp": -0.0274
+      },
+      "2023": {
+       "n": 200,
+       "exp": -0.0441
+      },
+      "2024": {
+       "n": 213,
+       "exp": -0.0568
+      },
+      "2025": {
+       "n": 111,
+       "exp": 0.1653
+      }
+     },
+     "n_quitadas": 103,
+     "exp_quitadas": 0.07445231886604745,
+     "dif_R": -0.08084338041344097,
+     "p_dif": 0.508340379914569,
+     "piloto": false
+    },
+    "F6": {
+     "hipotesis": "H33",
+     "nombre": "ADX14 Wilder > 20",
+     "n": 491,
+     "exp_base": 0.016646,
+     "exp_estres": -0.047789,
+     "p": 0.377167,
+     "p_sidak": 1.0,
+     "acierto": 0.454175,
+     "profit_factor": 1.032487,
+     "max_dd_R": 35.929209,
+     "spread_medio_R": 0.080544,
+     "por_anio": {
+      "2022": {
+       "n": 30,
+       "exp": 0.0891
+      },
+      "2023": {
+       "n": 187,
+       "exp": 0.0865
+      },
+      "2024": {
+       "n": 191,
+       "exp": -0.164
+      },
+      "2025": {
+       "n": 83,
+       "exp": 0.2487
+      }
+     },
+     "n_quitadas": 173,
+     "exp_quitadas": -0.023641349873038668,
+     "dif_R": 0.04028729049045375,
+     "p_dif": 0.7091051049556348,
+     "piloto": false
+    },
+    "F7": {
+     "hipotesis": "H34",
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 417,
+     "exp_base": -0.01206,
+     "exp_estres": -0.076087,
+     "p": 0.582284,
+     "p_sidak": 1.0,
+     "acierto": 0.436451,
+     "profit_factor": 0.977409,
+     "max_dd_R": 37.172436,
+     "spread_medio_R": 0.080034,
+     "por_anio": {
+      "2022": {
+       "n": 24,
+       "exp": -0.0663
+      },
+      "2023": {
+       "n": 166,
+       "exp": 0.0039
+      },
+      "2024": {
+       "n": 150,
+       "exp": -0.182
+      },
+      "2025": {
+       "n": 77,
+       "exp": 0.3015
+      }
+     },
+     "n_quitadas": 247,
+     "exp_quitadas": 0.03689090091770322,
+     "dif_R": -0.04895049135309313,
+     "p_dif": 0.6112147071609835,
+     "piloto": false
+    },
+    "F8": {
+     "hipotesis": "H35",
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 344,
+     "exp_base": -0.079963,
+     "exp_estres": -0.161876,
+     "p": 0.883372,
+     "p_sidak": 1.0,
+     "acierto": 0.398256,
+     "profit_factor": 0.868451,
+     "max_dd_R": 48.743763,
+     "spread_medio_R": 0.102392,
+     "por_anio": {
+      "2022": {
+       "n": 13,
+       "exp": -0.4207
+      },
+      "2023": {
+       "n": 133,
+       "exp": -0.1321
+      },
+      "2024": {
+       "n": 134,
+       "exp": -0.1505
+      },
+      "2025": {
+       "n": 64,
+       "exp": 0.2454
+      }
+     },
+     "n_quitadas": 320,
+     "exp_quitadas": 0.09871980033007308,
+     "dif_R": -0.17868239565131805,
+     "p_dif": 0.052782574505529055,
+     "piloto": false
+    },
+    "F9": {
+     "hipotesis": "H36",
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 300,
+     "exp_base": 0.087176,
+     "exp_estres": 0.038473,
+     "p": 0.09157,
+     "p_sidak": 0.976376,
+     "acierto": 0.476667,
+     "profit_factor": 1.195777,
+     "max_dd_R": 11.570585,
+     "spread_medio_R": 0.060878,
+     "por_anio": {
+      "2022": {
+       "n": 10,
+       "exp": -0.1481
+      },
+      "2023": {
+       "n": 114,
+       "exp": 0.1457
+      },
+      "2024": {
+       "n": 116,
+       "exp": 0.0172
+      },
+      "2025": {
+       "n": 60,
+       "exp": 0.1503
+      }
+     },
+     "n_quitadas": 364,
+     "exp_quitadas": -0.060630811351080546,
+     "dif_R": 0.14780687350744198,
+     "p_dif": 0.10888289947163264,
+     "piloto": false
+    },
+    "F10": {
+     "hipotesis": "H37",
+     "nombre": "VWAP de sesión a favor",
+     "n": 445,
+     "exp_base": -0.059747,
+     "exp_estres": -0.12221,
+     "p": 0.862027,
+     "p_sidak": 1.0,
+     "acierto": 0.422472,
+     "profit_factor": 0.889789,
+     "max_dd_R": 43.002155,
+     "spread_medio_R": 0.078079,
+     "por_anio": {
+      "2022": {
+       "n": 28,
+       "exp": -0.1329
+      },
+      "2023": {
+       "n": 171,
+       "exp": -0.0178
+      },
+      "2024": {
+       "n": 167,
+       "exp": -0.1566
+      },
+      "2025": {
+       "n": 79,
+       "exp": 0.0801
+      }
+     },
+     "n_quitadas": 219,
+     "exp_quitadas": 0.14004779853309654,
+     "dif_R": -0.19979446047384491,
+     "p_dif": 0.0486040611415375,
+     "piloto": false
+    }
+   }
+  }
+ },
+ "candidatas": [
+  [
+   "xau_asia",
+   "F1"
+  ]
+ ],
+ "holdout": [
+  {
+   "bot": "xau_asia",
+   "filtro": "F1",
+   "desde": "2025-07-01",
+   "hasta": "2026-10-27",
+   "base_holdout": {
+    "n": 343,
+    "exp_base": 0.10261,
+    "exp_estres": 0.095248,
+    "p": 0.095462,
+    "p_sidak": 0.095462,
+    "acierto": 0.437318,
+    "profit_factor": 1.196478,
+    "max_dd_R": 21.723287,
+    "spread_medio_R": 0.009202,
+    "por_anio": {
+     "2025": {
+      "n": 130,
+      "exp": 0.1654
+     },
+     "2026": {
+      "n": 213,
+      "exp": 0.0643
+     }
+    }
+   },
+   "n": 184,
+   "exp_base": 0.139474,
+   "exp_estres": 0.13182,
+   "p": 0.111467,
+   "p_sidak": 0.111467,
+   "acierto": 0.413043,
+   "candidatas_k": 1,
+   "veredicto": "NO PASA"
+  }
+ ],
+ "aplicar": {}
+}

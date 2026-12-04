@@ -435,3 +435,74 @@ Formato:
   mientras Hermes los gestiona… las órdenes las ejecutan los bots conectados al MT5, Hermes se encarga
   de ser el trader que gestiona estos bots". Resultado de investigación: Fase 2, 0/43 (edge-log).
 - **Aprobado por:** Esteban (chat 2026-10-27).
+
+## 2026-10-28 — H18 cierra a las 13:45 ET los días de FOMC (Fase 3, H23 confirmada)
+- **Antes:** nq_orb, es_orb y eur_orb (H18 rr 2) salían por tiempo al cierre de la barra 15:30 todos los días,
+  así que una posición abierta cruzaba el comunicado del FOMC de las 14:00 y la rueda de prensa de las 14:30.
+  Pausar el bot (lo único que puede hacer el cerebro) no toca esa exposición: H18 ya no entra después de las 11:45.
+- **Después:** los días con comunicado FOMC programado a las 14:00 (datos/calendario/eventos_macro.csv, sin las
+  reuniones de emergencia) H18 sale al cierre de la barra 13:30, es decir, a las 13:45 ET. El resto de días no
+  cambia. Va en la estrategia (h18_orb_ny(..., fomc=...)) para que el backtest pueda reproducir lo que ejecutan
+  los bots; el bot le pasa los días de FOMC (Bot.params). Sin calendario legible, H18 queda como antes. Rige
+  cuando los bots se relancen (los procesos de hoy cargaron el código anterior). Próximo FOMC: 2026-12-09.
+- **Evidencia (H23, pre-registrada en edge-log 2026-10-28, commit 85e7e34; output/multiactivo/noticias/pruebas.json):**
+  ΔR después de las 13:45 = R bruto final − R a mercado a las 13:45, operaciones H18 abiertas a esa hora.
+  - Exploración (NQ/ES 2019-05 → 2022-12, EUR 2022-10 → 2025-06): DE 1,20 R en días de FOMC (n 36) contra
+    0,57 R el resto (n 1.298), razón 2,10, Brown-Forsythe de una cola p = 1,7e-6.
+  - Holdout (NQ/ES 2023-01 → 2026-10, EUR 2025-07 → 2026-10): DE 1,24 R (n 46) contra 0,57 R (n 1.131), razón
+    2,18, p = 1,1e-6. Se cumple el criterio (p < 0,05 y razón ≥ 1,5) en las dos particiones.
+  - La media de ΔR el día de FOMC no es distinta de cero en ninguna: +0,03 R (EE 0,20) y +0,15 R (EE 0,18).
+    Salir a las 13:45 recorta la varianza a la mitad; puede ceder una media pequeña que hoy no se puede medir.
+    No es ventaja (regla 9): es control de riesgo.
+- **Aplicado por:** Hermes, según la regla de decisión escrita en el pre-registro y el pedido de Esteban del
+  2026-10-28 («integra estos datos para que los bots usen esta información»). Esteban puede revertirlo.
+
+## 2026-11-13 — Bitácora de operaciones y cinco defectos de la tubería de los bots
+- **Contexto:** pedido de Esteban (2026-11-13): «del histórico que hay hasta el momento genera la bitácora para que
+  se pueda estudiar, lleva todo el registro de cada operación y agrégalo a esa bitácora de ahora en adelante… estúdiala
+  a profundidad para encontrar oportunidades de mejora». La bitácora nueva (`hermes/bots/operaciones.py`,
+  `output/bitacora/operaciones/`) une los deals del MT5 con la bitácora de hashes y con la réplica del backtest de
+  cada señal; el gestor la pone al día con cada cierre y a las 17:05 ET (`hermes bitacora --operaciones [--rehacer]`).
+  Al construirla salieron cinco defectos. Se corrigieron; ninguno cambia límites de dinero, parámetros ni la puerta.
+- **1. H20 (xau_asia) no podía emitir señales en vivo** (`multiactivo/estrategias.py`).
+  - Antes: la señal se fechaba en la barra anterior a la 18:15, buscando la 18:15. En vivo, al cerrar la 18:00 la
+    18:15 no existe todavía, y cuando existe la señal ya no es la última barra. Réplica barra a barra sobre XAUUSD
+    del 2026-10-27 al 11-12: backtest 13 señales, en vivo 0; desde el arranque del bot, 12 (`senales.csv`: 6 perdidas por esto
+    con Hermes encendido; las otras 6, con Hermes apagado).
+  - Después: señal al cierre de la barra 18:00 (la primera del día operativo, como dice el pre-registro de la
+    Fase 2 y la nota de la Fase 4), entrada a la apertura de la 18:15, salida 02:30, stop 3 × ATR(14). Prueba de
+    paridad vivo = backtest para H18 y H20 (`tests/test_fase2.py`).
+  - Efecto en el backtest (toda la historia del CFD; `output/multiactivo/fase2/h20_paridad_2026-11-13.json`): NQ y
+    ES, mismas 1.091 y 1.090 entradas. XAU, 6 de ~1.083
+    días distintos (sin barra 18:00, la versión anterior usaba la de las 16:45 o las 15:00). Exploración XAU:
+    n 740 → 736, R base +0,0348 → +0,0392, estrés −0,0019 → +0,0031, p 0,231 → 0,204. Holdout idéntico (n 343,
+    +0,1026 / +0,0952, p 0,0955). El piloto sigue sin pasar (p ≥ 0,05): el veredicto 0/43 de la Fase 2 no cambia.
+    `output/multiactivo/fase2/resultados.json` queda con los números anteriores (lo que leen los bots como
+    expectativa); la diferencia está arriba.
+- **2. Zona horaria del servidor medida con el mercado cerrado** (`ejecucion/broker.py`, `bots/cli.py`).
+  - Antes: `tz_broker = "auto"` se medía con el último tick. Los bots relanzados el sábado y el domingo (2026-11-07/08)
+    midieron UTC−18 y UTC−36, y el lunes 9 y el martes 10 a las 10:00 el ciclo cayó con
+    `ZoneInfoNotFoundError: Etc/GMT+18 / +36` justo en la barra de la señal: nq_orb y eur_orb perdieron 4 señales
+    (bitácora seq 404, 405, 411, 413).
+  - Después: los bots usan el reloj conocido del servidor, NY + 7 h (`tz_broker = "NY+7"`, el mismo que ya usaban la
+    bitácora y el gestor; exacto a ambos lados del cambio de hora). En "auto" (agente anterior) solo se mide con un
+    tick fresco; si no, se usa NY+7 sin fijarlo.
+- **3. El bot moría al escribir su estado** (`bots/bot.py`). `os.replace` sobre `estado.json` da PermissionError si el
+  gestor o el orbe lo tienen abierto; estaba fuera del `try` y tumbaba el proceso (relanzamientos de madrugada del
+  2026-11-06 al 08 y es_orb a las 10:26 del 11-13). Ahora reintenta y, si no puede, pierde ese latido y sigue.
+- **4. Salidas mal clasificadas y cierres a mano invisibles** (`bots/bot.py`). El motivo salía del comentario del
+  deal; dos cierres hechos a mano desde el terminal (DEAL_REASON 0, magic 0: #230524735 el 28-oct 12:28 ET y
+  #231241798 el 29-oct 11:11 ET) quedaron como "broker". Ahora manda la razón del broker (stop, objetivo, stop out,
+  manual, bot o gestor), el trade lleva `cerrado_por` y `salida_por_regla`, y un cierre a mano deja una alerta.
+  Además, un bot relanzado ya no repite una señal cuya orden ya salió (el 29-oct a las 11:45 y 11:55 nq_orb evaluó
+  dos veces la misma; estaba bloqueada, pero con la orden enviada se habría duplicado).
+- **5. Entrar tarde contra lo que asume el backtest** (`bots/bot.py`). El backtest entra a la apertura de la barra
+  siguiente; con el ciclo fijo de 20 s las órdenes salieron 5–16 s después del cierre (latencia media 11,1 s) y la
+  entrada quedó en contra en 6 de 7 operaciones: +0,049 R de media sin contar el spread (p de signo 0,062,
+  `output/bitacora/operaciones/resumen.json` → tuberia.costo_de_llegar_tarde). Es del orden de toda la ventaja
+  bruta del backtest de estos bots (+0,005 a +0,035 R). Ahora el bot despierta 2 s después de cada cierre de barra
+  M15 (además del ciclo de 20 s) y anota `decision_et` y `tick_et` en la señal para separar la latencia de
+  decisión de la de envío. Con n = 7 no es concluyente: se vuelve a medir con la bitácora.
+- **Aplicado por:** Hermes (Claude Code), en la sesión del pedido. Gestor y bots relanzados el 2026-11-13 a las
+  20:11 ET con el código nuevo (mercados cerrados hasta el domingo 18:00 ET). Esteban puede revertir cualquiera.
+- **Pendiente de decisión de Esteban (no aplicado):** ver `output/bitacora/operaciones/ESTUDIO_2026-11-13.md`.

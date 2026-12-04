@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pandas as pd
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -303,3 +304,155 @@ def test_revision_de_claude_se_aplica_dentro_de_los_topes(tmp_path):
     assert g.control("b2").get("multiplicador", 1.0) == 1.0                # acción desconocida y riesgo > 1: ignorados
     assert not (tmp_path / "state" / "bots" / "fantasma").exists()
     assert g.bit.leer(tipo="revision")
+
+
+# ------------------------------------------- correcciones del 2026-11-05 --
+class _CerebroRepite(_CerebroFalso):
+    """Claude que en cada lectura repite el multiplicador vigente (lo que hacía cada hora con nq_orb y es_orb)."""
+
+    def revisar_bots(self, hoy, ctx):
+        return {"bots": {"b1": {"accion": "reducir", "multiplicador": 0.5, "razon": "mantengo 0,5"}},
+                "resumen": "r", "aprendizaje": "", "modelo": "falso"}
+
+
+def test_claude_que_repite_el_multiplicador_no_genera_decision_ni_aviso(tmp_path):
+    reloj = {"t": pd.Timestamp("2024-03-05 11:00", tz=ET)}
+    g = _gestor(tmp_path, _Mt5Gestor(), reloj=lambda: reloj["t"], cerebro=_CerebroRepite())
+    g.fijar("b1", reloj["t"], "pausar", "Claude: FOMC a las 14:00", hasta="2024-03-05 15:00:00-05:00")
+    g.fijar("b1", reloj["t"], "reanudar", "terminó la pausa temporal (FOMC)")
+    g.ciclo()                                                    # primera lectura: 1,0 → 0,5, cambio real
+    ctl = g.control("b1")
+    assert ctl["multiplicador"] == 0.5 and ctl["motivo"] == "Claude: mantengo 0,5"   # el motivo ya no es el de la pausa vieja
+    n_dec, fecha = len(g.bit.leer(tipo="decision")), ctl["actualizado_et"]
+    for h in ("12:00", "13:00", "14:00"):                       # lecturas siguientes: mismo 0,5
+        reloj["t"] = pd.Timestamp(f"2024-03-05 {h}", tz=ET)
+        g.ciclo()
+    assert len(g.bit.leer(tipo="decision")) == n_dec             # sin "Reduje el tamaño del bot…" cada hora
+    assert g.control("b1")["actualizado_et"] == fecha            # ni fecha nueva sobre un motivo viejo
+    assert len(g.bit.leer(tipo="revision")) >= 2                 # la lectura de Claude sigue quedando en la bitácora
+    assert not (tmp_path / "state" / "bots" / "b1" / "control.tmp").exists()
+
+
+def test_reducir_no_pisa_el_motivo_de_una_pausa(tmp_path):
+    g = _gestor(tmp_path, _Mt5Gestor(), reloj=lambda: pd.Timestamp("2024-03-05 11:00", tz=ET))
+    ahora = pd.Timestamp("2024-03-05 11:00", tz=ET)
+    g.fijar("b1", ahora, "pausar", "racha de 5 pérdidas seguidas", hasta="2024-03-06 18:00:00-05:00")
+    g.fijar("b1", ahora, "reducir", "slippage", multiplicador=0.5)
+    ctl = g.control("b1")
+    assert ctl["pausado"] and ctl["motivo"] == "racha de 5 pérdidas seguidas" and ctl["multiplicador"] == 0.5
+
+
+def test_informe_de_las_17_05_registra_la_cuenta_sin_romper_el_ciclo(tmp_path):
+    g = _gestor(tmp_path, _Mt5Gestor(), reloj=lambda: pd.Timestamp("2024-03-05 17:06", tz=ET))
+    e = g.ciclo()
+    assert e["ultimo_error"] is None
+    cuenta = g.bit.leer(tipo="estado_cuenta")
+    assert len(cuenta) == 1 and cuenta[0]["datos"]["tipo_cuenta"] == "DEMO" and cuenta[0]["datos"]["equity"] == 10_000.0
+    assert g.bit.leer(tipo="informe")                            # el aviso "Ya quedó el informe del día" sale de esta entrada
+
+
+class _ProcesoVivo:
+    pid = 4242
+
+    def poll(self):
+        return None
+
+    def terminate(self):
+        raise AssertionError("no debía matar un bot vivo")
+
+
+def test_latido_ilegible_un_instante_o_bot_recien_lanzado_no_se_relanza(tmp_path, monkeypatch):
+    g = _gestor(tmp_path, _Mt5Gestor(), reloj=lambda: pd.Timestamp("2024-03-05 11:00", tz=ET))
+    g.lanzar_bots = True
+    lanzados = []
+    monkeypatch.setattr(g, "lanzar", lambda b: lanzados.append(b.id))
+    est = tmp_path / "output" / "bots"
+    import time as _t
+    for bid in ("b1", "b2"):
+        (est / bid).mkdir(parents=True)
+        (est / bid / "estado.json").write_text(json.dumps({"escrito_epoch": _t.time()}), encoding="utf-8")
+        g.procesos[bid] = _ProcesoVivo()
+    assert g._latidos(pd.Timestamp("2024-03-05 11:00", tz=ET)) == [] and lanzados == []
+    (est / "b1" / "estado.json").write_text("{", encoding="utf-8")       # a medio reemplazar: ilegible
+    monkeypatch.setattr("hermes.bots.gestor.time.sleep", lambda s: None)
+    assert g._latidos(pd.Timestamp("2024-03-05 11:00", tz=ET)) == [] and lanzados == []
+    # recién lanzado por el gestor con un estado de hace días: se le da tiempo a su primer latido
+    (est / "b2" / "estado.json").write_text(json.dumps({"escrito_epoch": _t.time() - 450_000}), encoding="utf-8")
+    g.lanzado_en["b2"] = _t.time()
+    g._latidos(pd.Timestamp("2024-03-05 11:00", tz=ET))
+    assert lanzados == [] and not g.bit.leer(tipo="alerta")
+
+
+# ------------------------------------------------- arreglos 2026-11-13 --
+def test_paridad_vivo_backtest_de_las_hipotesis_de_los_bots():
+    """Lo que el bot ve barra a barra (señal en la última barra cerrada) = lo que genera el backtest. La H20 anterior
+    fechaba la señal en la barra previa a la 18:15 y en vivo nunca se veía (xau_asia, 2026-10-27 → 11-13)."""
+    from hermes.multiactivo.estrategias import senales
+    df = _barras(dias=6)
+    for h, p in (("H18", {"rr": 2.0, "fomc": frozenset()}), ("H20", {})):
+        bt = {e.i for e in senales(h, df, p)}
+        vivo = {k for k in range(len(df)) if any(e.i == k for e in senales(h, df.iloc[:k + 1], p))}
+        assert bt and vivo == bt, h
+    for e in h20_deriva_asia(df):
+        assert (df.index[e.i].hour, df.index[e.i].minute) == (18, 0) and (e.salida.hour, e.salida.minute) == (2, 30)
+
+
+def test_bot_no_repite_una_senal_ya_operada_al_relanzarse(tmp_path):
+    df = _df_con_ruptura()
+    bot, br = _bot(tmp_path, df, reloj=lambda: pd.Timestamp("2024-03-05 10:15:05", tz=ET))
+    br.precio = 102.5
+    bot.ciclo()
+    assert len(br.ordenes) == 1
+    br.pos = []                                                       # el stop la cerró a los pocos minutos
+    br.mt5.deals[555] = [SimpleNamespace(entry=0, price=102.51, volume=0.35, profit=0.0, commission=0.0, swap=0.0, fee=0.0, comment="b:",
+                                         reason=3, magic=1, time=int(pd.Timestamp("2024-03-05 17:15").timestamp())),
+                         SimpleNamespace(entry=1, price=99.0, volume=0.35, profit=-24.6, commission=0.0, swap=0.0, fee=0.0, comment="[sl 99.00]",
+                                         reason=4, magic=1, time=int(pd.Timestamp("2024-03-05 17:18").timestamp()))]
+    otro = Bot(bot.cfg, br, bot.bit, reloj=lambda: pd.Timestamp("2024-03-05 10:19:00", tz=ET), barras_fn=lambda: df, raiz=tmp_path)
+    otro._tabla_spread = None
+    otro.ciclo()                                                      # relanzado: vuelve a ver la barra 10:00
+    assert len(br.ordenes) == 1
+    tr = otro.bit.leer(tipo="trade_cerrado")
+    assert tr[0]["datos"]["motivo_salida"] == "stop" and tr[0]["datos"]["cerrado_por"] == "broker_sl"
+    assert otro.bit.leer()[-1]["tipo"] == "senal_bloqueada" and "ya se operó" in otro.bit.leer()[-1]["datos"]["motivo"]
+
+
+def test_cierre_a_mano_queda_marcado_y_avisa(tmp_path):
+    df = _df_con_ruptura()
+    ahora = {"t": pd.Timestamp("2024-03-05 10:15:05", tz=ET)}
+    bot, br = _bot(tmp_path, df, reloj=lambda: ahora["t"])
+    br.precio = 102.5
+    bot.ciclo()
+    br.pos = []
+    br.mt5.deals[555] = [SimpleNamespace(entry=0, price=102.51, volume=0.35, profit=0.0, commission=0.0, swap=0.0, fee=0.0, comment="b:",
+                                         reason=3, magic=1, time=int(pd.Timestamp("2024-03-05 17:15").timestamp())),
+                         SimpleNamespace(entry=1, price=103.5, volume=0.35, profit=6.93, commission=0.0, swap=0.0, fee=0.0, comment="",
+                                         reason=0, magic=0, time=int(pd.Timestamp("2024-03-05 18:11").timestamp()))]
+    ahora["t"] = pd.Timestamp("2024-03-05 11:12", tz=ET)
+    bot.ciclo()
+    t = bot.bit.leer(tipo="trade_cerrado")[0]["datos"]
+    assert t["motivo_salida"] == "manual" and t["cerrado_por"] == "manual_terminal" and t["salida_por_regla"] is False
+    assert any("a mano" in e["datos"].get("texto", "") for e in bot.bit.leer(tipo="alerta"))
+
+
+def test_bot_sigue_vivo_si_no_puede_escribir_el_estado(tmp_path, monkeypatch):
+    import hermes.bots.bot as B
+    df = _df_con_ruptura()
+    bot, br = _bot(tmp_path, df, reloj=lambda: pd.Timestamp("2024-03-05 12:00", tz=ET))
+
+    def negado(a, b):
+        raise PermissionError(5, "Access is denied")
+
+    monkeypatch.setattr(B.os, "replace", negado)
+    monkeypatch.setattr(B.time, "sleep", lambda s: None)
+    est = bot.ciclo()                                                 # antes: PermissionError tumbaba el proceso
+    assert est["id"] == "nq_test"
+
+
+def test_el_bot_despierta_al_cierre_de_cada_barra():
+    from hermes.bots.bot import Bot as _B
+    b = 1_700_000_100.0 - (1_700_000_100.0 % 900)                    # un cierre de barra M15 (epoch múltiplo de 900 s)
+    assert _B.espera(20, b - 5) == pytest.approx(7.0)                # 5 s al cierre + 2 s de margen
+    assert _B.espera(20, b + 1) == pytest.approx(1.0)                # dentro del margen: espera a b + 2
+    assert _B.espera(20, b + 3) == pytest.approx(20.0)               # ciclo normal
+    assert _B.espera(20, b + 890) == pytest.approx(12.0)

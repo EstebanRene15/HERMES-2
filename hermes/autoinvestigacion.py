@@ -14,7 +14,12 @@ Qué hace cada ciclo (y qué no):
      exploración (≤ 2022-12-30) y solo pasa a candidata si cumple el criterio de piloto. Nunca toca
      2023 →, nunca cambia límites, nunca escribe código: genera y prueba hipótesis, no programas.
   4. Recoge las propuestas del cerebro (state/propuestas/*.md) y las lista para Esteban.
-  5. Informe output/mejora/<fecha>/informe.md y una línea en state/mejoras.md.
+  5. v2.1 — pronósticos que se califican solos (hermes/conocimiento.py): califica con barras M15 del broker (solo
+     lectura, datos de hoy en adelante) los pronósticos de |movimiento| alrededor de los datos de alto impacto,
+     reescribe output/conocimiento/calibracion.{json,md} (cobertura del p80 frente al 80 %, pinball, evolución por
+     mes) y el "Medido por Hermes" que el cerebro lee en el digest (output/conocimiento/digest_medido.md).
+     Es la medida de si Hermes es cada vez más preciso; no elige hipótesis ni toca el holdout.
+  6. Informe output/mejora/<fecha>/informe.md y una línea en state/mejoras.md.
 
 `--bucle` repite el ciclo cada día a la hora indicada (ET). El tope de variantes por ciclo acota la
 búsqueda múltiple: la puerta sigue mandando y "que nada pase" sigue siendo un resultado válido.
@@ -184,6 +189,43 @@ def correr_piloto(c: Config, props: list[dict], archivos: dict, out: Path, hasta
     return ver
 
 
+# ------------------------------------------------------- 5. conocimiento --
+def conocimiento(raiz: Path, barras_fn=None, ahora=None) -> dict:
+    """Califica los pronósticos vencidos y actualiza el digest medido. Nunca lanza (el ciclo sigue sin broker)."""
+    try:
+        from . import conocimiento as K
+        ev = K.evaluar(raiz=raiz, barras_fn=barras_fn, ahora=ahora)
+        cal = ev.get("calibracion") or {}
+        return {"evaluados": ev.get("evaluados", 0), "sin_datos": ev.get("sin_datos", 0), "pendientes": ev.get("pendientes", 0),
+                "pronosticos": ev.get("pronosticos", 0), "errores": ev.get("errores") or ([ev["error"]] if ev.get("error") else []),
+                "total": cal.get("total") or {}, "diagnostico": cal.get("diagnostico") or [], "calibracion": ev.get("ruta"),
+                "medido": K.medido(raiz), "digest_medido": K.actualizar_medido(raiz)}
+    except Exception as e:  # noqa: BLE001
+        log.warning(f"conocimiento en el ciclo de mejora falló: {type(e).__name__}: {e}")
+        return {"errores": [f"{type(e).__name__}: {e}"[:300]]}
+
+
+def _md_conocimiento(k: dict) -> list[str]:
+    t = k.get("total") or {}
+
+    def pct(x):
+        return "—" if x is None else f"{100 * float(x):.0f} %"
+    L = [f"- Pronósticos registrados {k.get('pronosticos', 0)} · calificados en este ciclo {k.get('evaluados', 0)} · "
+         f"sin datos del broker {k.get('sin_datos', 0)} · pendientes {k.get('pendientes', 0)}",
+         f"- Total calificados {t.get('n', 0)} · cobertura del p80 {pct(t.get('cobertura_p80_15'))} a 15 min y "
+         f"{pct(t.get('cobertura_p80_60'))} a 60 min (meta 80 %) · pinball {t.get('pinball_15')} / {t.get('pinball_60')}"]
+    L += [f"- {d}" for d in k.get("diagnostico") or []]
+    L += [f"- Error: {e}" for e in k.get("errores") or []]
+    if k.get("calibracion"):
+        L.append(f"- Calibración: {k['calibracion']}")
+    if k.get("digest_medido"):
+        L.append(f"- Digest medido (lo que el cerebro lee): {k['digest_medido']}")
+    L += [f"  - {x}" for x in k.get("medido") or []]
+    L.append("- Esto mide el tamaño del movimiento que Hermes anticipa alrededor de los datos, con datos de hoy en "
+             "adelante; no es evidencia de edge ni elige hipótesis.")
+    return L
+
+
 # ---------------------------------------------------------------- ciclo --
 def ciclo(c: Config | None = None, archivos: dict | None = None, hasta: str = HASTA_EXPLORACION,
           max_variantes: int = 24, correr_pilotos: bool = True, raiz_out: Path | None = None) -> dict:
@@ -239,7 +281,10 @@ def ciclo(c: Config | None = None, archivos: dict | None = None, hasta: str = HA
     prop_dir = RAIZ / "state" / "propuestas"
     informe["propuestas_cerebro"] = sorted(p.name for p in prop_dir.glob("*.md")) if prop_dir.exists() else []
 
-    # 5. informe
+    # 5. pronósticos calificados y digest medido (conocimiento)
+    informe["conocimiento"] = conocimiento(RAIZ)
+
+    # 6. informe
     L = [f"# Informe de mejora — {fecha}", "", "## 1. Tubería", _md_tuberia(a).split("\n", 2)[2], "",
          "## 2. Selección de cartera", tabla(ranking, elegidas),
          f"\nCartera viva: {vivas or 'ninguna (agente apagado)'} · {'CAMBIA al reiniciar' if informe['cartera_cambia'] else 'sin cambio'}", "",
@@ -248,6 +293,7 @@ def ciclo(c: Config | None = None, archivos: dict | None = None, hasta: str = HA
     if "piloto" in informe:
         L.append(f"\nPiloto: {informe['piloto']}")
     L += ["", "## 4. Propuestas del cerebro (texto, para Esteban)"] + [f"- state/propuestas/{n}" for n in informe["propuestas_cerebro"]] or ["- ninguna"]
+    L += ["", "## 5. Pronósticos propios y conocimiento (¿Hermes es más preciso?)"] + _md_conocimiento(informe["conocimiento"])
     L += ["", f"Duración {time.time()-t0:.0f} s. Nada de lo anterior cambia límites ni código: la puerta de Fase 1 sigue mandando."]
     (out / "informe.md").write_text("\n".join(L), encoding="utf-8")
     (out / "informe.json").write_text(json.dumps(informe, ensure_ascii=False, indent=1, default=str), encoding="utf-8")

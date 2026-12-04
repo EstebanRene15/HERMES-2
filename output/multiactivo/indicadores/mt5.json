@@ -1,0 +1,375 @@
+{
+ "fase": "Fase 4 indicadores (pre-registro 2026-10-29, commit 799c8e2)",
+ "variantes": 39,
+ "aplicados": {},
+ "bots": {
+  "nq_orb": {
+   "simbolo": "USTEC.f",
+   "hipotesis": "H18",
+   "base": {
+    "n": 883,
+    "exp_base": 0.02807,
+    "exp_estres": 0.004456,
+    "p": 0.207886
+   },
+   "mejor": "F2",
+   "aplicado": null,
+   "filtros": {
+    "F1": {
+     "nombre": "EMA50 a favor",
+     "n": 782,
+     "exp_estres": 0.015391,
+     "p_sidak": 0.997524,
+     "piloto": false,
+     "holdout": null
+    },
+    "F2": {
+     "nombre": "EMA200 a favor",
+     "n": 627,
+     "exp_estres": 0.022803,
+     "p_sidak": 0.993981,
+     "piloto": false,
+     "holdout": null
+    },
+    "F3": {
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 491,
+     "exp_estres": 0.017908,
+     "p_sidak": 0.999623,
+     "piloto": false,
+     "holdout": null
+    },
+    "F4": {
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 826,
+     "exp_estres": 0.005158,
+     "p_sidak": 0.999892,
+     "piloto": false,
+     "holdout": null
+    },
+    "F5": {
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 599,
+     "exp_estres": -0.032373,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F6": {
+     "nombre": "ADX14 Wilder > 20",
+     "n": 666,
+     "exp_estres": 0.014461,
+     "p_sidak": 0.999373,
+     "piloto": false,
+     "holdout": null
+    },
+    "F7": {
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 705,
+     "exp_estres": 0.003229,
+     "p_sidak": 0.999983,
+     "piloto": false,
+     "holdout": null
+    },
+    "F8": {
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 449,
+     "exp_estres": -0.002282,
+     "p_sidak": 0.999999,
+     "piloto": false,
+     "holdout": null
+    },
+    "F9": {
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 415,
+     "exp_estres": 0.015363,
+     "p_sidak": 0.999987,
+     "piloto": false,
+     "holdout": null
+    },
+    "F10": {
+     "nombre": "VWAP de sesión a favor",
+     "n": 824,
+     "exp_estres": 0.018331,
+     "p_sidak": 0.993257,
+     "piloto": false,
+     "holdout": null
+    }
+   }
+  },
+  "es_orb": {
+   "simbolo": "US500.f",
+   "hipotesis": "H18",
+   "base": {
+    "n": 890,
+    "exp_base": -0.009561,
+    "exp_estres": -0.052431,
+    "p": 0.600904
+   },
+   "mejor": "F2",
+   "aplicado": null,
+   "filtros": {
+    "F1": {
+     "nombre": "EMA50 a favor",
+     "n": 759,
+     "exp_estres": -0.046924,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F2": {
+     "nombre": "EMA200 a favor",
+     "n": 629,
+     "exp_estres": -0.030155,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F3": {
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 498,
+     "exp_estres": -0.084721,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F4": {
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 818,
+     "exp_estres": -0.056157,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F5": {
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 658,
+     "exp_estres": -0.084954,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F6": {
+     "nombre": "ADX14 Wilder > 20",
+     "n": 658,
+     "exp_estres": -0.05067,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F7": {
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 694,
+     "exp_estres": -0.064687,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F8": {
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 451,
+     "exp_estres": -0.059946,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F9": {
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 419,
+     "exp_estres": -0.04693,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F10": {
+     "nombre": "VWAP de sesión a favor",
+     "n": 814,
+     "exp_estres": -0.049042,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    }
+   }
+  },
+  "xau_asia": {
+   "simbolo": "XAUUSD",
+   "hipotesis": "H20",
+   "base": {
+    "n": 740,
+    "exp_base": 0.034783,
+    "exp_estres": -0.001862,
+    "p": 0.230564
+   },
+   "mejor": "F1",
+   "aplicado": null,
+   "filtros": {
+    "F1": {
+     "nombre": "EMA50 a favor",
+     "n": 390,
+     "exp_estres": 0.086896,
+     "p_sidak": 0.784151,
+     "piloto": true,
+     "holdout": "NO PASA"
+    },
+    "F2": {
+     "nombre": "EMA200 a favor",
+     "n": 418,
+     "exp_estres": 0.053047,
+     "p_sidak": 0.975968,
+     "piloto": false,
+     "holdout": null
+    },
+    "F3": {
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 467,
+     "exp_estres": 0.020386,
+     "p_sidak": 0.999547,
+     "piloto": false,
+     "holdout": null
+    },
+    "F4": {
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 395,
+     "exp_estres": 0.019183,
+     "p_sidak": 0.99985,
+     "piloto": false,
+     "holdout": null
+    },
+    "F5": {
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 703,
+     "exp_estres": 0.006881,
+     "p_sidak": 0.999552,
+     "piloto": false,
+     "holdout": null
+    },
+    "F6": {
+     "nombre": "ADX14 Wilder > 20",
+     "n": 397,
+     "exp_estres": -0.023783,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F7": {
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 383,
+     "exp_estres": 0.054385,
+     "p_sidak": 0.963169,
+     "piloto": false,
+     "holdout": null
+    },
+    "F8": {
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 362,
+     "exp_estres": 0.029272,
+     "p_sidak": 0.99903,
+     "piloto": false,
+     "holdout": null
+    },
+    "F9": {
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 353,
+     "exp_estres": -0.025209,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    }
+   }
+  },
+  "eur_orb": {
+   "simbolo": "EURUSD",
+   "hipotesis": "H18",
+   "base": {
+    "n": 664,
+    "exp_base": 0.006149,
+    "exp_estres": -0.059373,
+    "p": 0.447154
+   },
+   "mejor": "F9",
+   "aplicado": null,
+   "filtros": {
+    "F1": {
+     "nombre": "EMA50 a favor",
+     "n": 452,
+     "exp_estres": -0.115905,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F2": {
+     "nombre": "EMA200 a favor",
+     "n": 412,
+     "exp_estres": -0.123787,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F3": {
+     "nombre": "tendencia diaria (SMA20) a favor",
+     "n": 350,
+     "exp_estres": -0.091216,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F4": {
+     "nombre": "RSI14 a favor (> 50 largo, < 50 corto)",
+     "n": 491,
+     "exp_estres": -0.112279,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F5": {
+     "nombre": "RSI14 sin agotamiento (< 70 largo, > 30 corto)",
+     "n": 561,
+     "exp_estres": -0.074308,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F6": {
+     "nombre": "ADX14 Wilder > 20",
+     "n": 491,
+     "exp_estres": -0.047789,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F7": {
+     "nombre": "MACD 12/26/9 a favor",
+     "n": 417,
+     "exp_estres": -0.076087,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F8": {
+     "nombre": "rango estrecho (≤ mediana 20 días)",
+     "n": 344,
+     "exp_estres": -0.161876,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    },
+    "F9": {
+     "nombre": "rango amplio (> mediana 20 días)",
+     "n": 300,
+     "exp_estres": 0.038473,
+     "p_sidak": 0.976376,
+     "piloto": false,
+     "holdout": null
+    },
+    "F10": {
+     "nombre": "VWAP de sesión a favor",
+     "n": 445,
+     "exp_estres": -0.12221,
+     "p_sidak": 1.0,
+     "piloto": false,
+     "holdout": null
+    }
+   }
+  }
+ }
+}

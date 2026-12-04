@@ -20,6 +20,14 @@ Esteban 2026-10-27) el ÚNICO cerebro es Claude Code: la CLI `claude` con la ses
   briefing(sesion)          → v1.8: al abrir cada sesión, calendario macro y noticias con búsqueda
                                web; ventanas a evitar (p. ej. ±10 min de un dato de alto impacto).
 
+  revisar_bots(contexto)    → gestor de bots: continuar / reducir / pausar / pausar_hasta ("HH:MM" ET, acotada a
+                               `pausa_max_h` y al día operativo; solo reduce riesgo) / reanudar.
+
+v2.1: lectura, briefing, revisar_bots y auditoria_bots reciben el CONOCIMIENTO (hermes/conocimiento.py: digest de la
+investigación con fuentes + "Medido por Hermes") y los eventos del calendario del repo con lo medido en el estudio de
+eventos. El veto no (rápido y sin contexto extra). Los prompts piden leerlo con prudencia estadística: es descriptivo
+(tramo de exploración), un movimiento grande no dice la dirección y nada de eso es evidencia de edge.
+
 Sin la CLI de Claude Code o con `activo = false`, todo devuelve None y el agente sigue con la capa
 determinista. El briefing usa las herramientas integradas WebSearch y WebFetch de Claude Code; el resto
 corre sin herramientas. Con el plan Max no se cobra por token: el registro de gasto en USD
@@ -31,6 +39,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass
@@ -42,16 +51,59 @@ from ..config import RAIZ
 from ..log import get
 
 log = get("cerebro")
+ET = "America/New_York"
 
 SISTEMA = (
-    "Eres Hermes, la segunda cabeza de un agente algorítmico que opera micro índices (CFD sobre futuros "
-    "SPX500/NAS100) para Esteban Aldana, ingeniero financiero en Bogotá. Hablas en español, corto y con números. "
+    "Eres Hermes, la segunda cabeza de un agente algorítmico y de los bots que operan CFD del broker (Nasdaq 100, "
+    "S&P 500, oro y EUR/USD) para Esteban Aldana, ingeniero financiero en Bogotá. Hablas en español, corto y con números. "
     "Reglas duras que NO puedes romper: nunca prometes rentabilidad; ninguna celda ha pasado la puerta de Fase 1 "
     "(p corregido ≥ 0.05): lo que se opera es tubería, no edge; no puedes ordenar abrir una posición ni relajar "
     "límites, solo vetar (pausar) una entrada o dejarla pasar (continuar); no inventas datos que no estén en el "
     "contexto; si ves algo que debería cambiar reglas, lo dices como propuesta para state/rules-changed.md. "
+    "Cuando el contexto trae eventos macro, el estudio de eventos o el CONOCIMIENTO, úsalos con prudencia "
+    "estadística: son descriptivos (tramo de exploración), un movimiento grande no dice la dirección, mira el n antes "
+    "de creer un número y cítalos con sus cifras. "
     "Hora interna America/New_York; menciona la hora de Colombia cuando des una hora."
 )
+
+
+LEYENDA_MEDIDO = ("En \"medido\"/\"stats\" por instrumento (estudio de eventos, tramo de exploración, descriptivo): n = eventos "
+                  "medidos; p50_15m/p80_15m y p50_60m/p80_60m = |movimiento| en % del precio a 15 y 60 min (mediana y "
+                  "percentil 80); ratio_15m/ratio_60m = cuántas veces el movimiento de una hora normal; persistencia = "
+                  "probabilidad de que el movimiento de 15 a 60 min siga el signo de los primeros 15; spread_ratio = spread "
+                  "del CFD en el evento frente a lo normal")
+
+
+def acotar_hasta(ahora, hasta, max_h: float = 6.0) -> pd.Timestamp | None:
+    """Fin de una pausa temporal pedida por Claude ("HH:MM", hora de Nueva York): la próxima vez que el reloj marque
+    esa hora después de `ahora`, acotada a `max_h` horas y al día operativo en curso (termina a las 18:00 ET). Una hora
+    ilegible o que ya pasó (su próxima ocurrencia queda a más de 12 h) → None: no se adivina. Solo sirve para pausar."""
+    try:
+        a = pd.Timestamp(ahora)
+        a = a.tz_localize(ET) if a.tzinfo is None else a.tz_convert(ET)
+        txt = str(hasta or "").strip()
+        m = re.fullmatch(r"(\d{1,2}):(\d{2})(?::\d{2})?", txt) or re.search(r"[T ](\d{1,2}):(\d{2})", txt)
+        if not m:
+            return None
+        h, mi = int(m.group(1)), int(m.group(2))
+        if not (0 <= h <= 23 and 0 <= mi <= 59):
+            return None
+        dia = a.tz_localize(None).normalize()
+
+        def en(d: pd.Timestamp, hh: int, mm: int) -> pd.Timestamp:
+            return pd.Timestamp(f"{d:%Y-%m-%d} {hh:02d}:{mm:02d}").tz_localize(ET, ambiguous=False, nonexistent="shift_forward")
+        c = en(dia, h, mi)
+        if c <= a:
+            c = en(dia + pd.Timedelta(days=1), h, mi)
+        if c - a > pd.Timedelta(hours=12):
+            return None
+        fin_dia = en(dia, 18, 0)
+        if fin_dia <= a:
+            fin_dia = en(dia + pd.Timedelta(days=1), 18, 0)
+        c = min(c, a + pd.Timedelta(hours=float(max_h)), fin_dia).floor("min")
+        return c if c > a else None
+    except Exception:  # noqa: BLE001
+        return None
 
 
 # ------------------------------------------------------------- gasto (USD) --
@@ -174,6 +226,50 @@ class Cerebro:
         self.timeout_briefing = float(cfg.get("timeout_briefing_s", max(self.timeout_cli, 300.0)))
         self._aviso_sin_cli = False
         self._llamadas: dict[str, int] = {}
+        # v2.1: conocimiento ([conocimiento] de hermes.toml, lo agrega cerebro_desde_config)
+        self.digest_max = int(cfg.get("digest_max", 5000))
+        self.pausa_max_h = float(cfg.get("pausa_max_h", 6))
+        self.raiz_conocimiento = Path(cfg["raiz_conocimiento"]) if cfg.get("raiz_conocimiento") else None
+
+    # ------------------------------------------------------- conocimiento --
+    def _digest(self) -> str:
+        try:
+            from .. import conocimiento as K
+            return K.digest(self.raiz_conocimiento, max_chars=self.digest_max)
+        except Exception as e:  # noqa: BLE001 — sin conocimiento el cerebro sigue
+            log.warning(f"cerebro: no pude leer el conocimiento: {type(e).__name__}: {e}")
+            return ""
+
+    def _conocimiento(self, horas: float | None = None, dia: str | None = None) -> str:
+        """Bloque de texto para el prompt: eventos del calendario del repo (próximas `horas` o del día operativo `dia`)
+        con lo medido para cada instrumento, y el digest. Vacío si no hay nada. Nunca lanza."""
+        partes = []
+        try:
+            from .. import conocimiento as K
+            if horas is not None:
+                evs = K.proximos(pd.Timestamp.now(tz=ET), horas, raiz=self.raiz_conocimiento)
+                titulo = f"EVENTOS DEL CALENDARIO DEL REPO (fuentes oficiales; próximas {horas:g} h, hora ET)"
+            elif dia:
+                evs = K.eventos(dia, dia, raiz=self.raiz_conocimiento)
+                titulo = f"EVENTOS DEL CALENDARIO DEL REPO EL {dia} (hora ET)"
+            else:
+                evs, titulo = [], ""
+            if evs:
+                filas = []
+                for e in evs[:20]:
+                    ins = [x for x in str(e.get("instrumentos", "")).split(";") if x]
+                    filas.append({k: e.get(k) for k in ("fecha", "hora_et", "evento", "nombre", "impacto", "en_min") if k in e}
+                                 | {"medido": {x: K.compacto(K.stats_evento(e.get("evento", ""), x, raiz=self.raiz_conocimiento))
+                                               for x in ins}})
+                partes.append(titulo + ". " + LEYENDA_MEDIDO + ":\n" + json.dumps(filas, ensure_ascii=False, default=str)[:5000])
+            elif titulo:
+                partes.append(titulo + (": ninguno." if K.calendario_disponible(self.raiz_conocimiento) else ": no disponible (falta el archivo)."))
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"cerebro: no pude leer el calendario: {type(e).__name__}: {e}")
+        d = self._digest()
+        if d:
+            partes.append("CONOCIMIENTO (investigación con fuentes y lo medido por Hermes):\n" + d)
+        return "\n\n".join(partes)
 
     # ------------------------------------------------------------ infra --
     def disponible(self) -> bool:
@@ -305,6 +401,9 @@ class Cerebro:
             return None
         txt = ("CONTEXTO EN VIVO (números del motor y del broker; no inventes otros):\n"
                + json.dumps(contexto, ensure_ascii=False, default=str)[:12000])
+        extra = self._conocimiento(horas=3)
+        if extra:
+            txt += "\n\n" + extra
         pregunta = (
             "Eres la parte humana que vigila al bot. Lee el mercado y el estado del agente y decide para los próximos "
             f"{self.lectura_cada_min} minutos. Responde SOLO con JSON: "
@@ -313,7 +412,9 @@ class Cerebro:
             '"lectura": "<2-3 frases: qué ves, qué esperas, riesgos>", "vigilar": "<qué cambiaría tu lectura>"}. '
             "permitir_entradas=false solo con un motivo concreto (evento macro inminente, spread anómalo, datos rotos, "
             "mercado sin liquidez, pérdida del día cerca del límite). Cerrar solo para reducir riesgo con motivo concreto; "
-            "nunca abres, agrandas ni mueves stops.")
+            "nunca abres, agrandas ni mueves stops. Si hay un dato de alto impacto del calendario en la ventana, usa lo "
+            "medido (cuánto se multiplica el movimiento y el spread) para decidir, sin inferir dirección; el sesgo sale "
+            "del precio, no del calendario.")
         texto, ti, to = self._preguntar(pregunta, txt, max_tokens=2500, origen="lectura")
         d = _json_de(texto, ("sesgo", "permitir_entradas", "cerrar", "razon")) if texto else None
         if not d:
@@ -335,10 +436,15 @@ class Cerebro:
         herramientas = ["WebSearch", "WebFetch"]
         txt = (f"ABRE LA SESIÓN {sesion.upper()} · {hora_txt}.\nESTADO:\n"
                + json.dumps(contexto, ensure_ascii=False, default=str)[:6000])
+        extra = self._conocimiento(horas=8)
+        if extra:
+            txt += "\n\n" + extra
         pregunta = (
             "Busca en la web el calendario económico de las próximas 8 horas y las noticias que muevan NAS100/SPX500 "
             f"(datos de EE. UU., Europa, China/Japón, bancos centrales, resultados grandes), con {self.briefing_busquedas} "
-            "búsquedas como máximo. Después responde con un "
+            "búsquedas como máximo. Contrasta lo que encuentres con el CALENDARIO DEL REPO (fuentes oficiales): si una hora "
+            "no coincide, dilo en el resumen; usa lo medido para decir qué tan grande suele ser el movimiento, sin inferir "
+            "dirección. Después responde con un "
             'JSON (puede ir después de tu texto): {"eventos": [{"hora_et": "HH:MM", "evento": "...", "impacto": '
             '"alto"|"medio"|"bajo"}], "evitar": [{"desde": "HH:MM", "hasta": "HH:MM", "motivo": "..."}], '
             '"sesgo": "alcista"|"bajista"|"neutral", "resumen": "<3-4 frases con lo importante y fuentes>"}. '
@@ -380,32 +486,81 @@ class Cerebro:
         return texto[:800] if texto else None
 
     def revisar_bots(self, hoy: str, contexto: dict) -> dict | None:
-        """Revisión periódica de los bots. Devuelve {"bots": {id: {accion, multiplicador, razon}}, "resumen", "aprendizaje"}."""
+        """Revisión periódica de los bots. Devuelve {"bots": {id: {accion, multiplicador, razon[, hasta]}}, "resumen",
+        "aprendizaje"}. El gestor puede pasar en `contexto`: "eventos_proximos", "estudio_bots", "digest", "pausa_max_h" y
+        "revision_previa" (van en secciones propias del prompt); sin "digest", el cerebro lo lee de conocimiento."""
         if not self.disponible() or not self.presupuesto_ok("lectura") or not self._cupo(hoy):
             return None
-        txt = "ESTADO DE LA CUENTA Y DE LOS BOTS (números reales del broker y de la bitácora):\n" + json.dumps(contexto, ensure_ascii=False, default=str)[:14000]
+        ctx = dict(contexto or {})
+        digest = ctx.pop("digest", None)
+        digest = self._digest() if digest is None else str(digest)
+        eventos = ctx.pop("eventos_proximos", None)
+        estudio_b = ctx.pop("estudio_bots", None)
+        previa = ctx.pop("revision_previa", None)
+        try:
+            max_h = float(ctx.pop("pausa_max_h", self.pausa_max_h))
+        except (TypeError, ValueError):
+            max_h = self.pausa_max_h
+        partes = ["ESTADO DE LA CUENTA Y DE LOS BOTS (números reales del broker y de la bitácora):\n"
+                  + json.dumps(ctx, ensure_ascii=False, default=str)[:12000]]
+        if eventos is not None:
+            partes.append("EVENTOS PRÓXIMOS 24 H que tocan el instrumento de algún bot (calendario oficial del repo, hora ET, "
+                          "en_min = minutos que faltan). " + LEYENDA_MEDIDO + ":\n"
+                          + (json.dumps(eventos, ensure_ascii=False, default=str)[:6000] if eventos else "ninguno."))
+        if estudio_b:
+            partes.append("CÓMO LE FUE A CADA BOT EN DÍAS CON DATO ALTO FRENTE A DÍAS NORMALES (backtest de exploración, "
+                          "descriptivo; exp en R por trade):\n" + json.dumps(estudio_b, ensure_ascii=False, default=str)[:3000])
+        if previa:
+            partes.append("REVISIÓN PREVIA A UN DATO DE ALTO IMPACTO (decide en concreto para los bots expuestos):\n"
+                          + json.dumps(previa, ensure_ascii=False, default=str)[:1500])
+        if digest:
+            partes.append("CONOCIMIENTO (investigación con fuentes y lo medido por Hermes):\n" + digest)
+        txt = "\n\n".join(partes)
         pregunta = (
             "Eres el trader que gestiona estos bots. Para cada bot decide: \"continuar\", \"reducir\" (multiplicador de riesgo "
-            "entre 0,25 y 1), \"pausar\" (hasta el siguiente día operativo) o \"reanudar\" (solo si lo pausó Hermes y el motivo ya no "
-            "aplica). Compara el comportamiento en vivo con lo que el backtest esperaba, con prudencia estadística: con pocos trades, "
-            "casi siempre continuar. Considera el contexto de mercado y la sesión. Ningún bot pasó la puerta de Fase 1: todo es "
-            "modo tubería. No puedes abrir órdenes, cambiar estrategias ni subir el riesgo por encima de 1. Responde SOLO con JSON: "
-            '{"bots": {"<id>": {"accion": "...", "multiplicador": <0..1>, "razon": "<una frase con números>"}}, '
+            "entre 0,25 y 1), \"pausar\" (hasta el siguiente día operativo), \"pausar_hasta\" (con \"hasta\": \"HH:MM\" hora de "
+            f"Nueva York, como máximo {max_h:g} h adelante y antes de las 18:00 ET, para no entrar alrededor de un dato) o "
+            "\"reanudar\" (solo si lo pausó Hermes y el motivo ya no aplica). Compara el comportamiento en vivo con lo que el "
+            "backtest esperaba, con prudencia estadística: con pocos trades, casi siempre continuar. Considera el mercado, la "
+            "sesión y los EVENTOS PRÓXIMOS con lo medido: si un dato alto cae en la ventana en que un bot puede entrar o tiene "
+            "posición, y lo medido dice que el movimiento o el spread se multiplican (ratio, spread_ratio) con un n que lo "
+            "respalde, pausar_hasta poco después del dato es razonable; si el dato no toca la ventana del bot, continuar. El "
+            "estudio de eventos es descriptivo: un movimiento grande no dice la dirección y nada de eso es evidencia de edge. "
+            "Ningún bot pasó la puerta de Fase 1: todo es modo tubería. No puedes abrir órdenes, cambiar estrategias ni subir "
+            "el riesgo por encima de 1. Responde SOLO con JSON: "
+            '{"bots": {"<id>": {"accion": "...", "multiplicador": <0..1>, "hasta": "HH:MM (solo con pausar_hasta)", '
+            '"razon": "<una frase con números>"}}, '
             '"resumen": "<2 frases sobre la cartera>", "aprendizaje": "<1 frase: qué aprendiste hoy que debería guiar la próxima '
             'investigación o regla (propuesta, no cambio)>"}')
         texto, ti, to = self._preguntar(pregunta, txt, max_tokens=4000, origen="revision_bots")
         d = _json_de(texto, ("bots", "resumen", "aprendizaje")) if texto else None
         if not d:
             return None
+        ref = ctx.get("hora_et")
         bots = {}
         for bid, x in (d.get("bots") or {}).items():
+            if not isinstance(x, dict):
+                continue
             acc = str(x.get("accion", "continuar")).lower()
-            acc = acc if acc in ("continuar", "reducir", "pausar", "reanudar") else "continuar"
+            acc = acc if acc in ("continuar", "reducir", "pausar", "pausar_hasta", "reanudar") else "continuar"
             try:
                 mult = float(x.get("multiplicador", 1.0))
             except (TypeError, ValueError):
                 mult = 1.0
-            bots[str(bid)] = {"accion": acc, "multiplicador": min(1.0, max(0.25, mult)), "razon": str(x.get("razon", ""))[:300]}
+            razon = str(x.get("razon", ""))[:300]
+            hasta = None
+            if acc == "pausar_hasta":
+                if ref:
+                    ts = acotar_hasta(ref, x.get("hasta"), max_h)
+                    hasta = None if ts is None else f"{ts:%H:%M}"
+                else:
+                    m = re.fullmatch(r"(\d{1,2}):(\d{2})", str(x.get("hasta") or "").strip())
+                    hasta = f"{int(m.group(1)):02d}:{m.group(2)}" if m and int(m.group(1)) < 24 and int(m.group(2)) < 60 else None
+                if hasta is None:
+                    acc, razon = "continuar", f"(pausar_hasta sin hora válida: {str(x.get('hasta'))[:20]!r}) {razon}"[:300]
+            bots[str(bid)] = {"accion": acc, "multiplicador": min(1.0, max(0.25, mult)), "razon": razon}
+            if hasta:
+                bots[str(bid)]["hasta"] = hasta
         return {"bots": bots, "resumen": str(d.get("resumen", ""))[:600], "aprendizaje": str(d.get("aprendizaje", ""))[:400],
                 "modelo": self.modelo, "tokens": [ti, to]}
 
@@ -414,16 +569,25 @@ class Cerebro:
             return None
         pregunta = ("Audita este informe diario de la bitácora como lo haría un jefe de riesgo: 4 a 6 viñetas en español con "
                     "números (ejecución, riesgo usado frente a límites, comportamiento de cada bot frente a su backtest, decisiones "
-                    "de Hermes y si fueron correctas) y 1 o 2 propuestas como hipótesis falsables para pre-registrar. Nada de esto "
+                    "de Hermes y si fueron correctas) y 1 o 2 propuestas como hipótesis falsables para pre-registrar. Si hubo "
+                    "datos de alto impacto en el día, compara lo que hicieron los bots alrededor de ellos con lo medido en el "
+                    "estudio de eventos y en el CONOCIMIENTO, con prudencia: un día no confirma ni refuta nada. Nada de esto "
                     "es evidencia de edge.")
-        texto, _, _ = self._preguntar(pregunta, "INFORME DEL DÍA:\n" + informe_md[:12000], max_tokens=4000,
-                                      effort=self.effort_briefing, origen="auditoria")
+        txt = "INFORME DEL DÍA:\n" + informe_md[:12000]
+        extra = self._conocimiento(dia=hoy)
+        if extra:
+            txt += "\n\n" + extra
+        texto, _, _ = self._preguntar(pregunta, txt, max_tokens=4000, effort=self.effort_briefing, origen="auditoria")
         return texto or None
 
 
 def cerebro_desde_config(c) -> Cerebro:
-    raw = c.raw.get("cerebro", {}) if hasattr(c, "raw") else {}
-    return Cerebro(dict(raw))
+    raw = dict(c.raw.get("cerebro", {})) if hasattr(c, "raw") else {}
+    kc = c.raw.get("conocimiento", {}) if hasattr(c, "raw") else {}
+    for k in ("digest_max", "pausa_max_h"):            # v2.1: [conocimiento] (por defecto 5000 y 6 h)
+        if k in kc and k not in raw:
+            raw[k] = kc[k]
+    return Cerebro(raw)
 
 
 def ahora_str() -> str:

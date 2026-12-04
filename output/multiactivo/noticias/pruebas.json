@@ -1,0 +1,259 @@
+{
+ "pre_registro": "state/edge-log.md 2026-10-28 (commit 85e7e34)",
+ "v_ventaja": 6,
+ "piloto": {
+  "n_min": 100,
+  "p_max": 0.05
+ },
+ "puerta": {
+  "n_min": 200,
+  "p_max": 0.05
+ },
+ "H23": {
+  "exploracion": {
+   "n_fomc": 36,
+   "n_otros": 1298,
+   "sd_fomc": 1.2029,
+   "sd_otros": 0.5742,
+   "razon_sd": 2.095,
+   "p_brown_forsythe": 1.6902497574207076e-06,
+   "media_delta_fomc": 0.0349,
+   "media_delta_otros": 0.0268,
+   "ee_media_fomc": 0.2005,
+   "por_bot": {
+    "es_orb": {
+     "n_fomc": 14,
+     "sd_fomc": 0.8975,
+     "n_otros": 469,
+     "sd_otros": 0.6624
+    },
+    "eur_orb": {
+     "n_fomc": 7,
+     "sd_fomc": 1.8432,
+     "n_otros": 273,
+     "sd_otros": 0.5137
+    },
+    "nq_orb": {
+     "n_fomc": 15,
+     "sd_fomc": 1.179,
+     "n_otros": 556,
+     "sd_otros": 0.5207
+    }
+   },
+   "confirmada": true,
+   "veredicto": "CONFIRMADA"
+  },
+  "holdout": {
+   "n_fomc": 46,
+   "n_otros": 1131,
+   "sd_fomc": 1.2444,
+   "sd_otros": 0.5711,
+   "razon_sd": 2.179,
+   "p_brown_forsythe": 1.0526663028161148e-06,
+   "media_delta_fomc": 0.1544,
+   "media_delta_otros": 0.0153,
+   "ee_media_fomc": 0.1835,
+   "por_bot": {
+    "es_orb": {
+     "n_fomc": 18,
+     "sd_fomc": 1.44,
+     "n_otros": 437,
+     "sd_otros": 0.6194
+    },
+    "eur_orb": {
+     "n_fomc": 5,
+     "sd_fomc": 1.3049,
+     "n_otros": 145,
+     "sd_otros": 0.5686
+    },
+    "nq_orb": {
+     "n_fomc": 23,
+     "sd_fomc": 1.1092,
+     "n_otros": 549,
+     "sd_otros": 0.5295
+    }
+   },
+   "confirmada": true,
+   "veredicto": "CONFIRMADA"
+  },
+  "veredicto": "CONFIRMADA"
+ },
+ "H24": {
+  "NQ": {
+   "dias_dato": {
+    "n": 71,
+    "media": -0.0783,
+    "ee": 0.0316,
+    "ic90": [
+     -0.1311,
+     -0.0256
+    ],
+    "margen": 0.03,
+    "p_dif_cero": 0.01572946526361072,
+    "veredicto": "INCONCLUSO"
+   },
+   "control": {
+    "n": 322,
+    "media": -0.0029,
+    "ee": 0.0095,
+    "ic90": [
+     -0.0185,
+     0.0128
+    ],
+    "margen": 0.03,
+    "p_dif_cero": 0.7626489718614471,
+    "veredicto": "EQUIVALENTE"
+   },
+   "tocado_antes_dato": 1
+  },
+  "ES": {
+   "dias_dato": {
+    "n": 78,
+    "media": -0.0356,
+    "ee": 0.0397,
+    "ic90": [
+     -0.1018,
+     0.0305
+    ],
+    "margen": 0.03,
+    "p_dif_cero": 0.37237338518260116,
+    "veredicto": "INCONCLUSO"
+   },
+   "control": {
+    "n": 347,
+    "media": -0.0112,
+    "ee": 0.0096,
+    "ic90": [
+     -0.0271,
+     0.0047
+    ],
+    "margen": 0.03,
+    "p_dif_cero": 0.2458160136124406,
+    "veredicto": "EQUIVALENTE"
+   },
+   "tocado_antes_dato": 4
+  }
+ },
+ "H25": {
+  "NQ": {
+   "n": 86,
+   "p": 0.5581,
+   "ic95": [
+    0.4529,
+    0.6584
+   ],
+   "p_binomial": 0.1659171772999578,
+   "p_sidak": 0.30430584487672996,
+   "veredicto": "NO CONFIRMADA"
+  },
+  "ES": {
+   "n": 84,
+   "p": 0.6429,
+   "ic95": [
+    0.5362,
+    0.737
+   ],
+   "p_binomial": 0.005817227059962913,
+   "p_sidak": 0.011600613989258601,
+   "veredicto": "CONFIRMADA"
+  }
+ },
+ "piloto_ventaja": [
+  {
+   "hipotesis": "H26",
+   "instrumento": "NQ",
+   "precondicion": {
+    "n_evento": 143,
+    "n_base": 464,
+    "ratio_rango": 1.132,
+    "p_rango": 0.03265159137524989,
+    "ratio_costo": 0.883,
+    "p_costo": 0.03265159137524989,
+    "pasa": false
+   },
+   "piloto": false,
+   "corrida": false
+  },
+  {
+   "hipotesis": "H26",
+   "instrumento": "ES",
+   "precondicion": {
+    "n_evento": 143,
+    "n_base": 464,
+    "ratio_rango": 1.109,
+    "p_rango": 0.005216407188615591,
+    "ratio_costo": 0.902,
+    "p_costo": 0.005216407188615591,
+    "pasa": false
+   },
+   "piloto": false,
+   "corrida": false
+  },
+  {
+   "hipotesis": "H27",
+   "instrumento": "NQ",
+   "precondicion": {
+    "n": 526,
+    "p": 0.5171,
+    "ic95": [
+     0.4744,
+     0.5595
+    ],
+    "p_binomial": 0.2292915509493658,
+    "pasa": false
+   },
+   "piloto": false,
+   "corrida": false
+  },
+  {
+   "hipotesis": "H27",
+   "instrumento": "ES",
+   "precondicion": {
+    "n": 512,
+    "p": 0.5078,
+    "ic95": [
+     0.4646,
+     0.5509
+    ],
+    "p_binomial": 0.3785415152720835,
+    "pasa": false
+   },
+   "piloto": false,
+   "corrida": false
+  },
+  {
+   "hipotesis": "H27",
+   "instrumento": "XAU",
+   "precondicion": {
+    "n": 399,
+    "p": 0.4987,
+    "ic95": [
+     0.4499,
+     0.5476
+    ],
+    "p_binomial": 0.5398693019637921,
+    "pasa": false
+   },
+   "piloto": false,
+   "corrida": false
+  },
+  {
+   "hipotesis": "H27",
+   "instrumento": "EUR",
+   "precondicion": {
+    "n": 369,
+    "p": 0.5122,
+    "ic95": [
+     0.4613,
+     0.5628
+    ],
+    "p_binomial": 0.3385640581997079,
+    "pasa": false
+   },
+   "piloto": false,
+   "corrida": false
+  }
+ ],
+ "candidatas": [],
+ "holdout_ventaja": []
+}

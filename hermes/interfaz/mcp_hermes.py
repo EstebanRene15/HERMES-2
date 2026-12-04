@@ -4,7 +4,8 @@ Servidor MCP por stdio que Claude Code lanza en cada turno de la conversación (
 --mcp-config). JSON-RPC 2.0, un mensaje por línea, sin dependencias.
 
   initialize   → {protocolVersion: el que pida el cliente, capabilities: {tools: {}}, serverInfo}
-  tools/list   → las 16 herramientas locales de la conversación (inputSchema) + `permiso`
+  tools/list   → las 19 herramientas locales de la conversación (inputSchema) + `permiso`; desde v2.1 incluyen las de
+                 lectura ver_mercado, ver_calendario {dias} y ver_conocimiento (sin permiso, van en --allowedTools)
   tools/call   → Conversacion.ejecutar(nombre, args) → texto;  `permiso` → broker del servidor HTTP
   otro método con id → {} (la CLI manda primero "server/discover");  notificaciones (sin id) → sin respuesta
 

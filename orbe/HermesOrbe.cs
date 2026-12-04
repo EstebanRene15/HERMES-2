@@ -1084,6 +1084,8 @@ namespace HermesOrbe
         public bool BarraVisible { get { return barra != null && barra.IsVisible; } }
         public bool BarraActiva { get { return barra != null && barra.IsVisible && barra.IsActive; } }
         public double BarraTop { get { return barra != null ? barra.Top : 0; } }
+        // El servidor dice "hablando" mientras la voz de Hermes suena (v2.1: el panel no se oculta mientras tanto).
+        public bool Hablando { get { return estado == "hablando"; } }
 
         public void TrasOcultarBarra()
         {
@@ -2018,6 +2020,8 @@ namespace HermesOrbe
         readonly DispatcherTimer revision;
         public string Modo = ""; // "", "pensando", "mostrar", "permiso"
         DateTime ocultarEn = DateTime.MaxValue;
+        double segundosTexto;     // max(14, min(60, largo/14)) del texto mostrado: se vuelve a contar al callar la voz
+        bool esperaFinVoz;
         bool fijado;
         bool ratonEncima;
         bool pendienteVisible;
@@ -2176,6 +2180,8 @@ namespace HermesOrbe
         void Presentar(double segundos)
         {
             fijado = false;
+            segundosTexto = segundos;
+            esperaFinVoz = false;
             ocultarEn = segundos > 0 ? DateTime.UtcNow.AddSeconds(segundos) : DateTime.MaxValue;
             if (orbe.EnEscena)
             {
@@ -2186,11 +2192,22 @@ namespace HermesOrbe
             if (!IsVisible) Show();
         }
 
-        // Se oculta solo; no con el ratón encima, ni fijado con un clic, ni con la barra activa.
+        // Se oculta solo; no con el ratón encima, ni fijado con un clic, ni con la barra activa, ni mientras
+        // Hermes habla (v2.1): al terminar de hablar el temporizador del texto vuelve a correr completo.
         void Revisar()
         {
             if (!IsVisible) return;
             if (Modo == "pensando" || Modo == "permiso") return;
+            if (orbe.Hablando)
+            {
+                esperaFinVoz = true;
+                return;
+            }
+            if (esperaFinVoz)
+            {
+                esperaFinVoz = false;
+                if (segundosTexto > 0) ocultarEn = DateTime.UtcNow.AddSeconds(segundosTexto);
+            }
             if (fijado || ratonEncima || orbe.BarraActiva) return;
             if (DateTime.UtcNow >= ocultarEn) Ocultar();
         }

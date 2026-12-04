@@ -12,16 +12,27 @@ Contrato (especificación de la interfaz v2.0, sección 2):
                                   carpeta_informes
   - Todo POST exige X-Hermes-Token (compare_digest) → si no, 403. Cuerpo máximo 64 KB → si no, 413. JSON UTF-8.
   - POST /api/comando {texto, hablar} · /api/escuchar {ok} · /api/silencio · /api/nueva
+    (v2.1: si el texto o lo dicho pide el protocolo diario, es_protocolo → Interfaz._protocolo, ver más abajo)
     /api/permiso/solicitar {herramienta, texto, entrada} · /api/permiso/consultar {id} · /api/permiso/respuesta {id, permitir}
     /api/estado_cuenta · /api/pausar · /api/reanudar · /api/informe · /api/verificar_bitacora · /api/kill · /api/hibernar
     (las del menú reciben {"hablar": bool} y devuelven {"respuesta": texto})
 
 El servidor no decide nada de trading: la lógica sigue en el gestor, los bots, la guardia y Acciones (orbe.py).
+
+Protocolo diario (v2.1, especificación C.7): "comience el protocolo diario" por texto o por voz (mismo camino,
+Interfaz.comando) → estado "pensando" con detalle "Revisando el mercado y las noticias…" → contexto de
+hermes/conocimiento.py (contexto_protocolo; sin ese módulo, uno mínimo del estado del gestor) → registrar_pronosticos
+(pronosticar(ahora)) → un turno de Claude Code en la misma sesión con la instrucción fija (conversacion.mensaje_protocolo)
+y su propio tope ([protocolo] timeout_s) → la respuesta, sin URL ni la línea FUENTES, se agrega como mensaje de "hermes"
+(tipo "") y se dice con la voz en el mismo instante. Si Claude Code falla, respaldo determinista con el calendario y el
+mercado (sin inventar noticias). Todo queda en output/protocolo/<fecha ET>.md (hora, origen, fuentes, contexto).
 """
 
 from __future__ import annotations
 
 import hmac
+import importlib
+import inspect
 import json
 import os
 import re
@@ -235,6 +246,322 @@ def resumen_saludo(e: dict | None, ahora: float | None = None) -> str:
     return f"{b[0].upper() + b[1:]}, {_frase_cuenta(e)} y {sesion}."
 
 
+# ------------------------------------------------------------ protocolo diario (C.7) --
+DETALLE_PROTOCOLO = "Revisando el mercado y las noticias…"
+DETALLE_RESPALDO = "Armando el resumen con mi calendario…"
+PROTOCOLO_DEF = {"activo": True, "timeout_s": 300.0, "palabras_min": 90, "palabras_max": 140}
+_DETALLES_PROTOCOLO = {"Buscando en la web…": "Buscando las noticias de hoy…",
+                       "Leyendo una página web…": "Leyendo una noticia…"}
+_NOMBRES_INS = {"NQ": "el Nasdaq", "ES": "el S&P 500", "XAU": "el oro", "EUR": "el euro dólar"}
+_NOMBRES_EVENTO = {
+    "CPI": "el dato de inflación de Estados Unidos", "NFP": "el informe de empleo de Estados Unidos",
+    "PPI": "los precios al productor de Estados Unidos", "RETAIL": "las ventas minoristas de Estados Unidos",
+    "GDP_ADV": "el PIB adelantado de Estados Unidos", "PCE": "el PCE, la inflación que mira la Fed",
+    "FOMC": "la decisión de tasas de la Fed", "FOMC_PC": "la rueda de prensa de la Fed", "FOMC_MIN": "las minutas de la Fed",
+    "ISM_MFG": "el ISM manufacturero", "ISM_SRV": "el ISM de servicios", "JOLTS": "las vacantes laborales JOLTS",
+    "UMICH": "la confianza del consumidor de Michigan", "CLAIMS": "las solicitudes de subsidio por desempleo",
+    "ECB": "la decisión de tasas del BCE", "ECB_PC": "la rueda de prensa del BCE",
+    "EZ_HICP": "la inflación adelantada de la zona euro",
+}
+_DIAS_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+# es_protocolo: verbos de pedido (sin tildes, con pronombre pegado: "inicielo", "hagame", "arranquelo")
+_RE_VERBO = re.compile(
+    r"(?:comien(?:za|ce|cen|ces)|comenz(?:ar|amos|a)|comencemos|empie(?:za|ce|cen|ces)|empez(?:ar|amos|a)|empecemos|"
+    r"inici(?:a|e|ar|en|es|emos|amos)|arranc(?:a|ar|amos)|arranqu(?:e|en|emos)|corr(?:e|a|er|amos|an)|"
+    r"ejecut(?:a|e|ar|emos|en)|lanz(?:a|ar)|lanc(?:e|emos)|activ(?:a|e|ar|emos)|haz|hag(?:a|amos|an)|hacer|hace|haces|"
+    r"dame|deme|dale|dele|darme|da|das|pon|ponga|abr(?:e|a|ir)|proced(?:a|e|er)|repit(?:e|a|ir|amos)|quiero|quisiera|"
+    r"necesito|vamos)(?:lo|la|me|nos|le)?")
+# preguntas o comentarios SOBRE el protocolo (qué es, cómo funciona, cámbielo, ¿ya corrió?): no lo disparan
+_RE_META = re.compile(
+    r"\b(?:que (?:es|son|significa|hace|hara|incluye|trae|contiene|tiene|dice|dijo|paso)|que tal(?! si)|en que consiste|"
+    r"de que (?:se )?trata|como (?:funciona|es|se|hago|lo|va)|por que|cuando|cual|cuales|a que hora|donde|"
+    r"explic\w*|expliqu\w*|describ\w*|sirve|funciona\w*|cambi\w*|modific\w*|ajust\w*|configur\w*|edit\w*|agreg\w*|"
+    r"quit\w*|program\w*|cancel\w*|deten\w*|olvid\w*|borr\w*|elimin\w*|mejor(?:a|e|ar|en|emos)|corrio|corrimos|"
+    r"corriendo|hizo|hiciste|"
+    r"hicimos|hice|haciendo|salio|fue|estuvo|estaba|diste|dijiste|termin\w*|acab\w*|guard\w*|todavia no|aun no|"
+    r"ahorita no|mas tarde)\b")
+_DIARIO = {"diario", "diaria", "dia", "hoy", "matutino", "matinal", "mananero", "cotidiano"}
+_RELLENO_PROTOCOLO = {"hermes", "senor", "por", "favor", "porfa", "el", "la", "lo", "de", "del", "ya", "ok", "okey", "bueno",
+                      "buenos", "buenas", "dias", "tardes", "noches", "hola", "listo", "entonces", "pues", "ahora",
+                      "ahorita", "mi", "nuestro", "su", "un", "una", "y", "a", "ver"}
+_NEGACION = {"no", "nunca", "jamas"}
+
+
+def _parece_protocolo(w: str) -> bool:
+    """'protocolo' con lo que puede transcribir Vosk ("protocol", "protocolos", "proto colo", "portocolo")."""
+    if w.startswith("protocol"):
+        return True
+    if not 6 <= len(w) <= 12:
+        return False
+    from difflib import SequenceMatcher
+    return SequenceMatcher(None, w, "protocolo").ratio() >= 0.8
+
+
+def es_protocolo(texto: str) -> bool:
+    """True si el texto PIDE el protocolo diario ("comience el protocolo diario", "protocolo diario", "inicia el
+    protocolo", "arranca el protocolo del día", también como lo transcribe Vosk: sin tildes ni signos). Una pregunta o
+    un comentario SOBRE el protocolo ("¿qué es el protocolo?", "cambie el protocolo", "¿ya corrió el protocolo de
+    hoy?") y una negación ("no inicie el protocolo") devuelven False. Función pura."""
+    crudo = str(texto or "")
+    pregunta = "?" in crudo or "¿" in crudo
+    t = re.sub(r"[^\w\s]", " ", _sin_tildes(crudo.lower())).replace("_", " ")
+    tokens = t.split()
+    if not tokens or len(tokens) > 24:
+        return False
+    usados = {j for j, w in enumerate(tokens) if _parece_protocolo(w)}
+    if not usados:                                           # partido en dos o tres: "proto colo", "por tocolo"
+        for n in (2, 3):
+            for i in range(len(tokens) - n + 1):
+                if tokens[i][:3] in ("pro", "por", "pot") and _parece_protocolo("".join(tokens[i:i + n])):
+                    usados.update(range(i, i + n))
+    if not usados:
+        return False
+    if _RE_META.search(" ".join(tokens)):
+        return False
+    verbos = [j for j, w in enumerate(tokens) if j not in usados and _RE_VERBO.fullmatch(w)]
+    negado = any(w in _NEGACION for w in tokens)
+    if verbos:
+        return not any(tokens[k] in _NEGACION for j in verbos for k in range(max(0, j - 3), j))
+    if pregunta or negado:
+        return False                                         # "¿protocolo diario?" no es un pedido
+    resto = [w for j, w in enumerate(tokens) if j not in usados]
+    return any(w in _DIARIO for w in resto) or all(w in _RELLENO_PROTOCOLO for w in resto)
+
+
+def _conocimiento():
+    """hermes.conocimiento (pieza C), o None si todavía no existe o no carga."""
+    try:
+        return importlib.import_module("hermes.conocimiento")
+    except Exception as e:  # noqa: BLE001 — ImportError o un error al importarlo
+        log.warning(f"protocolo: conocimiento no disponible ({type(e).__name__}: {e})")
+        return None
+
+
+def contexto_minimo(ahora: datetime, raiz: Path) -> dict:
+    """Contexto del protocolo sin hermes/conocimiento.py: la hora, el mercado y los bots del estado del gestor."""
+    eg = leer_estado(Path(raiz) / "output" / "gestor" / "estado.json") or {}
+    bots = {}
+    for a in eg.get("agentes") or []:
+        bid = str(a.get("id") or a.get("celda") or "")
+        if not bid:
+            continue
+        ctrl = a.get("control") or {}
+        pausado = bool(ctrl.get("pausado")) or not a.get("activa", True)
+        bots[bid] = {"estado": "pausado" if pausado else "activo", "control": ctrl, "ultima_senal": a.get("ultima_senal")}
+    c = eg.get("cuenta") or {}
+    return {"hora_et": f"{ahora.astimezone(ET):%Y-%m-%d %H:%M}", "hora_col": f"{ahora.astimezone(COL):%H:%M}",
+            "mercado": eg.get("mercado") or {}, "eventos_hoy": [], "proximos_48h": [], "bots": bots,
+            "cuenta": {k: c[k] for k in ("tipo", "balance", "equity", "moneda") if k in c}, "digest": "",
+            "aviso": "sin la base de conocimiento (hermes/conocimiento.py): sin calendario ni estudio de eventos"}
+
+
+def contexto_del_protocolo(ahora: datetime, raiz: Path) -> tuple[dict, bool]:
+    """(contexto, True si salió de conocimiento.contexto_protocolo). Nunca lanza."""
+    k = _conocimiento()
+    if k is not None:
+        try:
+            ctx = k.contexto_protocolo(ahora, raiz=raiz)
+            if isinstance(ctx, dict) and ctx:
+                return dict(ctx), True
+        except Exception as e:  # noqa: BLE001
+            log.warning(f"protocolo: contexto_protocolo falló ({type(e).__name__}: {e})")
+    return contexto_minimo(ahora, raiz), False
+
+
+def registrar_pronosticos(ahora: datetime, raiz: Path) -> list[dict]:
+    """conocimiento.registrar_pronosticos(conocimiento.pronosticar(ahora)) (C.6). Devuelve la lista; [] si no hay."""
+    k = _conocimiento()
+    if k is None:
+        return []
+    try:
+        lista = list(k.pronosticar(ahora, raiz=raiz) or [])
+        if lista:
+            k.registrar_pronosticos(lista, raiz=raiz)
+        return lista
+    except Exception as e:  # noqa: BLE001 — el protocolo sigue aunque los pronósticos fallen
+        log.warning(f"protocolo: pronósticos no registrados ({type(e).__name__}: {e})")
+        return []
+
+
+_RE_URL = re.compile(r"https?://[^\s<>\"'|)\]]+")
+_RE_LINEA_FUENTES = re.compile(r"^[\s*_#>\-]*fuentes?[\s*_]*:[\s*_]*(.*)$", re.IGNORECASE)
+_RE_ENLACE_MD = re.compile(r"\[([^\]]+)\]\((https?://[^)\s]+)\)")
+_RE_VINETA_P = re.compile(r"^\s*(?:[-*•·]|\d+[.)])\s+")
+
+
+def separar_fuentes(texto: str) -> tuple[str, list[str]]:
+    """(texto para mostrar y decir, fuentes). Quita la línea "FUENTES: ..." y cualquier URL o enlace del texto, y el
+    markdown ligero (negritas, títulos, viñetas): el panel y la voz solo reciben frases."""
+    fuentes: list[str] = []
+    lineas = []
+    for ln in str(texto or "").replace("\r\n", "\n").split("\n"):
+        m = _RE_LINEA_FUENTES.match(ln)
+        if m:
+            urls = _RE_URL.findall(m.group(1))
+            fuentes += urls or [x.strip() for x in re.split(r"\s*[|,]\s*", m.group(1)) if x.strip()]
+            continue
+        ln = _RE_ENLACE_MD.sub(lambda mm: fuentes.append(mm.group(2)) or mm.group(1), ln)
+        fuentes += _RE_URL.findall(ln)
+        ln = re.sub(r"\(?\s*" + _RE_URL.pattern + r"\s*\)?", "", ln)
+        ln = _RE_VINETA_P.sub("", re.sub(r"^\s{0,3}#{1,6}\s+", "", ln)).replace("**", "").replace("__", "").strip()
+        if ln:
+            lineas.append(ln)
+    partes = [x if x[-1] in ".!?…:," else x + "." for x in lineas[:-1]] + lineas[-1:]
+    limpio = " ".join(" ".join(partes).split()).replace(" .", ".").replace(" ,", ",")
+    vistas, unicas = set(), []
+    for f in fuentes:
+        f = f.rstrip(".,;")
+        if f and f not in vistas:
+            vistas.add(f)
+            unicas.append(f)
+    return limpio, unicas
+
+
+def _unir(partes: list[str]) -> str:
+    return partes[0] if len(partes) == 1 else ", ".join(partes[:-1]) + " y " + partes[-1]
+
+
+def _hora_dicha(h: int, m: int) -> str:
+    """'las 8:30 de la mañana', 'la 1 de la tarde', 'las 8 de la noche'."""
+    franja = ("de la madrugada" if h < 6 else "de la mañana" if h < 12 else "de la tarde" if h < 19 else "de la noche")
+    h12 = h % 12 or 12
+    return f"{'la' if h12 == 1 else 'las'} {h12}{f':{m:02d}' if m else ''} {franja}"
+
+
+def _cuando(fecha: str, hora_et: str) -> tuple[datetime, str] | None:
+    """(momento en ET, "a las 8:30 de la mañana en Nueva York, 7:30 en Bogotá") de una fila del calendario."""
+    try:
+        t = datetime.strptime(f"{str(fecha)[:10]} {str(hora_et)[:5]}", "%Y-%m-%d %H:%M").replace(tzinfo=ET)
+    except ValueError:
+        return None
+    col = t.astimezone(COL)
+    dicha = _hora_dicha(t.hour, t.minute)
+    if (col.hour, col.minute) == (t.hour, t.minute):
+        return t, f"a {dicha}, en Nueva York y en Bogotá"
+    hc = f"{col.hour % 12 or 12}{f':{col.minute:02d}' if col.minute else ''}"
+    return t, f"a {dicha} en Nueva York, {hc} en Bogotá"
+
+
+def _nombre_evento(ev: dict) -> str:
+    codigo = str(ev.get("evento") or "").upper()
+    if codigo in _NOMBRES_EVENTO:
+        return _NOMBRES_EVENTO[codigo]
+    nombre = str(ev.get("nombre") or "").strip()
+    return nombre or (codigo or "un evento")
+
+
+def _frase_mercado(mercado: dict) -> str:
+    if not isinstance(mercado, dict):
+        return ""
+    campo = "cambio_pct_cierre" if any(isinstance(d, dict) and d.get("cambio_pct_cierre") is not None
+                                       for d in mercado.values()) else "cambio_pct_dia"
+    partes = []
+    for ins, nombre in _NOMBRES_INS.items():
+        d = mercado.get(ins)
+        if not isinstance(d, dict):
+            continue
+        try:
+            x = float(d.get(campo))
+        except (TypeError, ValueError):
+            continue
+        if abs(x) < 0.05:
+            partes.append(f"{nombre} está plano")
+        else:
+            partes.append(f"{nombre} {'sube' if x > 0 else 'baja'} {_dec(abs(x), 1)} %")
+    if not partes:
+        return ""
+    ref = "frente al cierre anterior" if campo == "cambio_pct_cierre" else "en lo que va del día"
+    return f"En el broker {_unir(partes)} {ref}."
+
+
+def _stats_de(ev: dict, ins: str, stats_fn) -> dict | None:
+    for clave in ("stats", "medido", "medido_exploracion", "por_instrumento", "estudio"):
+        bloque = ev.get(clave)
+        if isinstance(bloque, dict) and isinstance(bloque.get(ins), dict):
+            return bloque[ins]
+    if stats_fn is not None:
+        try:
+            return stats_fn(str(ev.get("evento") or ""), ins)
+        except Exception:  # noqa: BLE001
+            return None
+    return None
+
+
+def _momento(ev: dict, ahora: datetime) -> datetime | None:
+    c = _cuando(ev.get("fecha") or f"{ahora.astimezone(ET):%Y-%m-%d}", ev.get("hora_et") or "")
+    return c[0] if c else None
+
+
+def _frase_evento(ev: dict, ahora: datetime, stats_fn) -> str:
+    c = _cuando(ev.get("fecha") or f"{ahora.astimezone(ET):%Y-%m-%d}", ev.get("hora_et") or "")
+    if c is None:
+        return ""
+    t, cuando = c
+    nombre = _nombre_evento(ev)
+    if t <= ahora.astimezone(ET):
+        return f"Hoy ya pasó {nombre}, {cuando}."
+    frase = f"Hoy sale {nombre} {cuando}"
+    for ins in [x.strip() for x in str(ev.get("instrumentos") or "").split(";") if x.strip()]:
+        s = _stats_de(ev, ins, stats_fn) or {}
+        try:
+            ratio = float(s.get("ratio_15m"))
+        except (TypeError, ValueError):
+            continue
+        if ratio >= 1.3 and ins in _NOMBRES_INS:
+            frase += (f", y en mi estudio movió {_NOMBRES_INS[ins]} unas {_dec(ratio, 0 if ratio >= 3 else 1)} veces lo "
+                      "normal en los primeros 15 minutos")
+            break
+    return frase + "."
+
+
+def respaldo_protocolo(ctx: dict, ahora: datetime, stats_fn=None) -> str:
+    """El protocolo sin Claude Code: calendario del día y mercado del broker, sin inventar noticias (C.7)."""
+    ctx = ctx if isinstance(ctx, dict) else {}
+    et = ahora.astimezone(ET)
+    frases = ["Le cuento, señor, no alcancé a revisar las noticias en la web, así que le resumo con mi calendario y el "
+              "mercado del broker."]
+    frases.append(_frase_mercado(ctx.get("mercado") or {}) or "Del mercado no tengo precios frescos del broker ahora mismo.")
+    hoy = [e for e in ctx.get("eventos_hoy") or [] if isinstance(e, dict)]
+    altos = [e for e in hoy if str(e.get("impacto") or "alto").lower() == "alto"]
+    if ctx.get("aviso") and not hoy:
+        frases.append("El calendario económico todavía no lo tengo cargado, así que no le puedo decir qué datos salen hoy.")
+    elif altos:
+        altos.sort(key=lambda e: str(e.get("hora_et") or ""))
+        futuros = [e for e in altos if (_momento(e, ahora) or et) > et]
+        for e in (futuros or altos[-1:])[:2]:
+            f = _frase_evento(e, ahora, stats_fn)
+            if f:
+                frases.append(f)
+        if futuros:
+            frases.append("Ojo con los bots que operan cerca de esa hora, porque el spread y el movimiento suelen abrirse.")
+    else:
+        frases.append("En mi calendario no hay eventos de alto impacto para hoy.")
+        prox = [e for e in ctx.get("proximos_48h") or [] if isinstance(e, dict)
+                and str(e.get("impacto") or "alto").lower() == "alto" and str(e.get("fecha") or "") > f"{et:%Y-%m-%d}"]
+        if prox:
+            p = prox[0]
+            c = _cuando(p.get("fecha"), p.get("hora_et") or "")
+            if c is not None:
+                frases.append(f"El próximo es {_nombre_evento(p)}, el {_DIAS_SEMANA[c[0].weekday()]} {c[1]}.")
+    bots = ctx.get("bots") or {}
+    if isinstance(bots, dict) and bots:
+        activos = sum(1 for b in bots.values() if isinstance(b, dict) and str(b.get("estado") or "activo").lower() == "activo")
+        n = len(bots)
+        if n == 1:
+            frases.append("El bot está activo." if activos else "El bot está pausado.")
+        elif activos == n:
+            frases.append(f"Los {n} bots están activos.")
+        elif activos == 0:
+            frases.append(f"Los {n} bots están pausados.")
+        elif activos == 1:
+            frases.append(f"Uno de los {n} bots está activo y los demás, pausados.")
+        else:
+            frases.append(f"{activos} de los {n} bots están activos.")
+    frases.append("Si quiere, lo intento de nuevo con las noticias en un rato.")
+    return " ".join(frases)
+
+
 # ---------------------------------------------------------------- servidor HTTP --
 class _Servidor(ThreadingHTTPServer):
     daemon_threads = True
@@ -358,8 +685,10 @@ class Interfaz:
                  cfg_voz: dict | None = None, cfg_interfaz: dict | None = None, bitacora=None,
                  expectativas_fn: Callable[[], dict] | None = None, matar: Callable[[int], bool] | None = None,
                  salir: Callable[[], None] | None = None, espera_posiciones_s: float = ESPERA_POSICIONES_S,
-                 espera_salida_s: float = 1.0):
+                 espera_salida_s: float = 1.0, cfg_protocolo: dict | None = None):
         self.raiz = Path(raiz)
+        self.cfg_protocolo = {**PROTOCOLO_DEF, **dict(cfg_protocolo or {})}
+        self.ultimo_protocolo: dict | None = None        # el último protocolo corrido (origen, texto, fuentes, ruta)
         self.puerto = int(puerto)
         self.conversacion = conversacion
         self.voz = voz
@@ -635,7 +964,7 @@ class Interfaz:
             with self._lock:
                 self._en_proceso += 1
                 self.detalle = ""
-            r = self._resolver(texto, por_voz)
+            r = self._protocolo() if self._pide_protocolo(texto) else self._resolver(texto, por_voz)
         finally:
             with self._lock:
                 self._en_proceso -= 1
@@ -681,6 +1010,120 @@ class Interfaz:
         if r == SIN_ESTADO:
             return f"Claude Code no respondió ({motivo}). {r}"
         return r
+
+    # ------------------------------------------------------ protocolo diario (C.7) --
+    def _pide_protocolo(self, texto: str) -> bool:
+        activo = self.cfg_protocolo.get("activo", True)
+        if isinstance(activo, str):
+            activo = activo.strip().lower() not in ("false", "0", "no")
+        return bool(activo) and es_protocolo(texto)
+
+    def _ahora(self):
+        """Hora de Nueva York del reloj de la interfaz, como pd.Timestamp (lo que espera hermes/conocimiento.py)."""
+        dt = datetime.fromtimestamp(self.reloj(), ET)
+        try:
+            import pandas as pd
+            return pd.Timestamp(dt)
+        except ImportError:                       # pragma: no cover — pandas está en el venv
+            return dt
+
+    def _responder_protocolo(self, mensaje: str, timeout_s: float) -> str:
+        conv = self.conversacion
+
+        def on_detalle(d: str) -> None:
+            self._fijar_detalle(_DETALLES_PROTOCOLO.get(d, d))
+
+        try:
+            params = inspect.signature(conv.responder).parameters
+            con_tope = "timeout_s" in params or any(p.kind is inspect.Parameter.VAR_KEYWORD for p in params.values())
+        except (TypeError, ValueError):
+            con_tope = False
+        if con_tope:
+            return str(conv.responder(mensaje, on_detalle=on_detalle, timeout_s=timeout_s) or "")
+        return str(conv.responder(mensaje, on_detalle=on_detalle) or "")
+
+    def _protocolo(self) -> str:
+        """Resumen del mercado y de las noticias del día que pueden mover NQ, ES, oro y EUR/USD (C.7). Nunca lanza."""
+        self._fijar_detalle(DETALLE_PROTOCOLO)
+        t0 = time.monotonic()
+        ahora = self._ahora()
+        ctx, de_conocimiento = contexto_del_protocolo(ahora, self.raiz)
+        pronosticos = registrar_pronosticos(ahora, self.raiz)
+        if pronosticos and not ctx.get("pronosticos"):          # contexto_protocolo ya los trae; si no, se agregan
+            claves = ("evento", "instrumento", "hora_et", "p50_15", "p80_15", "p50_60", "p80_60", "n_previo", "n_forward")
+            ctx["pronosticos"] = [{k: p[k] for k in claves if k in p} for p in pronosticos if isinstance(p, dict)][:24]
+        try:
+            timeout = float(self.cfg_protocolo.get("timeout_s") or PROTOCOLO_DEF["timeout_s"])
+        except (TypeError, ValueError):
+            timeout = float(PROTOCOLO_DEF["timeout_s"])
+        crudo, error, herramientas = "", "", []
+        conv = self.conversacion
+        if conv is None:
+            error = "sin conversación"
+        else:
+            try:
+                from ..ejecucion.conversacion import mensaje_protocolo
+                mensaje = mensaje_protocolo(ctx, self.cfg_protocolo.get("palabras_min", 90),
+                                            self.cfg_protocolo.get("palabras_max", 140))
+                crudo = self._responder_protocolo(mensaje, timeout)
+            except Exception as e:  # noqa: BLE001 — si Claude Code falla, va el respaldo
+                log.warning(f"protocolo: la conversación falló: {type(e).__name__}: {e}")
+                error = f"{type(e).__name__}: {e}"
+            error = error or str(getattr(conv, "ultimo_error", "") or "")
+            herramientas = [h for h in (getattr(conv, "entradas_herramientas", None) or []) if isinstance(h, dict)]
+        if crudo.strip() == "(sin texto)":
+            crudo = ""
+        texto, fuentes = separar_fuentes(crudo)
+        origen = "claude"
+        if not texto:
+            origen = "respaldo"
+            self._fijar_detalle(DETALLE_RESPALDO)
+            k = _conocimiento()
+            stats_fn = (lambda ev, ins: k.stats_evento(ev, ins, raiz=self.raiz)) if k is not None else None
+            texto, fuentes = respaldo_protocolo(ctx, ahora, stats_fn), []
+            error = error or "Claude Code no devolvió texto"
+        dur = time.monotonic() - t0
+        ruta = self._guardar_protocolo(ahora, texto, origen, fuentes, herramientas, ctx, de_conocimiento,
+                                       len(pronosticos), dur, error if origen == "respaldo" else "")
+        self.ultimo_protocolo = {"origen": origen, "texto": texto, "fuentes": fuentes, "duracion_s": round(dur, 1),
+                                 "palabras": len(texto.split()), "ruta": str(ruta) if ruta else "", "error": error,
+                                 "pronosticos": len(pronosticos), "de_conocimiento": de_conocimiento}
+        log.info(f"protocolo diario: {origen} en {dur:.0f} s, {len(texto.split())} palabras, {len(fuentes)} fuentes")
+        return texto
+
+    def _guardar_protocolo(self, ahora, texto: str, origen: str, fuentes: list[str], herramientas: list[dict], ctx: dict,
+                           de_conocimiento: bool, n_pronosticos: int, dur: float, error: str) -> Path | None:
+        """Agrega el protocolo a output/protocolo/<fecha ET>.md (uno por sección si se corre varias veces el mismo día)."""
+        et = ahora.astimezone(ET)
+        ruta = self.raiz / "output" / "protocolo" / f"{et:%Y-%m-%d}.md"
+        consultas = []
+        for h in herramientas:
+            nombre, entrada = str(h.get("nombre", "")), h.get("entrada") or {}
+            if nombre in ("WebSearch", "WebFetch"):
+                consultas.append(f"- {nombre}: {entrada.get('query') or entrada.get('url') or json.dumps(entrada, ensure_ascii=False)}")
+            else:
+                consultas.append(f"- {nombre.removeprefix('mcp__hermes__')}")
+        lineas = [f"## {et:%H:%M} ET ({et.astimezone(COL):%H:%M} Bogotá) · {origen}", "",
+                  f"- duración: {dur:.0f} s · palabras: {len(texto.split())} · pronósticos registrados: {n_pronosticos}",
+                  f"- contexto: {'hermes/conocimiento.py' if de_conocimiento else 'mínimo (sin hermes/conocimiento.py)'}"]
+        if error:
+            lineas.append(f"- error de Claude Code: {_limpiar(error, 300)}")
+        lineas += ["", texto, "", "### Fuentes que citó Claude", ""]
+        lineas += [f"- {f}" for f in fuentes] or ["- (ninguna)"]
+        lineas += ["", "### Herramientas y consultas", ""] + (consultas or ["- (ninguna)"])
+        lineas += ["", "### Contexto usado", "", "```json",
+                   json.dumps(ctx, ensure_ascii=False, indent=1, default=str), "```", "", ""]
+        try:
+            ruta.parent.mkdir(parents=True, exist_ok=True)
+            nuevo = not ruta.exists()
+            with open(ruta, "a", encoding="utf-8", newline="\n") as f:
+                if nuevo:
+                    f.write(f"# Protocolo diario · {et:%Y-%m-%d}\n\n")
+                f.write("\n".join(lineas))
+            return ruta
+        except OSError as e:
+            log.warning(f"protocolo: no pude guardar {ruta}: {e}")
+            return None
 
     def comando_voz(self, texto: str) -> None:
         """Callback de Escucha: mismo camino que el texto, en un hilo, y responde con voz."""
@@ -1212,7 +1655,8 @@ def correr(c=None, puerto: int | None = None, saludo: bool | None = None) -> int
         return {b.id: b.expectativa for b in bots_desde_config(c, expectativas_backtest(c))}
 
     itf = Interfaz(RAIZ, int(puerto or i_cfg.get("puerto", PUERTO)), acciones=acciones, cfg_voz=v_cfg, cfg_interfaz=i_cfg,
-                   expectativas_fn=_expectativas, salir=_salir_del_proceso)
+                   expectativas_fn=_expectativas, salir=_salir_del_proceso,
+                   cfg_protocolo=dict(c.raw.get("protocolo", {})))         # [protocolo]; sin la sección, PROTOCOLO_DEF
     try:
         itf.abrir()
     except OSError as e:

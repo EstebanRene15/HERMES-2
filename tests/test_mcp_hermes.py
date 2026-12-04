@@ -65,7 +65,7 @@ def test_initialize_discover_ping_y_notificaciones(servidor):
 def test_tools_list_formato_mcp(servidor):
     tools = servidor.manejar(_rpc(1, "tools/list"))["result"]["tools"]
     nombres = [t["name"] for t in tools]
-    assert len(tools) == 17 and nombres[:16] == [h["name"] for h in _herramientas()] and nombres[-1] == "permiso"
+    assert len(tools) == 20 and nombres[:19] == [h["name"] for h in _herramientas()] and nombres[-1] == "permiso"
     for t in tools:
         assert set(t) == {"name", "description", "inputSchema"} and t["inputSchema"]["type"] == "object"
         assert "strict" not in json.dumps(t)

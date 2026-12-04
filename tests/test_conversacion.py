@@ -77,13 +77,15 @@ def _cv(tmp_path, cl, **kw):
 def test_herramientas_son_estrictas_y_cubren_acciones(tmp_path):
     hs = _herramientas()
     nombres = {h["name"] for h in hs}
-    assert len(hs) == 16
-    assert {"ver_estado", "pausar", "reanudar", "kill_switch", "iniciar_agente", "detener_agente", "ver_ranking"} <= nombres
+    assert len(hs) == 19
+    assert {"ver_estado", "pausar", "reanudar", "kill_switch", "iniciar_agente", "detener_agente", "ver_ranking",
+            "ver_mercado", "ver_calendario", "ver_conocimiento"} <= nombres
     assert all(h["strict"] and h["input_schema"]["additionalProperties"] is False for h in hs)
     cv = _cv(tmp_path, _ClaudeFalso([]))
     permitidas = set(cv.permitidas())
     assert not any("mcp__hermes__" + n in permitidas for n in CON_PERMISO)          # piden autorización
     assert {"mcp__hermes__ver_estado", "mcp__hermes__pausar", "mcp__hermes__reanudar", "WebSearch", "WebFetch"} <= permitidas
+    assert {"mcp__hermes__" + n for n in ("ver_mercado", "ver_calendario", "ver_conocimiento")} <= permitidas  # lectura
     assert set(cv.herramientas()) >= {"mcp__hermes__" + n for n in nombres} | {HERRAMIENTA_PERMISO, *WEB}
 
 

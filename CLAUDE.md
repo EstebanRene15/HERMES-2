@@ -57,8 +57,20 @@ n_oos ≥ 200, expectancy > 0 neta de costos, p corregido < 0.05, en escenario b
     para_voz y estilo_jarvis) y `orbe/HermesOrbe.cs` (WPF en C# 5, `orbe/compilar.ps1`). Acceso directo «Hermes» =
     `scripts/hermes_app.pyw`. La voz se instala con `scripts/instalar_voz.ps1` (modelos/ va fuera de git)
   - `hermes/multiactivo/` Fase 2 (NQ, ES, XAU, EUR en CFD del broker): mapas de calor y 43 variantes pre-registradas, 0 candidatas
+  - `hermes/multiactivo/noticias.py` Fase 3 (`hermes multiactivo --noticias`): estudio de eventos alto/medio con el
+    calendario `datos/calendario/eventos_macro.csv` → `output/multiactivo/noticias/estudio_eventos.json` (lo lee
+    `hermes/conocimiento.py` para el cerebro y los pronósticos), mapas (`noticias_mapas.py`) y H23–H27: ventaja 0/6;
+    H23 confirmada → H18 sale a las 13:45 los días de FOMC (rules-changed 2026-10-28)
+  - `hermes/multiactivo/indicadores.py` Fase 4 (`hermes multiactivo --indicadores`): 39 filtros pre-registrados
+    (H28–H37: EMA50/200, SMA20 diaria, RSI, ADX Wilder, MACD, rango, VWAP) sobre las señales de los 4 bots: 0 pasan,
+    los bots no cambian; `estado_vivo()` da la lectura que cada bot registra en su señal (seguimiento hacia adelante)
+  - Gráficos del MT5: `mt5/` (indicador `HermesBots.mq5` v1.10 con historial de operaciones de la cuenta, script `HermesGraficos.mq5`), `hermes graficos` los copia
+    al terminal y compila con MetaEditor; los bots escriben niveles y panel en `MQL5/Files/Hermes/` (`hermes/bots/graficos.py`)
   - `hermes/bots/` (v1.9): bots por instrumento (`hermes bot`), Hermes como gestor (`hermes gestor`, lo lanza el orbe y
     `scripts/hermes_agente.cmd`) y bitácora auditable con cadena de hashes (`hermes bitacora --verificar`). Guía: `references/bots.md`
+  - `hermes/bots/operaciones.py` bitácora de operaciones (`hermes bitacora --operaciones [--rehacer]`, la pone al día el
+    gestor con cada cierre y a las 17:05 ET): una fila por posición (deals del MT5 + señal + réplica del backtest + M1) y
+    todas las señales con su destino → `output/bitacora/operaciones/` (estudio 2026-11-13: `ESTUDIO_2026-11-13.md`)
   - `hermes/exploracion.py` Fase 1b (mapa de anomalías, exploración ≤ 2022-12-30; 2023→ es holdout intocable)
   - `hermes/exploracion_hf.py` Fase 1c (`hermes explorar --hf`): alta frecuencia a 1–5 min, cerrada con 0 candidatas (2026-10-26)
   - `hermes/sesiones.py` Fase 1d (`hermes sesiones`, `hermes fase1 --sesion`): Globex por sesión; Londres/Asia cerradas con 0 candidatas
